@@ -76,6 +76,8 @@ export class TiketBillingService {
           jumlahInvoice: hasil.jumlahInvoice,
           subTotal: hasil.subTotal,
           peringatanBaca: hasil.peringatan,
+          rincianInvoice: hasil.rincian,
+          jumlahFile: hasil.jumlahFile,
           filePdf: `/uploads/tiket-billing/${namaFilePdf}`,
           createdBy: aktorId,
         },

@@ -25,6 +25,10 @@ export type TiketBilling = {
   subTotal: number;
   /** Peringatan saat membaca ZIP (Sub Total tidak terbaca, nomor invoice dobel). */
   peringatanBaca?: string[];
+  /** Rincian tiap invoice yang terbaca dari ZIP (untuk dicocokkan dengan rekap vendor). */
+  rincianInvoice?: Array<{ nomor: string | null; file: string; halaman: number; jumlah: number | null }>;
+  /** Jumlah file PDF di dalam ZIP. */
+  jumlahFile?: number | null;
   filePdf: string;
   ppn: number | null;
   pph23: number | null;

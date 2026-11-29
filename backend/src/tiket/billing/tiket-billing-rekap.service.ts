@@ -51,6 +51,14 @@ export type InfoHalaman = {
   nomor: string | null;
 };
 
+/** 1 baris rincian invoice yang terbaca dari ZIP (untuk dicocokkan dengan rekap vendor). */
+export type RincianInvoice = {
+  nomor: string | null;
+  file: string;
+  halaman: number;
+  jumlah: number | null;
+};
+
 type InvoiceSumber = {
   nama: string;
   halaman: PDFPage;
@@ -179,12 +187,19 @@ export class TiketBillingRekapService {
 
   async generate(
     zipBuffer: Buffer,
-  ): Promise<{ pdf: Buffer; subTotal: number; jumlahInvoice: number; peringatan: string[] }> {
+  ): Promise<{
+    pdf: Buffer;
+    subTotal: number;
+    jumlahInvoice: number;
+    peringatan: string[];
+    rincian: RincianInvoice[];
+    jumlahFile: number;
+  }> {
     const berkasPdf = this.bacaZip(zipBuffer);
 
     const sumber: InvoiceSumber[] = [];
     // Satu entri per invoice (bukan per file / per halaman).
-    const invoice: Array<{ label: string; nomor: string | null; jumlah: number | null }> = [];
+    const invoice: Array<{ label: string; nomor: string | null; jumlah: number | null; file: string; halaman: number }> = [];
     const nomorTerpakai = new Set<string>();
     const peringatan: string[] = [];
 
@@ -224,6 +239,8 @@ export class TiketBillingRekapService {
             label: data.nomor ? `#${data.nomor} (${berkas.nama})` : berkas.nama,
             nomor: data.nomor,
             jumlah: data.jumlah,
+            file: berkas.nama,
+            halaman: i + 1,
           };
           invoice.push(aktif);
         } else {
@@ -304,6 +321,8 @@ export class TiketBillingRekapService {
       subTotal,
       jumlahInvoice: invoice.length,
       peringatan,
+      rincian: invoice.map(({ nomor, file, halaman, jumlah }) => ({ nomor, file, halaman, jumlah })),
+      jumlahFile: berkasPdf.length,
     };
   }
 

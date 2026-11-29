@@ -3028,6 +3028,10 @@ model TiketBilling {
   subTotal         Int       @map("sub_total")
   /// Peringatan saat membaca ZIP (Sub Total tidak terbaca, nomor invoice dobel, dll).
   peringatanBaca   String[]  @default([]) @map("peringatan_baca")
+  /// Rincian per invoice yang terbaca: [{ nomor, file, halaman, jumlah }].
+  rincianInvoice   Json      @default("[]") @map("rincian_invoice")
+  /// Jumlah file PDF di dalam ZIP.
+  jumlahFile       Int?      @map("jumlah_file")
   filePdf          String    @map("file_pdf")
   ppn              Int?
   pph23            Int?

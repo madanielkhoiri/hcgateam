@@ -215,6 +215,39 @@ function TiketRekapanContent() {
               </div>
             </div>
 
+            {dipilih.rincianInvoice?.length ? (
+              <details className={styles.field}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                  Rincian {dipilih.rincianInvoice.length} invoice terbaca
+                  {dipilih.jumlahFile ? ` dari ${dipilih.jumlahFile} file PDF di ZIP` : ''} — cocokkan dengan rekap vendor
+                </summary>
+                <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', borderBottom: '1px solid #d7dde5' }}>
+                        <th style={{ padding: '6px 8px' }}>No</th>
+                        <th style={{ padding: '6px 8px' }}>No. Invoice</th>
+                        <th style={{ padding: '6px 8px' }}>File (halaman)</th>
+                        <th style={{ padding: '6px 8px', textAlign: 'right' }}>Sub Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dipilih.rincianInvoice.map((item, index) => (
+                        <tr key={`${item.file}-${item.halaman}`} style={{ borderBottom: '1px solid #eef1f5' }}>
+                          <td style={{ padding: '5px 8px' }}>{index + 1}</td>
+                          <td style={{ padding: '5px 8px' }}>{item.nomor ? `#${item.nomor}` : '-'}</td>
+                          <td style={{ padding: '5px 8px' }}>{item.file} ({item.halaman})</td>
+                          <td style={{ padding: '5px 8px', textAlign: 'right', color: item.jumlah === null ? '#c62828' : undefined }}>
+                            {item.jumlah === null ? 'tidak terbaca' : formatRupiah(item.jumlah)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ) : null}
+
             <div className={styles.fieldGrid}>
               <label className={styles.field}>
                 <span>PPN 11% (VAT) - Rp</span>
