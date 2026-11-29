@@ -14,6 +14,14 @@
 // besar di antara baris. Kalau invoice-nya panjang, baris berikutnya
 // otomatis tidak muat lagi di halaman yang sama -> halaman itu berhenti
 // di bawah 8 (mis. 6 atau 4), sisanya lanjut ke halaman berikutnya.
+//
+// SEMUA halaman tiap PDF dibaca (bukan hanya halaman pertama): vendor
+// kadang menaruh beberapa invoice dalam satu file PDF. Halaman dengan
+// nomor invoice baru (#0426...) = invoice baru; halaman tanpa nomor /
+// nomor sama = lanjutan invoice sebelumnya (penumpang banyak). Nomor
+// invoice yang sama di file lain tidak dihitung dua kali. Invoice yang
+// Sub Total-nya tidak terbaca dilaporkan lewat `peringatan`, tidak lagi
+// diam-diam dianggap 0.
 // ==================================================
 
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -32,6 +40,16 @@ const KOLOM = 2;
 const MAKS_PER_HALAMAN = 8;
 
 const LEBAR_SEL = (PAGE_WIDTH - MARGIN * 2 - GUTTER * (KOLOM - 1)) / KOLOM;
+
+/** Hasil baca teks 1 halaman PDF. */
+export type InfoHalaman = {
+  /** Posisi baris Grand Total (atau Sub Total) untuk batas potong; null = tidak ada. */
+  y: number | null;
+  /** Nominal Sub Total di halaman ini; null = tidak ada / tidak terbaca. */
+  jumlah: number | null;
+  /** Nomor invoice (#0426...) di halaman ini; null = tidak ada (halaman lanjutan). */
+  nomor: string | null;
+};
 
 type InvoiceSumber = {
   nama: string;
@@ -78,16 +96,14 @@ export class TiketBillingRekapService {
   }
 
   /**
-   * Cari posisi "Grand Total" untuk batas potong, tetapi nominal yang
-   * dijumlahkan sebagai Sub Total Billing diambil dari baris "Sub Total".
+   * Baca teks SETIAP halaman PDF: posisi "Grand Total" (batas potong),
+   * nominal "Sub Total", dan nomor invoice (#0426...).
    * Instance method (bukan fungsi lepas) supaya bisa di-mock via
    * jest.spyOn di test — pdfjs-dist v5 murni ESM dan tidak bisa di-load
    * langsung di lingkungan Jest (CommonJS) tanpa --experimental-vm-modules,
    * padahal jalan normal di runtime Nest asli.
    */
-  private async cariGrandTotal(
-    pdfBytes: Buffer,
-  ): Promise<{ y: number; jumlah: number | null } | null> {
+  private async bacaHalaman(pdfBytes: Buffer): Promise<InfoHalaman[]> {
     const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
     const dokumen = await pdfjsLib.getDocument({
@@ -97,61 +113,65 @@ export class TiketBillingRekapService {
     }).promise;
 
     try {
-      const halaman = await dokumen.getPage(1);
-      const konten = await halaman.getTextContent();
+      const hasil: InfoHalaman[] = [];
+      for (let nomorHalaman = 1; nomorHalaman <= dokumen.numPages; nomorHalaman += 1) {
+        const halaman = await dokumen.getPage(nomorHalaman);
+        const konten = await halaman.getTextContent();
 
-      // Kelompokkan per baris pakai TOLERANSI jarak (bukan pembulatan ke
-      // grid tetap) - label & nominal di baris yang sama kadang beda
-      // transform Y sampai ~0.5pt (pernah ketemu 308.45 vs 308.55, atau
-      // 374.95 vs 375.05), dan pembulatan ke grid tetap tetap bisa kena
-      // batas .5 di titik lain. Urutkan dulu, lalu gabung item yang
-      // jaraknya dekat dari anchor baris berjalan.
-      const itemUrut = konten.items
-        .filter((item): item is TextItem => 'str' in item)
-        .sort((a, b) => b.transform[5] - a.transform[5]);
+        // Kelompokkan per baris pakai TOLERANSI jarak (bukan pembulatan ke
+        // grid tetap) - label & nominal di baris yang sama kadang beda
+        // transform Y sampai ~0.5pt (pernah ketemu 308.45 vs 308.55, atau
+        // 374.95 vs 375.05), dan pembulatan ke grid tetap tetap bisa kena
+        // batas .5 di titik lain. Urutkan dulu, lalu gabung item yang
+        // jaraknya dekat dari anchor baris berjalan.
+        const itemUrut = konten.items
+          .filter((item): item is TextItem => 'str' in item)
+          .sort((a, b) => b.transform[5] - a.transform[5]);
 
-      const TOLERANSI_BARIS = 1.5; // pt
-      const baris: Array<{ y: number; bagian: Array<{ x: number; teks: string }> }> = [];
+        const TOLERANSI_BARIS = 1.5; // pt
+        const baris: Array<{ y: number; bagian: Array<{ x: number; teks: string }> }> = [];
 
-      for (const item of itemUrut) {
-        const y = item.transform[5];
-        const barisAktif = baris.at(-1);
+        for (const item of itemUrut) {
+          const y = item.transform[5];
+          const barisAktif = baris.at(-1);
 
-        if (barisAktif && Math.abs(y - barisAktif.y) <= TOLERANSI_BARIS) {
-          barisAktif.bagian.push({ x: item.transform[4], teks: item.str });
-        } else {
-          baris.push({ y, bagian: [{ x: item.transform[4], teks: item.str }] });
-        }
-      }
-
-      let yGrandTotal: number | null = null;
-      let ySubTotal: number | null = null;
-      let jumlahSubTotal: number | null = null;
-
-      for (const { y, bagian } of baris) {
-        const teks = bagian
-          .sort((a, b) => a.x - b.x)
-          .map((item) => item.teks.trim())
-          .filter(Boolean)
-          .join(' ');
-        const normal = teks.toLowerCase().replace(/\s+/g, '');
-
-        if (normal.includes('subtotal')) {
-          ySubTotal = y;
-          const angka = teks.match(
-            /sub\s*total\s*(?:idr)?\s*(\d{1,3}(?:,\d{3})*\.\d{1,2})/i,
-          );
-          if (angka) jumlahSubTotal = Math.round(parseFloat(angka[1].replace(/,/g, '')));
+          if (barisAktif && Math.abs(y - barisAktif.y) <= TOLERANSI_BARIS) {
+            barisAktif.bagian.push({ x: item.transform[4], teks: item.str });
+          } else {
+            baris.push({ y, bagian: [{ x: item.transform[4], teks: item.str }] });
+          }
         }
 
-        if (normal.includes('grandtotal')) yGrandTotal = y;
-      }
+        let yGrandTotal: number | null = null;
+        let ySubTotal: number | null = null;
+        let jumlahSubTotal: number | null = null;
+        let nomor: string | null = null;
 
-      // Invoice panjang dapat menaruh Grand Total di halaman kedua, sedangkan
-      // rekap memang hanya memakai halaman pertama. Dalam kondisi itu Sub
-      // Total tetap wajib dihitung dan posisi Sub Total menjadi batas potong.
-      const yBatas = yGrandTotal ?? ySubTotal;
-      return yBatas !== null ? { y: yBatas, jumlah: jumlahSubTotal } : null;
+        for (const { y, bagian } of baris) {
+          const teks = bagian
+            .sort((a, b) => a.x - b.x)
+            .map((item) => item.teks.trim())
+            .filter(Boolean)
+            .join(' ');
+          const normal = teks.toLowerCase().replace(/\s+/g, '');
+
+          const nomorInvoice = teks.match(/#\s*(\d{8,})/);
+          if (nomorInvoice && nomor === null) nomor = nomorInvoice[1];
+
+          if (normal.includes('subtotal')) {
+            ySubTotal = y;
+            const angka = teks.match(
+              /sub\s*total\s*(?:idr)?\s*(\d{1,3}(?:,\d{3})*\.\d{1,2})/i,
+            );
+            if (angka) jumlahSubTotal = Math.round(parseFloat(angka[1].replace(/,/g, '')));
+          }
+
+          if (normal.includes('grandtotal')) yGrandTotal = y;
+        }
+
+        hasil.push({ y: yGrandTotal ?? ySubTotal, jumlah: jumlahSubTotal, nomor });
+      }
+      return hasil;
     } finally {
       await dokumen.destroy();
     }
@@ -159,11 +179,14 @@ export class TiketBillingRekapService {
 
   async generate(
     zipBuffer: Buffer,
-  ): Promise<{ pdf: Buffer; subTotal: number; jumlahInvoice: number }> {
+  ): Promise<{ pdf: Buffer; subTotal: number; jumlahInvoice: number; peringatan: string[] }> {
     const berkasPdf = this.bacaZip(zipBuffer);
 
     const sumber: InvoiceSumber[] = [];
-    let subTotal = 0;
+    // Satu entri per invoice (bukan per file / per halaman).
+    const invoice: Array<{ label: string; nomor: string | null; jumlah: number | null }> = [];
+    const nomorTerpakai = new Set<string>();
+    const peringatan: string[] = [];
 
     for (const berkas of berkasPdf) {
       let dokumenSumber: PDFDocument;
@@ -176,37 +199,51 @@ export class TiketBillingRekapService {
         );
       }
 
-      const [halamanPertama] = dokumenSumber.getPages();
+      const halamanPdf = dokumenSumber.getPages();
+      const info = halamanPdf.length ? await this.bacaHalaman(berkas.data) : [];
+      // Invoice yang sedang berjalan di file ini (untuk halaman lanjutan).
+      let aktif: (typeof invoice)[number] | null = null;
+      let lewatiLanjutan = false;
 
-      if (!halamanPertama) {
-        continue;
+      for (let i = 0; i < halamanPdf.length; i += 1) {
+        const halaman = halamanPdf[i];
+        const data = info[i] ?? { y: null, jumlah: null, nomor: null };
+        const invoiceBaru = i === 0 || (data.nomor !== null && data.nomor !== aktif?.nomor);
+
+        if (invoiceBaru) {
+          // Nomor invoice yang sudah ada di file lain: jangan dihitung dua kali.
+          if (data.nomor && nomorTerpakai.has(data.nomor)) {
+            peringatan.push(`Invoice #${data.nomor} (${berkas.nama}) ada lebih dari sekali di ZIP — hanya dihitung sekali.`);
+            aktif = null;
+            lewatiLanjutan = true;
+            continue;
+          }
+          if (data.nomor) nomorTerpakai.add(data.nomor);
+          lewatiLanjutan = false;
+          aktif = {
+            label: data.nomor ? `#${data.nomor} (${berkas.nama})` : berkas.nama,
+            nomor: data.nomor,
+            jumlah: data.jumlah,
+          };
+          invoice.push(aktif);
+        } else {
+          if (lewatiLanjutan) continue;
+          // Halaman lanjutan: Sub Total bisa baru muncul di halaman ini.
+          if (aktif && aktif.jumlah === null && data.jumlah !== null) aktif.jumlah = data.jumlah;
+          // Lanjutan tanpa baris total (mis. hanya "Note") tidak ditampilkan di rekap.
+          if (data.y === null) continue;
+        }
+
+        this.tambahSel(sumber, berkas.nama, halaman, data.y);
       }
-
-      const { width, height } = halamanPertama.getSize();
-
-      // Potong dari atas halaman sampai baris "Grand Total" - bagian Note
-      // syarat & ketentuan di bawahnya tidak ikut ditampilkan di grid.
-      // Kalau baris Grand Total tidak ketemu (layout tidak terduga),
-      // pakai tinggi halaman penuh sebagai fallback aman.
-      const grandTotal = await this.cariGrandTotal(berkas.data);
-      const batasBawah =
-        grandTotal !== null
-          ? Math.max(0, grandTotal.y - PADDING_BAWAH_GRAND_TOTAL)
-          : 0;
-
-      subTotal += grandTotal?.jumlah ?? 0;
-
-      const tinggiEfektif = height - batasBawah;
-
-      sumber.push({
-        nama: berkas.nama,
-        halaman: halamanPertama,
-        width,
-        height: tinggiEfektif,
-        batasBawah,
-        tinggiTerskala: tinggiEfektif * (LEBAR_SEL / width),
-      });
     }
+
+    for (const item of invoice) {
+      if (item.jumlah === null) {
+        peringatan.push(`Sub Total invoice ${item.label} tidak terbaca — belum ikut dijumlahkan. Cek manual.`);
+      }
+    }
+    const subTotal = invoice.reduce((total, item) => total + (item.jumlah ?? 0), 0);
 
     if (sumber.length === 0) {
       throw new BadRequestException('Tidak ada halaman PDF yang bisa diproses dari ZIP ini');
@@ -265,8 +302,27 @@ export class TiketBillingRekapService {
     return {
       pdf: Buffer.from(bytes),
       subTotal,
-      jumlahInvoice: sumber.length,
+      jumlahInvoice: invoice.length,
+      peringatan,
     };
+  }
+
+  /**
+   * Tambah 1 sel grid: halaman dipotong dari atas sampai baris Grand Total
+   * (bagian "Note" di bawahnya dibuang). Tanpa baris total -> halaman penuh.
+   */
+  private tambahSel(sumber: InvoiceSumber[], nama: string, halaman: PDFPage, yTotal: number | null) {
+    const { width, height } = halaman.getSize();
+    const batasBawah = yTotal !== null ? Math.max(0, yTotal - PADDING_BAWAH_GRAND_TOTAL) : 0;
+    const tinggiEfektif = height - batasBawah;
+    sumber.push({
+      nama,
+      halaman,
+      width,
+      height: tinggiEfektif,
+      batasBawah,
+      tinggiTerskala: tinggiEfektif * (LEBAR_SEL / width),
+    });
   }
 
   /** Gambar 1 invoice (rata kolom kiri-atas selnya) di posisi (x, yAtas ke bawah). */

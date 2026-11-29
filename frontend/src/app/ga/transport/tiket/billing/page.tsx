@@ -118,6 +118,10 @@ export default function TiketBillingPage() {
       setSukses(
         `"${hasil.namaRekapan}" berhasil dibuat - ${hasil.jumlahInvoice} invoice, Sub Total ${formatRupiah(hasil.subTotal)}.`,
       );
+      // Invoice yang tidak terbaca / dobel wajib terlihat, jangan sampai total diam-diam kurang.
+      if (hasil.peringatanBaca?.length) {
+        setGalat(`Perhatian: ${hasil.peringatanBaca.join(' • ')}`);
+      }
       setDialogTerbuka(false);
       setBerkas(null);
       await muat();

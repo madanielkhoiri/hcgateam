@@ -23,6 +23,8 @@ export type TiketBilling = {
   namaFileZip: string;
   jumlahInvoice: number;
   subTotal: number;
+  /** Peringatan saat membaca ZIP (Sub Total tidak terbaca, nomor invoice dobel). */
+  peringatanBaca?: string[];
   filePdf: string;
   ppn: number | null;
   pph23: number | null;

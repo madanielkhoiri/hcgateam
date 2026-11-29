@@ -190,6 +190,15 @@ function TiketRekapanContent() {
               </div>
             </div>
 
+            {dipilih.peringatanBaca?.length ? (
+              <div className={styles.errorMessage}>
+                <b>Perhatian saat membaca invoice:</b>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {dipilih.peringatanBaca.map((item) => <li key={item}>{item}</li>)}
+                </ul>
+              </div>
+            ) : null}
+
             <div className={styles.field}>
               <span>Sub Total (otomatis dari tiap invoice)</span>
               <div
