@@ -942,7 +942,7 @@ export default function DailyActivitiesPage({ activityType }: PageProps) {
                           </>
                         )}
 
-                        {row.status !== "CLOSE" && (
+                        {row.status !== "CLOSE" && user?.role !== "HELPER_GA" && (
                           <button
                             type="button"
                             className={styles.deleteButton}

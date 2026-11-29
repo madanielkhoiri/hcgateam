@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Plus, QrCode, X } from 'lucide-react';
-import { getStoredUser } from '@/lib/access-control';
+import { Download, Plus, QrCode, UserPlus, X } from 'lucide-react';
+import { formatRole, getStoredUser } from '@/lib/access-control';
 import { isAdminPeminjaman } from '@/components/tool-borrowing/akses';
 import { toolBorrowingApi, type ToolEmployee } from '@/lib/tool-borrowing-api';
 import tp from '@/components/transport/transport.module.css';
@@ -42,12 +42,23 @@ export default function DatabaseKaryawanQr() {
     event.preventDefault();
     setBusy(true); setFormError('');
     try {
-      await toolBorrowingApi.createEmployee(form);
+      const hasil = await toolBorrowingApi.createEmployee(form);
       setModal(false); setForm({ nrp: '', name: '' });
-      setSuccess('Karyawan dan QR unik berhasil dibuat.');
+      setSuccess(hasil.accountStatus === 'DIBUAT'
+        ? `Karyawan, QR unik, dan akun Helper GA berhasil dibuat. Login: username ${hasil.nrp}, password awal ${hasil.nrp}.`
+        : `Karyawan dan QR unik berhasil dibuat. NRP ${hasil.nrp} sudah punya akun login (${formatRole(hasil.accountRole)}), jadi tidak dibuat akun baru.`);
       await load();
     } catch (caught) { setFormError(caught instanceof Error ? caught.message : 'Gagal menyimpan karyawan'); }
     finally { setBusy(false); }
+  }
+
+  async function buatAkun(employee: ToolEmployee) {
+    setError(''); setSuccess('');
+    try {
+      await toolBorrowingApi.createEmployeeAccount(employee.id);
+      setSuccess(`Akun Helper GA untuk ${employee.name} dibuat. Login: username ${employee.nrp}, password awal ${employee.nrp}.`);
+      await load();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Gagal membuat akun'); }
   }
 
   async function unduhQr(employee: ToolEmployee) {
@@ -67,7 +78,7 @@ export default function DatabaseKaryawanQr() {
           <span className={tp.heroIcon}><QrCode /></span>
           <div>
             <h1>Database Karyawan &amp; QR</h1>
-            <p>Data NRP dan nama untuk QR peminjam. NRP di sini dipakai juga saat input manual (nama terisi otomatis).</p>
+            <p>Data NRP dan nama untuk QR peminjam. Menambah karyawan otomatis membuat akun login Helper GA (username &amp; password awal = NRP).</p>
           </div>
         </div>
         <div className={tp.heroActions}>
@@ -87,16 +98,19 @@ export default function DatabaseKaryawanQr() {
         <div className={tp.tableTitle}><h3>Data Karyawan</h3><span>Total {filtered.length} karyawan</span></div>
         <div className={tp.tableScroll}>
           <table>
-            <thead><tr><th>No</th><th>NRP</th><th>Nama</th><th>Status</th><th>QR</th></tr></thead>
+            <thead><tr><th>No</th><th>NRP</th><th>Nama</th><th>Status</th><th>Akun Login</th><th>QR</th></tr></thead>
             <tbody>
               {filtered.map((row, index) => <tr key={row.id}>
                 <td>{index + 1}</td>
                 <td><b>{row.nrp}</b></td>
                 <td>{row.name}</td>
                 <td><span className={`${tb.badge} ${row.isActive ? tb.available : tb.lost}`}>{row.isActive ? 'Aktif' : 'Nonaktif'}</span></td>
+                <td>{row.account
+                  ? <span className={`${tb.badge} ${row.account.isActive ? tb.available : tb.lost}`}>{formatRole(row.account.role)}{row.account.isActive ? '' : ' (nonaktif)'}</span>
+                  : <button className={tb.actionSecondary} onClick={() => void buatAkun(row)}><UserPlus size={14} /> Buat Akun Helper</button>}</td>
                 <td><button className={tb.actionSecondary} onClick={() => void unduhQr(row)}><Download size={14} /> Unduh QR</button></td>
               </tr>)}
-              {!filtered.length && <tr><td colSpan={5} className={tp.empty}>{loading ? 'Memuat data...' : 'Belum ada karyawan.'}</td></tr>}
+              {!filtered.length && <tr><td colSpan={6} className={tp.empty}>{loading ? 'Memuat data...' : 'Belum ada karyawan.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -105,7 +119,7 @@ export default function DatabaseKaryawanQr() {
       {modal && <div className={tp.modalBack}>
         <form className={tp.modal} onSubmit={submit}>
           <header>
-            <div><h2>Tambah Karyawan</h2><p>QR unik dibuat otomatis dari NRP dan nama.</p></div>
+            <div><h2>Tambah Karyawan</h2><p>QR unik dan akun Helper GA dibuat otomatis dari NRP dan nama.</p></div>
             <button type="button" onClick={() => setModal(false)} aria-label="Tutup"><X /></button>
           </header>
           <div className={tp.formGrid}>

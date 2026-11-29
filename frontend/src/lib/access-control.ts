@@ -194,6 +194,10 @@ export function isTenderEvaluator(user: PortalUser | null): boolean {
   return JABATAN_EVALUATOR_TENDER.has(normalizeJabatan(user.jabatan));
 }
 
+export function isHelperGa(user: Pick<PortalUser, 'role'> | null | undefined): boolean {
+  return user?.role === 'HELPER_GA';
+}
+
 export function hasAccess(user: PortalUser | null, accessKey: string): boolean {
   if (!user) {
     return false;
@@ -201,6 +205,12 @@ export function hasAccess(user: PortalUser | null, accessKey: string): boolean {
 
   if (user.role === 'HOUSE_MAN') {
     return accessKey === ACCESS_KEYS.GA || accessKey === ACCESS_KEYS.GA_MESS;
+  }
+
+  // Helper GA: hanya Daily Activity GA dan Peminjaman Alat (card Peminjaman
+  // Alat ditampilkan khusus di halaman GA, lihat isHelperGa).
+  if (user.role === 'HELPER_GA') {
+    return accessKey === ACCESS_KEYS.GA || accessKey === ACCESS_KEYS.GA_AKTIVITAS_HARIAN;
   }
 
   if (user.role === 'ADMIN_DEPT' && accessKey === ACCESS_KEYS.HC_KWITANSI_OBAT) {
@@ -376,6 +386,7 @@ export function formatRole(role?: string): string {
   }
 
   if (role === 'HOUSE_MAN') return 'House Man';
+  if (role === 'HELPER_GA') return 'Helper GA';
 
   return role
     .toLowerCase()

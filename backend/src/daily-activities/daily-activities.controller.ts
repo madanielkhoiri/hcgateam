@@ -126,7 +126,10 @@ export class DailyActivitiesController {
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.dailyActivitiesService.remove(id);
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.dailyActivitiesService.remove(id, request.user);
   }
 }

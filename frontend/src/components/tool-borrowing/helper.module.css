@@ -1,0 +1,135 @@
+/* Tampilan Helper GA: kartu alat (Peminjaman) dan kartu pinjaman aktif (Pengembalian). */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dce6f2;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(34, 67, 112, 0.06);
+}
+
+.cardLate {
+  border-color: #f3b4bd;
+  background: #fff8f9;
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #fff2df;
+  color: #d97706;
+}
+
+.iconLate {
+  background: #ffe4e8;
+  color: #b02031;
+}
+
+.cardTop strong {
+  display: block;
+  color: #10244a;
+  font-size: 15px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.cardTop small {
+  display: block;
+  margin-top: 2px;
+  color: #6c8099;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eef4fc;
+  color: #44607f;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.chipLate {
+  background: #ffe4e8;
+  color: #b02031;
+}
+
+.info {
+  margin: 0;
+  color: #44607f;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.action {
+  margin-top: auto;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: #0868f6;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.actionReturn {
+  background: #07984c;
+}
+
+.action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.kosong {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  background: #fff;
+  border: 1px dashed #cdddf0;
+  border-radius: 16px;
+  color: #6c8099;
+  text-align: center;
+}
+
+.kosong svg {
+  color: #9fb3cc;
+}
+
+.kosong strong {
+  color: #28476b;
+}
+
+@media (max-width: 520px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

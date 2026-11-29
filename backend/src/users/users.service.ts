@@ -133,6 +133,8 @@ export class UsersService {
       ).concat(aksesKaryawan);
     }
 
+    if (role === UserRole.HELPER_GA) return ['GA_AKTIVITAS_HARIAN'];
+
     // Elektrik: seluruh menu GA MEP + MCU & Deklarasi Dinas sebagai karyawan.
     if (role === UserRole.ELEKTRIK) return [...GA_MEP_ACCESS_KEYS, 'HC_MCU', 'HC_DEKLARASI'];
 

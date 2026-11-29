@@ -11,6 +11,8 @@ import { Injectable, Logger } from '@nestjs/common';
 
 const FONNTE_ENDPOINT = 'https://api.fonnte.com/send';
 const FONNTE_VALIDATE_ENDPOINT = 'https://api.fonnte.com/validate';
+const FONNTE_FETCH_GROUP_ENDPOINT = 'https://api.fonnte.com/fetch-group';
+const FONNTE_GET_GROUP_ENDPOINT = 'https://api.fonnte.com/get-whatsapp-group';
 
 @Injectable()
 export class WhatsappService {
@@ -171,5 +173,39 @@ export class WhatsappService {
       this.logger.error(`Gagal validasi nomor WA ${nomor}: ${(error as Error).message}`);
       return null;
     }
+  }
+
+  /**
+   * Daftar grup WA yang diikuti nomor pengirim default (FONNTE_TOKEN).
+   * Fonnte hanya bisa kirim ke grup yang nomor pengirimnya ikut sebagai
+   * anggota. `fetch-group` menyegarkan daftar di Fonnte lebih dulu.
+   * ID grup (…@g.us) dipakai sebagai `target` pada kirim().
+   */
+  async daftarGrup(): Promise<Array<{ id: string; nama: string }>> {
+    const token = this.pilihToken();
+    if (!token) {
+      throw new Error('FONNTE_TOKEN belum diisi di .env');
+    }
+    const panggil = async (url: string) => {
+      const response = await fetch(url, { method: 'POST', headers: { Authorization: token } });
+      return (await response.json().catch(() => null)) as {
+        status?: boolean;
+        reason?: string;
+        detail?: string;
+        data?: Array<{ id?: string; name?: string }>;
+      } | null;
+    };
+    const segar = await panggil(FONNTE_FETCH_GROUP_ENDPOINT);
+    if (segar && segar.status === false) {
+      this.logger.warn(`Fonnte fetch-group: ${segar.reason ?? segar.detail ?? 'gagal'}`);
+    }
+    const hasil = await panggil(FONNTE_GET_GROUP_ENDPOINT);
+    if (!hasil || hasil.status !== true) {
+      throw new Error(hasil?.reason ?? hasil?.detail ?? 'Daftar grup WA tidak dapat diambil dari Fonnte');
+    }
+    return (hasil.data ?? [])
+      .filter((g) => g.id)
+      .map((g) => ({ id: String(g.id), nama: String(g.name ?? g.id) }))
+      .sort((a, b) => a.nama.localeCompare(b.nama));
   }
 }

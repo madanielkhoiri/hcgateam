@@ -27,6 +27,7 @@ import {
   getAccessToken,
   getStoredUser,
   hasAccess,
+  isHelperGa,
   type PortalUser,
   saveStoredUser,
 } from '@/lib/access-control';
@@ -372,7 +373,14 @@ export default function GaPage() {
       'GA_ORDER_PACK_MEAL_MINING',
       'GA_ORDER_PACK_MEAL_MINING_MONTHLY',
     ]);
+    // Helper GA hanya melihat Aktivitas Harian dan Peminjaman Alat.
+    const helper = isHelperGa(user);
+    const menuHelper = new Set(['GA_GENERAL_AFFAIR', 'GA_AKTIVITAS_HARIAN', 'GA_TOOL_BORROWING']);
     const filterNode = (node: MenuTreeNode): MenuTreeNode | null => {
+      if (helper && !menuHelper.has(node.key)) return null;
+      if (helper && node.key === 'GA_TOOL_BORROWING') {
+        return { ...node, accessKey: ACCESS_KEYS.GA, href: '/ga/peminjaman-alat/pinjam', description: 'Pinjam alat GA & Electric, lalu kembalikan lewat menu Pengembalian.' };
+      }
       if (!bolehAksesMining && sembunyikan.has(node.key)) return null;
       const children = node.children?.map(filterNode).filter((item): item is MenuTreeNode => item !== null);
       return children ? { ...node, children } : node;
@@ -383,7 +391,7 @@ export default function GaPage() {
       children: node.children?.map(denganBadge),
     });
     return gaTree.map(filterNode).filter((item): item is MenuTreeNode => item !== null).map(denganBadge);
-  }, [user?.role, approval]);
+  }, [user, approval]);
 
   if (!user) {
     return <main className={styles.page}>Memuat pilihan GA...</main>;

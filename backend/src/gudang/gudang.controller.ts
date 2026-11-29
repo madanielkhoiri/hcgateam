@@ -31,6 +31,7 @@ import { extname, join } from 'node:path';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { GudangService } from './gudang.service';
 import { ToolBorrowingService } from './tool-borrowing.service';
+import { ToolBorrowingNotifService } from './tool-borrowing-notif.service';
 
 const gudangPhotoDirectory = join(process.cwd(), 'uploads', 'gudang-checkout');
 
@@ -67,6 +68,7 @@ export class GudangController {
   constructor(
     private readonly service: GudangService,
     private readonly tools: ToolBorrowingService,
+    private readonly toolNotif: ToolBorrowingNotifService,
   ) {}
 
   @Get('tool-borrowing/employees')
@@ -79,6 +81,44 @@ export class GudangController {
   @UseGuards(JwtAuthGuard)
   createToolEmployee(@Req() req: any, @Body() body: { nrp?: string; name?: string }) {
     return this.tools.createEmployee(req.user, body);
+  }
+
+  @Post('tool-borrowing/employees/:id/account')
+  @UseGuards(JwtAuthGuard)
+  createToolEmployeeAccount(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.tools.createEmployeeAccount(req.user, id);
+  }
+
+  /** Alat yang sedang dipinjam Helper GA yang login (menu Pengembalian). */
+  @Get('tool-borrowing/my-loans')
+  @UseGuards(JwtAuthGuard)
+  myToolLoans(@Req() req: any) {
+    return this.tools.myLoans(req.user);
+  }
+
+  /** Pengaturan grup WA notifikasi keterlambatan (Admin). */
+  @Get('tool-borrowing/notif-wa')
+  @UseGuards(JwtAuthGuard)
+  toolNotifSetting(@Req() req: any) {
+    return this.toolNotif.pengaturan(req.user);
+  }
+
+  @Patch('tool-borrowing/notif-wa')
+  @UseGuards(JwtAuthGuard)
+  saveToolNotifSetting(@Req() req: any, @Body() body: { id?: string; nama?: string }) {
+    return this.toolNotif.simpanGrup(req.user, body);
+  }
+
+  @Get('tool-borrowing/notif-wa/groups')
+  @UseGuards(JwtAuthGuard)
+  toolNotifGroups(@Req() req: any) {
+    return this.toolNotif.daftarGrup(req.user);
+  }
+
+  @Post('tool-borrowing/notif-wa/test')
+  @UseGuards(JwtAuthGuard)
+  toolNotifTest(@Req() req: any) {
+    return this.toolNotif.kirimTes(req.user);
   }
 
   @Get('tool-borrowing/employees/lookup')

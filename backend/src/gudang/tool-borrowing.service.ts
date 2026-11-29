@@ -12,6 +12,7 @@ import {
   ToolReturnCondition,
   UserRole,
 } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { GudangAksesService } from './gudang-akses.service';
@@ -21,7 +22,10 @@ import {
   templateByKey,
 } from './tool-inspection-templates';
 
-type Actor = { id: number; role: UserRole; nama?: string };
+type Actor = { id: number; role: UserRole; nama?: string; nrp?: string | null; username?: string | null };
+
+/** Akses dasar akun Helper GA (cermin aksesOtomatisRole). */
+const AKSES_HELPER_GA = ['GA_AKTIVITAS_HARIAN'];
 
 type EmployeeQr = {
   type: 'HCGA_TOOL_EMPLOYEE';
@@ -47,8 +51,47 @@ export class ToolBorrowingService {
     private readonly access: GudangAksesService,
   ) {}
 
+  private isHelper(actor: Actor) {
+    return actor.role === UserRole.HELPER_GA;
+  }
+
+  /** Petugas (Gudang/Elektrik/GL GA/SH/Admin) atau Helper GA untuk dirinya sendiri. */
   private authorize(actor: Actor) {
+    if (this.isHelper(actor)) return;
     this.access.wajibGudang(actor.role);
+  }
+
+  /** Helper GA selalu meminjam/mengembalikan atas nama dirinya: NRP dari akun login. */
+  private async helperEmployee(actor: Actor) {
+    const nrp = String(actor.nrp || actor.username || '').trim();
+    const employee = nrp ? await this.prisma.toolBorrowEmployee.findUnique({ where: { nrp } }) : null;
+    if (!employee || !employee.isActive) {
+      throw new BadRequestException(
+        `NRP akun Anda (${nrp || '-'}) belum terdaftar aktif di Database Karyawan & QR Peminjaman Alat. Hubungi Admin.`,
+      );
+    }
+    return employee;
+  }
+
+  /** Buat akun login Helper GA (username & password awal = NRP) bila NRP belum punya akun. */
+  private async buatAkunHelper(nrp: string, name: string) {
+    const ada = await this.prisma.user.findFirst({
+      where: { OR: [{ nrp }, { username: nrp }] },
+      select: { id: true, role: true },
+    });
+    if (ada) return { status: 'SUDAH_ADA' as const, role: ada.role };
+    await this.prisma.user.create({
+      data: {
+        name,
+        username: nrp,
+        nrp,
+        passwordHash: await bcrypt.hash(nrp, 12),
+        role: UserRole.HELPER_GA,
+        accessKeys: AKSES_HELPER_GA,
+        isActive: true,
+      },
+    });
+    return { status: 'DIBUAT' as const, role: UserRole.HELPER_GA };
   }
 
   /** Database Karyawan & QR, Master Alat, dan Riwayat/hasil inspeksi hanya untuk Admin. */
@@ -138,10 +181,22 @@ export class ToolBorrowingService {
     const rows = await this.prisma.toolBorrowEmployee.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
     });
-    return rows.map((row) => ({
-      ...row,
-      qrPayload: this.qrPayload(row.nrp, row.name),
-    }));
+    const nrps = rows.map((row) => row.nrp);
+    const akun = nrps.length
+      ? await this.prisma.user.findMany({
+          where: { OR: [{ nrp: { in: nrps } }, { username: { in: nrps } }] },
+          select: { nrp: true, username: true, role: true, isActive: true },
+        })
+      : [];
+    const akunDari = (nrp: string) => akun.find((item) => item.nrp === nrp) ?? akun.find((item) => item.username === nrp);
+    return rows.map((row) => {
+      const a = akunDari(row.nrp);
+      return {
+        ...row,
+        qrPayload: this.qrPayload(row.nrp, row.name),
+        account: a ? { role: a.role, isActive: a.isActive } : null,
+      };
+    });
   }
 
   /** Cari nama dari NRP (untuk input manual). Boleh dipakai petugas Gudang. */
@@ -159,7 +214,33 @@ export class ToolBorrowingService {
     const exists = await this.prisma.toolBorrowEmployee.findUnique({ where: { nrp } });
     if (exists) throw new ConflictException('NRP sudah terdaftar');
     const row = await this.prisma.toolBorrowEmployee.create({ data: { nrp, name } });
-    return { ...row, qrPayload: this.qrPayload(row.nrp, row.name) };
+    const akun = await this.buatAkunHelper(nrp, name);
+    return { ...row, qrPayload: this.qrPayload(row.nrp, row.name), accountStatus: akun.status, accountRole: akun.role };
+  }
+
+  /** Buat akun Helper GA untuk karyawan yang terdaftar sebelum fitur akun ada. */
+  async createEmployeeAccount(actor: Actor, id: number) {
+    this.authorizeManager(actor);
+    const employee = await this.prisma.toolBorrowEmployee.findUnique({ where: { id } });
+    if (!employee) throw new NotFoundException('Karyawan tidak ditemukan');
+    const akun = await this.buatAkunHelper(employee.nrp, employee.name);
+    if (akun.status === 'SUDAH_ADA') {
+      throw new ConflictException(`NRP ${employee.nrp} sudah punya akun login (role ${akun.role}). Ubah role-nya di Manajemen Akun bila perlu.`);
+    }
+    return { accountStatus: akun.status, accountRole: akun.role };
+  }
+
+  /** Alat yang sedang dipinjam Helper GA yang login (menu Pengembalian). */
+  async myLoans(actor: Actor) {
+    this.authorize(actor);
+    const nrp = String(actor.nrp || actor.username || '').trim();
+    const employee = nrp ? await this.prisma.toolBorrowEmployee.findUnique({ where: { nrp } }) : null;
+    if (!employee) return [];
+    return this.prisma.toolLoan.findMany({
+      where: { borrowerId: employee.id, returnedAt: null },
+      include: { tool: true, borrower: true },
+      orderBy: { borrowedAt: 'asc' },
+    });
   }
 
   async employeeQrSvg(actor: Actor, id: number) {
@@ -292,7 +373,9 @@ export class ToolBorrowingService {
     body: IdentityInput & { inspection?: InspectionInput },
   ) {
     this.authorize(actor);
-    const { employee, method } = await this.identity(body);
+    const { employee, method } = this.isHelper(actor)
+      ? { employee: await this.helperEmployee(actor), method: 'AKUN' as const }
+      : await this.identity(body);
     const tool = await this.prisma.toolAsset.findUnique({ where: { id: toolId } });
     if (!tool || !tool.isActive) throw new NotFoundException('Alat tidak ditemukan');
     const inspection = this.buildInspection(tool, body.inspection, employee, actor);
@@ -325,7 +408,9 @@ export class ToolBorrowingService {
     body: IdentityInput & { condition?: string; note?: string },
   ) {
     this.authorize(actor);
-    const { employee, method } = await this.identity(body);
+    const { employee, method } = this.isHelper(actor)
+      ? { employee: await this.helperEmployee(actor), method: 'AKUN' as const }
+      : await this.identity(body);
     const condition = String(body.condition || '').toUpperCase();
     if (!Object.values(ToolReturnCondition).includes(condition as ToolReturnCondition)) {
       throw new BadRequestException('Kondisi harus GOOD, DAMAGED, atau LOST');

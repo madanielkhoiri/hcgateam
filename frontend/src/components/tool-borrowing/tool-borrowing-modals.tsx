@@ -18,7 +18,10 @@ import styles from './tool-borrowing.module.css';
 import { formatTanggal } from '@/lib/format-tanggal';
 export const STATUS_ALAT: Record<ToolAsset['status'], string> = { AVAILABLE: 'Tersedia', BORROWED: 'Dipinjam', DAMAGED: 'Rusak', LOST: 'Hilang' };
 export const CONDITION = { GOOD: 'Baik', DAMAGED: 'Rusak', LOST: 'Hilang' } as const;
-export const METODE = { SCAN: 'Scan QR', MANUAL: 'Manual NRP' } as const;
+export const METODE = { SCAN: 'Scan QR', MANUAL: 'Manual NRP', AKUN: 'Akun Helper' } as const;
+
+/** Event supaya sidebar (jumlah Pengembalian) ikut diperbarui setelah pinjam/kembali. */
+export const EVENT_PINJAMAN_BERUBAH = 'peminjaman-alat:berubah';
 const KODE_BAHAYA = [
   { kode: 'H', label: 'H — Kritikal: Stop & Perbaiki (Segera)' },
   { kode: 'S', label: 'S — Tinggi: Perbaiki dalam 12 jam' },
@@ -34,20 +37,22 @@ function namaDariQr(raw: string): { nrp: string; name: string } | null {
   } catch { return null; }
 }
 
-export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone }: {
+export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone, diriSendiri }: {
   tool: ToolAsset;
   mode: 'borrow' | 'return';
   template?: ToolInspectionTemplate;
   templateTitle: string;
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
+  /** Helper GA: identitas otomatis dari akun login, tanpa Scan QR / NRP. */
+  diriSendiri?: { nrp: string; name: string };
 }) {
   const [method, setMethod] = useState<'scan' | 'manual'>('scan');
   const [qrData, setQrData] = useState('');
   const [nrp, setNrp] = useState('');
-  const [person, setPerson] = useState<{ nrp: string; name: string } | null>(null);
+  const [person, setPerson] = useState<{ nrp: string; name: string } | null>(diriSendiri ?? null);
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'notfound'>('idle');
-  const [step, setStep] = useState<'identity' | 'inspection'>('identity');
+  const [step, setStep] = useState<'identity' | 'inspection'>(diriSendiri && mode === 'borrow' ? 'inspection' : 'identity');
   const [inspection, setInspection] = useState<ToolInspectionInput>(() => ({
     items: (template?.items ?? []).map(() => ({ condition: '', hazardCode: '', note: '' })),
     notes: '',
@@ -61,7 +66,7 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
 
   // NRP manual: nama otomatis diambil dari Database Karyawan & QR.
   useEffect(() => {
-    if (method !== 'manual') return;
+    if (diriSendiri || method !== 'manual') return;
     const value = nrp.trim();
     setPerson(null);
     if (!value) { setLookupState('idle'); return; }
@@ -73,7 +78,7 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
         .catch(() => { if (seq === lookupSeq.current) setLookupState('notfound'); });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [nrp, method]);
+  }, [nrp, method, diriSendiri]);
 
   function gantiMetode(next: 'scan' | 'manual') {
     setMethod(next); setPerson(null); setQrData(''); setNrp(''); setLookupState('idle'); setError('');
@@ -94,7 +99,8 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
     finally { URL.revokeObjectURL(url); setBusy(false); }
   }
 
-  const identity = method === 'scan' ? { qrData } : { nrp: nrp.trim() };
+  // Helper GA: server memakai NRP dari akun login, body identitas tidak dipakai.
+  const identity = diriSendiri ? {} : method === 'scan' ? { qrData } : { nrp: nrp.trim() };
   const borrower = tool.loans[0]?.borrower;
   const terisi = inspection.items.filter((item) => item.condition).length;
   const adaKritis = inspection.items.some((item) => item.condition === 'TIDAK_BAIK' && item.hazardCode === 'H');
@@ -116,9 +122,11 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
         const tanpaKode = inspection.items.findIndex((item) => item.condition === 'TIDAK_BAIK' && !item.hazardCode);
         if (tanpaKode >= 0) throw new Error(`Butir ${tanpaKode + 1} Tidak Baik: pilih kode bahaya`);
         await toolBorrowingApi.borrow(tool.id, { ...identity, inspection });
+        window.dispatchEvent(new Event(EVENT_PINJAMAN_BERUBAH));
         await onDone(`${tool.code} berhasil dipinjam oleh ${person?.name ?? ''}. Inspeksi tersimpan.`);
       } else {
         await toolBorrowingApi.returnTool(tool.id, { ...identity, condition, note: returnNote });
+        window.dispatchEvent(new Event(EVENT_PINJAMAN_BERUBAH));
         await onDone(`${tool.code} berhasil dikembalikan dengan kondisi ${CONDITION[condition as keyof typeof CONDITION]}.`);
       }
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Gagal menyimpan'); }
@@ -135,10 +143,11 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
           <p>{tool.code} — {tool.name}</p>
         </div>
       </div>
-      {mode === 'borrow' && <div className={styles.steps}><span className={step === 'identity' ? styles.stepActive : styles.stepDone}>1. Identitas</span><span className={step === 'inspection' ? styles.stepActive : ''}>2. Inspeksi</span></div>}
+      {mode === 'borrow' && !diriSendiri && <div className={styles.steps}><span className={step === 'identity' ? styles.stepActive : styles.stepDone}>1. Identitas</span><span className={step === 'inspection' ? styles.stepActive : ''}>2. Inspeksi</span></div>}
 
       {step === 'identity' && <>
         {mode === 'return' && borrower && <div className={styles.identity}>Peminjam tercatat: <strong>{borrower.nrp} — {borrower.name}</strong></div>}
+        {!diriSendiri && <>
         <div className={styles.methodSwitch} role="tablist">
           <button type="button" className={method === 'scan' ? styles.methodActive : ''} onClick={() => gantiMetode('scan')}><QrCode size={16}/> Scan QR</button>
           <button type="button" className={method === 'manual' ? styles.methodActive : ''} onClick={() => gantiMetode('manual')}><Keyboard size={16}/> Manual NRP</button>
@@ -151,8 +160,9 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
           <label>Nama<input readOnly value={person?.name ?? (lookupState === 'loading' ? 'Mencari...' : '')} placeholder="Terisi otomatis dari NRP"/></label>
           {lookupState === 'notfound' && <small className={styles.warnText}>NRP tidak terdaftar di Database Karyawan & QR. Daftarkan dulu di tab Database Karyawan.</small>}
         </div>}
+        </>}
 
-        {person && <div className={styles.personCard}><span>{person.name.charAt(0)}</span><div><strong>{person.name}</strong><small>NRP {person.nrp} · {method === 'scan' ? 'dari QR' : 'dari database'}</small></div></div>}
+        {person && <div className={styles.personCard}><span>{person.name.charAt(0)}</span><div><strong>{person.name}</strong><small>NRP {person.nrp} · {diriSendiri ? 'akun Anda' : method === 'scan' ? 'dari QR' : 'dari database'}</small></div></div>}
 
         {mode === 'return' && <>
           <select value={condition} onChange={(e) => setCondition(e.target.value)}><option value="GOOD">Kondisi kembali: Baik</option><option value="DAMAGED">Kondisi kembali: Rusak</option><option value="LOST">Kondisi kembali: Hilang</option></select>
@@ -163,7 +173,7 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
         {mode === 'borrow'
           ? <button type="button" className={styles.primaryButton} disabled={!person || busy} onClick={() => { setError(''); setStep('inspection'); }}>Lanjut ke Inspeksi</button>
           : <button type="button" className={styles.primaryButton} disabled={!person || busy} onClick={() => void submit()}>{busy ? 'Menyimpan...' : 'Simpan Pengembalian'}</button>}
-        <small>Identitas pengembalian wajib sama dengan peminjam awal.</small>
+        {!diriSendiri && <small>Identitas pengembalian wajib sama dengan peminjam awal.</small>}
       </>}
 
       {step === 'inspection' && template && <>
@@ -195,7 +205,7 @@ export function LoanModal({ tool, mode, template, templateTitle, onClose, onDone
         {adaKritis && <div className={styles.modalError}>Ada butir berkode H (Stop & Perbaiki Segera). Alat tidak boleh dipinjam sampai diperbaiki.</div>}
         {error && <div className={styles.modalError}>{error}</div>}
         <div className={styles.modalActions}>
-          <button type="button" className={styles.secondaryButton} onClick={() => setStep('identity')} disabled={busy}>Kembali</button>
+          <button type="button" className={styles.secondaryButton} onClick={() => (diriSendiri ? onClose() : setStep('identity'))} disabled={busy}>{diriSendiri ? 'Batal' : 'Kembali'}</button>
           <button type="button" className={styles.primaryButton} onClick={() => void submit()} disabled={busy || adaKritis || terisi < inspection.items.length}>{busy ? 'Menyimpan...' : 'Simpan Inspeksi & Pinjam'}</button>
         </div>
       </>}

@@ -4,7 +4,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
 export type ToolEmployee = {
   id: number; nrp: string; name: string; isActive: boolean; qrPayload: string;
+  /** Akun login dengan NRP ini (Helper GA dibuat otomatis); null = belum punya akun. */
+  account?: { role: string; isActive: boolean } | null;
 };
+export type ToolNotifGroup = { id: string; nama: string };
+/** Peminjaman aktif milik Helper GA yang login. */
+export type MyToolLoan = { id: number; borrowedAt: string; tool: Omit<ToolAsset, 'loans' | 'inspectionKey'>; borrower: ToolEmployee };
 export type ToolAsset = {
   id: number; owner: 'GA' | 'ELECTRIC'; code: string; name: string;
   status: 'AVAILABLE' | 'BORROWED' | 'DAMAGED' | 'LOST';
@@ -28,7 +33,7 @@ export type ToolInspectionResult = {
 export type ToolLoan = {
   id: number; borrowedAt: string; returnedAt: string | null;
   returnCondition: 'GOOD' | 'DAMAGED' | 'LOST' | null; returnNote: string | null;
-  borrowMethod: 'SCAN' | 'MANUAL' | null; returnMethod: 'SCAN' | 'MANUAL' | null;
+  borrowMethod: 'SCAN' | 'MANUAL' | 'AKUN' | null; returnMethod: 'SCAN' | 'MANUAL' | 'AKUN' | null;
   borrowInspection: ToolInspectionResult | null;
   tool: ToolAsset; borrower: ToolEmployee; returner: ToolEmployee | null;
 };
@@ -57,7 +62,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const toolBorrowingApi = {
   employees: () => request<ToolEmployee[]>('/gudang/tool-borrowing/employees'),
   lookupEmployee: (nrp: string) => request<{ nrp: string; name: string }>(`/gudang/tool-borrowing/employees/lookup?nrp=${encodeURIComponent(nrp)}`),
-  createEmployee: (data: { nrp: string; name: string }) => request<ToolEmployee>('/gudang/tool-borrowing/employees', { method: 'POST', body: JSON.stringify(data) }),
+  createEmployee: (data: { nrp: string; name: string }) => request<ToolEmployee & { accountStatus: 'DIBUAT' | 'SUDAH_ADA'; accountRole: string }>('/gudang/tool-borrowing/employees', { method: 'POST', body: JSON.stringify(data) }),
+  createEmployeeAccount: (id: number) => request<{ accountStatus: 'DIBUAT' }>(`/gudang/tool-borrowing/employees/${id}/account`, { method: 'POST' }),
+  myLoans: () => request<MyToolLoan[]>('/gudang/tool-borrowing/my-loans'),
+  notifSetting: () => request<{ grup: ToolNotifGroup | null; waAktif: boolean }>('/gudang/tool-borrowing/notif-wa'),
+  notifGroups: () => request<ToolNotifGroup[]>('/gudang/tool-borrowing/notif-wa/groups'),
+  saveNotifGroup: (grup: ToolNotifGroup | null) => request<{ grup: ToolNotifGroup | null }>('/gudang/tool-borrowing/notif-wa', { method: 'PATCH', body: JSON.stringify(grup ?? {}) }),
+  testNotif: () => request<{ ok: true }>('/gudang/tool-borrowing/notif-wa/test', { method: 'POST' }),
   qrBlob: async (id: number) => {
     const response = await fetch(`${API_URL}/gudang/tool-borrowing/employees/${id}/qr`, { headers: auth() });
     if (!response.ok) throw new Error('Gagal membuat QR karyawan');

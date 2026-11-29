@@ -504,5 +504,8 @@ export const ROLE_TANPA_AKSES_IR_OTOMATIS = new Set(['VENDOR', 'TAMU', 'KLINIK',
 export function aksesOtomatisRole(role: string | undefined | null): string[] {
   if (!role) return [];
   const umum = ROLE_TANPA_AKSES_IR_OTOMATIS.has(role) ? [] : ['HC_IR'];
+  // Helper GA: Daily Activity GA (lihat, input, edit). Peminjaman Alat dicek
+  // langsung per role di ToolBorrowingService.
+  if (role === 'HELPER_GA') return ['GA_AKTIVITAS_HARIAN'];
   return role === 'ELEKTRIK' ? [...umum, ...ELEKTRIK_ACCESS_KEYS] : umum;
 }

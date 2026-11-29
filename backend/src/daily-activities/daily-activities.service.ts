@@ -502,7 +502,11 @@ export class DailyActivitiesService {
     });
   }
 
-  async remove(id: number) {
+  async remove(id: number, actor?: Actor) {
+    // Helper GA hanya boleh input & edit Daily Activity, tidak menghapus.
+    if (actor?.role === UserRole.HELPER_GA) {
+      throw new ForbiddenException('Helper GA tidak dapat menghapus Daily Activity');
+    }
     const activity = await this.findActivity(id);
 
     if (activity.status === DailyActivityStatus.CLOSE) {

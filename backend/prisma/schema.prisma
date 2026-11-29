@@ -50,6 +50,9 @@ enum UserRole {
   KORLAP
   // Petugas kebersihan kamar Mess.
   HOUSE_MAN
+  // Helper GA — hanya Peminjaman Alat (pinjam/kembalikan alat atas nama
+  // sendiri) dan Daily Activity GA.
+  HELPER_GA
 }
 
 enum MessOccupantShift {
@@ -578,21 +581,23 @@ model ToolAsset {
 }
 
 model ToolLoan {
-  id               Int                  @id @default(autoincrement())
-  toolId           Int                  @map("tool_id")
-  borrowerId       Int                  @map("borrower_id")
-  borrowedAt       DateTime             @default(now()) @map("borrowed_at")
-  returnedAt       DateTime?            @map("returned_at")
-  returnerId       Int?                 @map("returner_id")
-  returnCondition  ToolReturnCondition? @map("return_condition")
-  returnNote       String?              @map("return_note") @db.Text
-  borrowedByUserId Int                  @map("borrowed_by_user_id")
-  returnedByUserId Int?                 @map("returned_by_user_id")
-  borrowMethod     String?              @map("borrow_method")
-  returnMethod     String?              @map("return_method")
-  borrowInspection Json?                @map("borrow_inspection")
-  createdAt        DateTime             @default(now()) @map("created_at")
-  updatedAt        DateTime             @updatedAt @map("updated_at")
+  id                Int                  @id @default(autoincrement())
+  toolId            Int                  @map("tool_id")
+  borrowerId        Int                  @map("borrower_id")
+  borrowedAt        DateTime             @default(now()) @map("borrowed_at")
+  returnedAt        DateTime?            @map("returned_at")
+  returnerId        Int?                 @map("returner_id")
+  returnCondition   ToolReturnCondition? @map("return_condition")
+  returnNote        String?              @map("return_note") @db.Text
+  borrowedByUserId  Int                  @map("borrowed_by_user_id")
+  returnedByUserId  Int?                 @map("returned_by_user_id")
+  borrowMethod      String?              @map("borrow_method")
+  returnMethod      String?              @map("return_method")
+  borrowInspection  Json?                @map("borrow_inspection")
+  /// Terakhir kali keterlambatan (>24 jam) dikirim ke grup WA; diulang tiap 24 jam.
+  overdueNotifiedAt DateTime?            @map("overdue_notified_at")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
 
   tool     ToolAsset           @relation(fields: [toolId], references: [id], onDelete: Restrict)
   borrower ToolBorrowEmployee  @relation("ToolLoanBorrower", fields: [borrowerId], references: [id], onDelete: Restrict)
@@ -3820,3 +3825,17 @@ model MonitoringProjectTambangRiwayat {
 // ==================================================
 // SELESAI: PENGADUAN LAYANAN
 // ==================================================
+
+// ==================================================
+// PENGATURAN APLIKASI (key-value sederhana)
+// ==================================================
+
+/// Pengaturan kecil yang diubah dari aplikasi, mis. grup WA notifikasi
+/// keterlambatan Peminjaman Alat.
+model AppSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
