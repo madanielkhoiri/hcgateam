@@ -11,6 +11,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { basename, extname, join, parse } from 'node:path';
 import { EpromFileService } from '../common/eprom-file.service';
+import { halamanTampil } from './eprom-halaman-tampil';
 
 export type PosisiTandaTangan = {
   signatureFile: string;
@@ -48,11 +49,11 @@ export class EpromEngineerSigningService {
     for (const anotasi of annotations) {
 
       const page = pdf.getPages()[anotasi.page - 1]; if (!page) continue;
-      const { width, height } = page.getSize(); const values = anotasi.points.trim().split(/\s+/).map((p) => p.split(',').map(Number));
+      const tampil = halamanTampil(page); const values = anotasi.points.trim().split(/\s+/).map((p) => p.split(',').map(Number));
       const hex = anotasi.color.replace('#', ''); const color = hex.length === 6 ? rgb(parseInt(hex.slice(0,2),16)/255, parseInt(hex.slice(2,4),16)/255, parseInt(hex.slice(4,6),16)/255) : rgb(0.9,0.1,0.1);
-      for (let i = 1; i < values.length; i++) { const [x1,y1]=values[i-1]; const [x2,y2]=values[i]; page.drawLine({start:{x:x1/100*width,y:height-y1/100*height},end:{x:x2/100*width,y:height-y2/100*height},thickness:Math.max(1,anotasi.width*3),color,opacity:anotasi.width>=1?.35:1}); }
+      for (let i = 1; i < values.length; i++) { const [x1,y1]=values[i-1]; const [x2,y2]=values[i]; if (![x1,y1,x2,y2].every(Number.isFinite)) continue; page.drawLine({start:tampil.titik(x1/100*tampil.lebar,y1/100*tampil.tinggi),end:tampil.titik(x2/100*tampil.lebar,y2/100*tampil.tinggi),thickness:Math.max(1,anotasi.width*3),color,opacity:anotasi.width>=1?.35:1}); }
     }
-    for (const anotasi of textAnnotations) { const page=pdf.getPages()[anotasi.page-1]; if(!page||!anotasi.text?.trim()) continue; const {width,height}=page.getSize(); page.drawText(anotasi.text,{x:anotasi.x*width,y:height-anotasi.y*height,size:Math.max(6,Math.min(72,anotasi.size)),font,rotate:degrees(anotasi.rotation),color:rgb(.05,.05,.05)}); }
+    for (const anotasi of textAnnotations) { const page=pdf.getPages()[anotasi.page-1]; if(!page||!anotasi.text?.trim()) continue; const tampil=halamanTampil(page); const titik=tampil.titik(anotasi.x*tampil.lebar,anotasi.y*tampil.tinggi); page.drawText(anotasi.text,{x:titik.x,y:titik.y,size:Math.max(6,Math.min(72,anotasi.size)),font,rotate:degrees(anotasi.rotation+tampil.sudut),color:rgb(.05,.05,.05)}); }
     const targetDir=join(process.cwd(),'uploads','eprom',scope,'reviewed'); mkdirSync(targetDir,{recursive:true}); const targetName=`review-${Date.now()}-${randomUUID()}.pdf`; writeFileSync(join(targetDir,targetName),await pdf.save()); return `eprom/${scope}/reviewed/${targetName}`;
   }
 
@@ -135,7 +136,7 @@ export class EpromEngineerSigningService {
       for (const anotasi of annotations) {
         const page = pages[anotasi.page - 1];
         if (!page) continue;
-        const { width: pageWidth, height: pageHeight } = page.getSize();
+        const tampil = halamanTampil(page);
         const values = anotasi.points.trim().split(/\s+/).map((point) => point.split(',').map(Number));
         const hex = anotasi.color.replace('#', '');
         const color = hex.length === 6 ? rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255) : rgb(0.9, 0.1, 0.1);
@@ -143,15 +144,16 @@ export class EpromEngineerSigningService {
           const [x1, y1] = values[index - 1];
           const [x2, y2] = values[index];
           if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-          page.drawLine({ start: { x: (x1 / 100) * pageWidth, y: pageHeight - (y1 / 100) * pageHeight }, end: { x: (x2 / 100) * pageWidth, y: pageHeight - (y2 / 100) * pageHeight }, thickness: Math.max(1, anotasi.width * 3), color, opacity: anotasi.width >= 1 ? 0.35 : 1 });
+          page.drawLine({ start: tampil.titik((x1 / 100) * tampil.lebar, (y1 / 100) * tampil.tinggi), end: tampil.titik((x2 / 100) * tampil.lebar, (y2 / 100) * tampil.tinggi), thickness: Math.max(1, anotasi.width * 3), color, opacity: anotasi.width >= 1 ? 0.35 : 1 });
         }
       }
       const font = await pdf.embedFont(StandardFonts.Helvetica);
       for (const anotasi of textAnnotations) {
         const target = pages[anotasi.page - 1];
         if (!target || !anotasi.text?.trim()) continue;
-        const { width: pageWidth, height: pageHeight } = target.getSize();
-        target.drawText(anotasi.text, { x: anotasi.x * pageWidth, y: pageHeight - anotasi.y * pageHeight, size: Math.max(6, Math.min(72, anotasi.size)), font, rotate: degrees(anotasi.rotation), color: rgb(0.05, 0.05, 0.05) });
+        const tampil = halamanTampil(target);
+        const titik = tampil.titik(anotasi.x * tampil.lebar, anotasi.y * tampil.tinggi);
+        target.drawText(anotasi.text, { x: titik.x, y: titik.y, size: Math.max(6, Math.min(72, anotasi.size)), font, rotate: degrees(anotasi.rotation + tampil.sudut), color: rgb(0.05, 0.05, 0.05) });
       }
 
       const teksTanggal = `Disetujui: ${tanggalApproval.toLocaleDateString('id-ID', {
@@ -188,24 +190,32 @@ export class EpromEngineerSigningService {
         if (!gambar) {
           throw new BadRequestException('File tanda tangan tidak ditemukan.');
         }
-        const { width: pageWidth, height: pageHeight } = page.getSize();
-        const boxWidth = posisi.signatureWidthRatio * pageWidth;
-        const boxHeight = posisi.signatureHeightRatio * pageHeight;
+        // Semua ukuran di sini dalam ruang "halaman seperti terlihat di layar"
+        // (sudah diputar & dipotong CropBox), lalu dipetakan ke koordinat PDF.
+        const tampil = halamanTampil(page);
+        const boxWidth = posisi.signatureWidthRatio * tampil.lebar;
+        const boxHeight = posisi.signatureHeightRatio * tampil.tinggi;
         const imageRatio = gambar.width / gambar.height;
         const boxRatio = boxWidth / boxHeight;
         const width = boxRatio > imageRatio ? boxHeight * imageRatio : boxWidth;
         const height =
           boxRatio > imageRatio ? boxHeight : boxWidth / imageRatio;
-        const boxX = posisi.signatureXRatio * pageWidth;
-        const boxY =
-          pageHeight - posisi.signatureYRatio * pageHeight - boxHeight;
+        const boxKiri = posisi.signatureXRatio * tampil.lebar;
+        const boxAtas = posisi.signatureYRatio * tampil.tinggi;
 
+        // Sama dengan object-fit: contain pada preview frontend. Jangkar
+        // gambar = pojok kiri-bawah gambar di layar; diputar sebesar rotasi
+        // halaman supaya tetap tegak saat dilihat.
+        const jangkarGambar = tampil.titik(
+          boxKiri + (boxWidth - width) / 2,
+          boxAtas + (boxHeight + height) / 2,
+        );
         page.drawImage(gambar, {
-          // Sama dengan object-fit: contain pada preview frontend.
-          x: boxX + (boxWidth - width) / 2,
-          y: boxY + (boxHeight - height) / 2,
+          x: jangkarGambar.x,
+          y: jangkarGambar.y,
           width,
           height,
+          rotate: degrees(tampil.sudut),
         });
 
         // Tanggal approval dicetak kecil, rata tengah, tepat di bawah kotak tanda tangan.
@@ -213,14 +223,23 @@ export class EpromEngineerSigningService {
           teksTanggal,
           ukuranFontTanggal,
         );
+        const jangkarTanggal = tampil.titik(
+          boxKiri + (boxWidth - lebarTeksTanggal) / 2,
+          Math.min(tampil.tinggi - 4, boxAtas + boxHeight + ukuranFontTanggal + 2),
+        );
         page.drawText(teksTanggal, {
-          x: boxX + (boxWidth - lebarTeksTanggal) / 2,
-          y: Math.max(4, boxY - ukuranFontTanggal - 2),
+          x: jangkarTanggal.x,
+          y: jangkarTanggal.y,
           size: ukuranFontTanggal,
           font,
+          rotate: degrees(tampil.sudut),
         });
         if (teksRevisi) {
-          page.drawText(teksRevisi, { x: boxX + (boxWidth - font.widthOfTextAtSize(teksRevisi, ukuranFontTanggal)) / 2, y: Math.max(4, boxY - ukuranFontTanggal * 2 - 4), size: ukuranFontTanggal, font });
+          const jangkarRevisi = tampil.titik(
+            boxKiri + (boxWidth - font.widthOfTextAtSize(teksRevisi, ukuranFontTanggal)) / 2,
+            Math.min(tampil.tinggi - 4, boxAtas + boxHeight + ukuranFontTanggal * 2 + 4),
+          );
+          page.drawText(teksRevisi, { x: jangkarRevisi.x, y: jangkarRevisi.y, size: ukuranFontTanggal, font, rotate: degrees(tampil.sudut) });
         }
       }
 
