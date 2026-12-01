@@ -605,3 +605,99 @@
     min-height: 70px;
   }
 }
+
+/* ================= SIDEBAR CIUT (desktop) =================
+   Sidebar jadi ikon saja; nama menu muncul sebagai tooltip (title). */
+
+.collapseButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 10px 12px 14px;
+  color: #526984;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f7f9fc;
+  border: 1px solid #e3e9f2;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.collapseButton:hover {
+  color: #ef7100;
+  background: #fff7ef;
+  border-color: #f4d3ad;
+}
+
+@media (min-width: 901px) {
+  .shell.shellCiut {
+    --sidebar-width: 76px;
+  }
+
+  .shellCiut .sidebar,
+  .shellCiut .contentArea {
+    transition: width 0.2s ease, margin-left 0.2s ease;
+  }
+
+  .shellCiut .sidebarHeader {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .shellCiut .brandText,
+  .shellCiut .navLabel,
+  .shellCiut .backLink span,
+  .shellCiut .navItem > span,
+  .shellCiut .navItemDisabled > span,
+  .shellCiut .lockIcon,
+  .shellCiut .groupButton > span:not(.navBadge):not(.statusBadgeGroup),
+  .shellCiut .collapseButton span {
+    display: none;
+  }
+
+  .shellCiut .navigation {
+    padding: 12px 10px;
+  }
+
+  .shellCiut .navLabel + * {
+    margin-top: 14px;
+  }
+
+  .shellCiut .backLink,
+  .shellCiut .navItem,
+  .shellCiut .navItemDisabled,
+  .shellCiut .groupButton {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* Badge jumlah pending tetap terlihat sebagai titik angka di pojok ikon. */
+  .shellCiut .groupButton > .navBadge,
+  .shellCiut .groupButton > .statusBadgeGroup {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    margin: 0;
+    transform: scale(0.85);
+    transform-origin: top right;
+  }
+
+  .shellCiut .statusBadgeGroup {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .shellCiut .collapseButton {
+    margin: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .collapseButton {
+    display: none;
+  }
+}

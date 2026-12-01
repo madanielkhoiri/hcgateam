@@ -12,6 +12,8 @@ import {
   Camera,
   ChevronDown,
   ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   ClipboardCheck,
   ClipboardList,
   Cog,
@@ -51,7 +53,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Suspense, type ReactNode, useEffect, useState } from "react";
+import { Suspense, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import {
   ACCESS_KEYS,
   clearSession,
@@ -81,6 +83,40 @@ import { MobileBottomNav } from "@/components/module-shell/mobile-bottom-nav";
 import { PageTransition } from "@/components/page-transition/page-transition";
 import { buatInisial } from "@/lib/buat-inisial";
 import styles from "./project-layout.module.css";
+
+// ==================================================
+// Status sidebar ciut (desktop), disimpan di localStorage per browser.
+// Cadangan di memori bila localStorage tidak tersedia (mode privat).
+// ==================================================
+const KUNCI_SIDEBAR_CIUT = "eprom-sidebar-ciut";
+let sidebarCiutCadangan = false;
+
+function bacaSidebarCiut(): boolean {
+  try {
+    return window.localStorage.getItem(KUNCI_SIDEBAR_CIUT) === "1";
+  } catch {
+    return sidebarCiutCadangan;
+  }
+}
+
+function simpanSidebarCiut(ciut: boolean) {
+  sidebarCiutCadangan = ciut;
+  try {
+    window.localStorage.setItem(KUNCI_SIDEBAR_CIUT, ciut ? "1" : "0");
+  } catch {
+    // tetap pakai cadangan di memori
+  }
+  window.dispatchEvent(new Event(KUNCI_SIDEBAR_CIUT));
+}
+
+function langgananSidebarCiut(ubah: () => void) {
+  window.addEventListener(KUNCI_SIDEBAR_CIUT, ubah);
+  window.addEventListener("storage", ubah);
+  return () => {
+    window.removeEventListener(KUNCI_SIDEBAR_CIUT, ubah);
+    window.removeEventListener("storage", ubah);
+  };
+}
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
@@ -221,6 +257,8 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
   const [closingPending, setClosingPending] = useState(0);
   const [closingRingkasan, setClosingRingkasan] = useState<RingkasanPendingClosing | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // Sidebar desktop bisa diciutkan jadi ikon saja; pilihan diingat per browser.
+  const sidebarCiut = useSyncExternalStore(langgananSidebarCiut, bacaSidebarCiut, () => false);
   const [profileOpen, setProfileOpen] = useState(false);
   // null = akses vendor belum selesai dimuat. Pada kondisi ini jangan pernah
   // membuka semua submenu (fail closed), terutama di jaringan mobile lambat.
@@ -854,6 +892,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
         <Link
           href={tujuanUtama}
           className={`${styles.groupButton} ${isGroupActive ? styles.groupButtonActive : ""}`}
+          title={sidebarCiut ? group.label : undefined}
         >
           <GroupIcon size={18} />
           <span>{group.label}</span>
@@ -871,7 +910,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${sidebarCiut ? styles.shellCiut : ""}`}>
       <aside
         className={`${styles.sidebar} ${mobileSidebarOpen ? styles.sidebarOpen : ""}`}
       >
@@ -894,7 +933,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
         </div>
 
         <nav className={styles.navigation}>
-          <Link href="/civil" className={styles.backLink}>
+          <Link href="/civil" className={styles.backLink} title={sidebarCiut ? "Pilihan Civil" : undefined}>
             <ChevronLeft size={18} />
             <span>Pilihan Civil</span>
           </Link>
@@ -906,6 +945,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
               <Link
                 href={dashboardItem.href}
                 className={`${styles.navItem} ${pathname === dashboardItem.href ? styles.navItemActive : ""}`}
+                title={sidebarCiut ? dashboardItem.label : undefined}
               >
                 <Gauge size={18} />
                 <span>{dashboardItem.label}</span>
@@ -917,6 +957,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
             <Link
               href={dataVendorItem.href}
               className={`${styles.navItem} ${pathname === dataVendorItem.href ? styles.navItemActive : ""}`}
+              title={sidebarCiut ? dataVendorItem.label : undefined}
             >
               <Users size={18} />
               <span>{dataVendorItem.label}</span>
@@ -927,6 +968,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
             <Link
               href={performanceVendorItem.href}
               className={`${styles.navItem} ${pathname === performanceVendorItem.href ? styles.navItemActive : ""}`}
+              title={sidebarCiut ? performanceVendorItem.label : undefined}
             >
               <TrendingUp size={18} />
               <span>{performanceVendorItem.label}</span>
@@ -937,6 +979,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
             <Link
               href={performanceInternalItem.href}
               className={`${styles.navItem} ${pathname === performanceInternalItem.href ? styles.navItemActive : ""}`}
+              title={sidebarCiut ? performanceInternalItem.label : undefined}
             >
               <TrendingUp size={18} />
               <span>{performanceInternalItem.label}</span>
@@ -955,7 +998,7 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
             const ItemIcon = item.icon;
 
             return (
-              <span key={item.label} className={styles.navItemDisabled}>
+              <span key={item.label} className={styles.navItemDisabled} title={sidebarCiut ? `${item.label} (segera hadir)` : undefined}>
                 <ItemIcon size={18} />
                 <span>{item.label}</span>
                 <Lock size={13} className={styles.lockIcon} />
@@ -963,6 +1006,17 @@ function CivilProjectLayoutInner({ children }: ProjectLayoutProps) {
             );
           })}
         </nav>
+
+        <button
+          type="button"
+          className={styles.collapseButton}
+          onClick={() => simpanSidebarCiut(!sidebarCiut)}
+          aria-label={sidebarCiut ? "Lebarkan sidebar" : "Ciutkan sidebar"}
+          title={sidebarCiut ? "Lebarkan sidebar" : "Ciutkan sidebar"}
+        >
+          {sidebarCiut ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
+          <span>Ciutkan</span>
+        </button>
       </aside>
 
       {mobileSidebarOpen && (

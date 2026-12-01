@@ -32,6 +32,8 @@ const BUKAN_TANDA_TANGAN = new Set([
   'logo ppa official.png',
   'logo-ppa.png',
   'ppa_cut.png',
+  // Logo K3 (bukan tanda tangan orang) yang ikut tersimpan di folder ini.
+  'k3.png',
 ]);
 
 const EKSTENSI_TANDA_TANGAN = new Set(['.png', '.jpg', '.jpeg']);
@@ -67,7 +69,9 @@ export class EpromEngineerSigningService {
         (entry) =>
           entry.isFile() &&
           EKSTENSI_TANDA_TANGAN.has(extname(entry.name).toLowerCase()) &&
-          !BUKAN_TANDA_TANGAN.has(entry.name.toLowerCase()),
+          !BUKAN_TANDA_TANGAN.has(entry.name.toLowerCase()) &&
+          // File logo apa pun (mis. "logo-k3.png") bukan tanda tangan.
+          !/logo/i.test(entry.name),
       )
       .map((entry) => ({
         filename: entry.name,
