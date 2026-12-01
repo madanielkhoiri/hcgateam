@@ -64,11 +64,11 @@ export default function HasilMcuPage() {
 }
 
 // ==================================================
-// TAMPILAN KARYAWAN — riwayat hasil MCU miliknya sendiri per tahun,
-// bisa unduh file miliknya sendiri saja. Data dari GET /mcu/hasil/saya,
-// yang server-nya sudah membatasi ke karyawan pemilik akun (lihat
-// McuHasilService.hasilSaya) — dan unduh filenya dicek kepemilikan
-// juga di McuHasilService.pathFile.
+// TAMPILAN KARYAWAN — riwayat hasil MCU miliknya sendiri per tahun.
+// Karyawan hanya mengetahui sebatas rekomendasi dokter (FIT/FU): file
+// hasil MCU mentah TIDAK bisa diunduh karyawan (server menolak di
+// McuHasilService.pathFile; hanya HC & Dokter). Data dari GET
+// /mcu/hasil/saya yang dibatasi ke karyawan pemilik akun.
 // ==================================================
 
 function HasilSayaPage() {
@@ -107,16 +107,6 @@ function HasilSayaPage() {
     };
   }, [tahun]);
 
-  async function unduhFile(item: HasilMcuSaya) {
-    setGalat(null);
-
-    try {
-      await unduhBerkas(`/hasil/${item.id}/file`);
-    } catch (error) {
-      setGalat((error as Error).message);
-    }
-  }
-
   return (
     <>
       <div className={styles.breadcrumb}>
@@ -134,8 +124,9 @@ function HasilSayaPage() {
           <div>
             <h1>Hasil MCU Saya</h1>
             <p>
-              Riwayat hasil MCU Anda per tahun. File hanya dapat diunduh oleh
-              Anda sendiri, HC, dan Dokter — tidak dapat dibuka karyawan lain.
+              Riwayat MCU Anda per tahun. Hasil pemeriksaan lengkap disimpan
+              HC &amp; Dokter; Anda menerima rekomendasi dokter (FIT / Follow Up)
+              di menu Rekomendasi.
             </p>
           </div>
         </div>
@@ -186,7 +177,7 @@ function HasilSayaPage() {
                   <th>Jenis MCU</th>
                   <th>Tanggal Upload</th>
                   <th>Status Review</th>
-                  <th>Aksi</th>
+                  <th>Rekomendasi Dokter</th>
                 </tr>
               </thead>
 
@@ -202,20 +193,12 @@ function HasilSayaPage() {
                     </td>
 
                     <td>
-                      {item.fileDihapusAt ? (
-                        <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                          File sudah dihapus (retensi 6 bulan)
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
-                          onClick={() => unduhFile(item)}
-                        >
-                          <Download size={12} />
-                          Unduh
-                        </button>
-                      )}
+                      <Link
+                        href="/hc/mcu/rekomendasi"
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                      >
+                        Lihat Rekomendasi
+                      </Link>
                     </td>
                   </tr>
                 ))}
