@@ -736,6 +736,27 @@ input:focus-visible {
   .panel { flex-basis: 300px; }
 }
 
+/* Desktop: header & baris tab e-ProM menempel di atas (~130px), jadi rail
+   halaman & panel menempel tepat di bawahnya, bukan menyelip di belakangnya. */
+@media (min-width: 901px) {
+  .pageRail,
+  .panel {
+    top: 140px;
+    max-height: calc(100vh - 152px);
+  }
+  .toolbar {
+    position: sticky;
+    top: 140px;
+    z-index: 15;
+  }
+  .pager {
+    position: sticky;
+    bottom: 12px;
+    z-index: 15;
+    box-shadow: 0 6px 18px rgb(16 35 63 / 22%);
+  }
+}
+
 /* Tablet & HP: viewer di atas, panel di bawah; rail disembunyikan (pakai pager). */
 @media (max-width: 900px) {
   .workspace { flex-direction: column; align-items: stretch; }
@@ -749,6 +770,20 @@ input:focus-visible {
     overflow: visible;
   }
   .toolbar { justify-content: flex-start; }
+
+  /* Saat layar di-scroll, toolbar tetap di bawah header atas (fixed 70px) dan
+     bar halaman/zoom tetap di atas menu bawah HP, selama area PDF terlihat. */
+  .toolbar {
+    position: sticky;
+    top: 78px;
+    z-index: 15;
+  }
+  .pager {
+    position: sticky;
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+    z-index: 15;
+    box-shadow: 0 6px 18px rgb(16 35 63 / 28%);
+  }
 }
 
 @media (max-width: 560px) {

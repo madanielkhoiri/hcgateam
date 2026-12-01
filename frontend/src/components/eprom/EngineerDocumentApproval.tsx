@@ -53,7 +53,8 @@ const WARNA_CORETAN = [
   { nama: "hitam", nilai: "#111827" },
 ];
 
-const ZOOM_MIN = 0.25;
+/** Cukup kecil supaya kertas besar (A3/A1 landscape) tetap muat selebar layar HP. */
+const ZOOM_MIN = 0.1;
 const ZOOM_MAKS = 2.5;
 
 const DEFAULT_PLACEMENT: Pick<Placement, "x" | "y" | "width" | "height"> = {

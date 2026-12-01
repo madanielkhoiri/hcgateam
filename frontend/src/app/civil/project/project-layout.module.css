@@ -8,6 +8,9 @@
   color: #10244a;
   background: #f3f7fc;
   overflow-x: hidden;
+  /* clip (bukan hidden) supaya elemen position: sticky di dalamnya (header,
+     tab project, toolbar & bar zoom approval) tetap menempel saat scroll. */
+  overflow-x: clip;
 }
 
 .loading {
