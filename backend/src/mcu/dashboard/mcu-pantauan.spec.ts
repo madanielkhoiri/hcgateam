@@ -1,11 +1,10 @@
-import { StatusFollowUp, StatusPendaftaran, UserRole } from '@prisma/client';
+import { StatusFollowUp, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { McuLogAksesService } from '../common/mcu-log-akses.service';
 import { McuJadwalService } from '../jadwal/mcu-jadwal.service';
 import { hariIni, tambahBulan, tambahHari } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
-import { McuSuratService } from '../surat/mcu-surat.service';
 import { WhatsappService } from '../../whatsapp/whatsapp.service';
 import { McuDashboardService } from './mcu-dashboard.service';
 
@@ -120,54 +119,6 @@ describe('McuJadwalService.kirimReminderPuasaH1', () => {
     expect(pesan).toMatch(/Klinik A/);
     expect(pesan).not.toMatch(/KTP/i);
     expect(update).toHaveBeenCalledWith({ where: { id: 5 }, data: { reminderPuasaAt: expect.any(Date) } });
-  });
-});
-
-describe('McuJadwalService.buatBatch — surat pengantar otomatis', () => {
-  it('memanggil terbit otomatis sekali untuk semua jadwal batch', async () => {
-    const terbitkanOtomatis = jest.fn().mockResolvedValue(1);
-    const surat = { terbitkanOtomatis } as unknown as McuSuratService;
-    const service = new McuJadwalService({} as PrismaService, {} as McuAksesService, {} as McuNotifikasiService, {} as WhatsappService, surat);
-    jest.spyOn(service, 'buat').mockImplementation(async (dto: { karyawanId: number }) => ({ id: dto.karyawanId * 10 }) as never);
-
-    await service.buatBatch({ jadwal: [{ karyawanId: 1 }, { karyawanId: 2 }] } as never, { id: 9, role: UserRole.ADMIN_DEPT, username: 'x' });
-
-    expect(service.buat).toHaveBeenCalledWith(expect.anything(), expect.anything(), { suratOtomatis: false });
-    expect(terbitkanOtomatis).toHaveBeenCalledWith([10, 20], 9);
-  });
-});
-
-describe('McuSuratService.terbitkanOtomatis', () => {
-  it('hanya jadwal lengkap (klinik + jenis pemeriksaan), dikelompokkan 1 surat per klinik', async () => {
-    const prisma = {
-      jadwalMcu: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 1, klinikId: 5, jenisPemeriksaan: 'L1B', tanggalMcu: new Date('2026-12-10T12:00:00Z') },
-          { id: 2, klinikId: 5, jenisPemeriksaan: 'L1B', tanggalMcu: new Date('2026-12-10T12:00:00Z') },
-          { id: 3, klinikId: 8, jenisPemeriksaan: 'L2', tanggalMcu: new Date('2026-12-11T12:00:00Z') },
-        ]),
-      },
-    } as unknown as PrismaService;
-    const service = new McuSuratService(prisma, {} as McuAksesService, {} as McuNotifikasiService);
-    const terbit = jest.spyOn(service as any, 'terbitkanTanpaCekPeran').mockResolvedValue({});
-
-    const jumlah = await service.terbitkanOtomatis([1, 2, 3], 9);
-
-    expect(jumlah).toBe(2);
-    expect(terbit).toHaveBeenCalledTimes(2);
-    expect(terbit.mock.calls[0][0]).toMatchObject({ klinikId: 5, jadwal: [{ jadwalMcuId: 1 }, { jadwalMcuId: 2 }] });
-    expect(terbit.mock.calls[0][1]).toBe(9);
-    const where = (prisma.jadwalMcu.findMany as jest.Mock).mock.calls[0][0].where;
-    expect(where).toMatchObject({ suratPengantarId: null, klinikId: { not: null }, jenisPemeriksaan: { not: null }, statusPendaftaran: { not: StatusPendaftaran.DIBATALKAN } });
-  });
-
-  it('gagal menerbitkan tidak melempar error (pendaftaran jadwal tetap sukses)', async () => {
-    const prisma = { jadwalMcu: { findMany: jest.fn().mockResolvedValue([{ id: 1, klinikId: 5, jenisPemeriksaan: 'L1B', tanggalMcu: new Date() }]) } } as unknown as PrismaService;
-    const service = new McuSuratService(prisma, {} as McuAksesService, {} as McuNotifikasiService);
-    jest.spyOn(service as any, 'terbitkanTanpaCekPeran').mockRejectedValue(new Error('PDF gagal'));
-    jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
-
-    await expect(service.terbitkanOtomatis([1], 9)).resolves.toBe(0);
   });
 });
 

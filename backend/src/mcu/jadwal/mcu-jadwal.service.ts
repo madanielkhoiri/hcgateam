@@ -8,7 +8,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { PartialType } from '@nestjs/mapped-types';
@@ -48,7 +47,6 @@ import {
   tanggalSaja,
 } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
-import { McuSuratService } from '../surat/mcu-surat.service';
 
 // ==================================================
 // DTO
@@ -68,11 +66,6 @@ export class BuatJadwalMcuDto {
   @IsOptional()
   @IsInt()
   klinikId?: number;
-
-  /** Kode paket pemeriksaan (mis. L1B). Diisi bersama klinik -> surat pengantar terbit otomatis. */
-  @IsOptional()
-  @IsString()
-  jenisPemeriksaan?: string;
 
   @IsOptional()
   @IsString()
@@ -147,7 +140,6 @@ export class McuJadwalService {
     private readonly akses: McuAksesService,
     private readonly notifikasi: McuNotifikasiService,
     private readonly whatsapp: WhatsappService,
-    @Optional() private readonly surat?: McuSuratService,
   ) {}
 
   // ==================================================
@@ -251,7 +243,7 @@ export class McuJadwalService {
   // ==================================================
 
   /** Admin Dept menentukan jadwal, lalu submit ke karyawan. Role ADMIN boleh melewati batas H-3. */
-  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu, opsi: { suratOtomatis?: boolean } = {}) {
+  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
 
     const karyawan = await this.prisma.karyawan.findUnique({
@@ -305,7 +297,6 @@ export class McuJadwalService {
         tanggalMcu,
         jenisMcu: dto.jenisMcu ?? JenisMcu.BERKALA,
         klinikId: dto.klinikId ?? null,
-        jenisPemeriksaan: dto.jenisPemeriksaan?.trim() || null,
         statusPendaftaran: olehAdmin
           ? this.statusMenurutTanggal(tanggalMcu)
           : StatusPendaftaran.DRAFT,
@@ -318,10 +309,6 @@ export class McuJadwalService {
 
     await this.notifikasiJadwalBaru(jadwal);
 
-    if (opsi.suratOtomatis !== false) {
-      await this.surat?.terbitkanOtomatis([jadwal.id], aktor.id);
-    }
-
     return this.lengkapiStatusLock(jadwal);
   }
 
@@ -330,13 +317,9 @@ export class McuJadwalService {
     const berhasil: unknown[] = [];
     const gagal: Array<{ karyawanId: number; alasan: string }> = [];
 
-    const idBaru: number[] = [];
-
     for (const item of dto.jadwal) {
       try {
-        const dibuat = await this.buat(item, aktor, { suratOtomatis: false });
-        idBaru.push(dibuat.id);
-        berhasil.push(dibuat);
+        berhasil.push(await this.buat(item, aktor));
       } catch (error) {
         gagal.push({
           karyawanId: item.karyawanId,
@@ -345,9 +328,6 @@ export class McuJadwalService {
         });
       }
     }
-
-    // Satu surat pengantar per klinik untuk seluruh jadwal batch ini.
-    await this.surat?.terbitkanOtomatis(idBaru, aktor.id);
 
     return { berhasil, gagal, totalBerhasil: berhasil.length };
   }
