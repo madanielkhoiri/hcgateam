@@ -1,148 +1,279 @@
+/* ==================================================
+   Review & Approval dokumen e-ProM (tanda tangan PDF)
+   Tata letak: bar judul ringkas -> [rail halaman | viewer | panel 3 langkah].
+   Di layar kecil (<= 900px) viewer dan panel bertumpuk, rail disembunyikan.
+   ================================================== */
+
 .page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-.backLink {
-  color: #7185a0;
-  font-size: 12px;
-  font-weight: 650;
-  text-decoration: none;
-}
-.header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px;
-  color: #fff;
-  background: #10244a;
-  border-radius: 15px;
-}
-.header span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-.header h1 {
-  margin: 5px 0 2px;
-  font-size: 22px;
-}
-.header p {
-  margin: 0;
-  color: #cbd7e8;
-  font-size: 13px;
-}
-.status {
-  align-self: flex-start;
-  padding: 6px 11px;
-  color: #7b4a00;
-  background: #fff2df;
-  border-radius: 999px;
-  opacity: 1 !important;
+  gap: 14px;
+  color: #10233f;
 }
 
-.status_PENDING {
+/* ---------- Bar judul ---------- */
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e1e8f2;
+  border-radius: 14px;
+}
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 10px 0 4px;
+  color: #3d5574;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 9px;
+}
+.backButton:hover { background: #f2f5fa; }
+.titleBlock {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.titleRow h1 {
+  margin: 0;
+  color: #0d2a4d;
+  font-size: 18px;
+  font-weight: 800;
+}
+.titleBlock p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #56708f;
+  font-size: 12.5px;
+}
+.status {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  border-radius: 999px;
   color: #8a4b00;
   background: #fff2d8;
 }
-
-.status_APPROVED {
-  color: #08783f;
-  background: #e5f8ec;
-}
-
-.status_REJECTED {
-  color: #b42318;
-  background: #ffe8e6;
-}
-.infoGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  background: #e4edf7;
-  border: 1px solid #e4edf7;
-  border-radius: 14px;
-}
-.infoGrid div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 14px 16px;
-  background: #fff;
-}
-.infoGrid span {
-  color: #8392a8;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-.infoGrid strong {
-  overflow-wrap: anywhere;
-  color: #10244a;
-  font-size: 12px;
-}
-.viewerPanel {
-  overflow: hidden;
-  background: #26354b;
-  border-radius: 14px;
-}
-.viewerToolbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 46px;
-  color: #fff;
-  background: #17263a;
-}
-.viewerToolbar button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  color: #fff;
-  background: #31455e;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.viewerToolbar button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.viewerToolbar span {
-  font-size: 12px;
-}
-.pageJump {
+.status_PENDING { color: #8a4b00; background: #fff2d8; }
+.status_APPROVED { color: #08783f; background: #e5f8ec; }
+.status_REJECTED { color: #b42318; background: #ffe8e6; }
+.fileChip {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
-}
-.pageJump input {
-  width: 62px;
-  height: 30px;
-  padding: 4px 7px;
-  color: #10244a;
-  text-align: center;
+  max-width: 320px;
+  min-height: 40px;
+  padding: 0 12px;
+  color: #0d2a4d;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
   background: #fff;
-  border: 1px solid #47607e;
-  border-radius: 7px;
+  border: 1px solid #d3dcea;
+  border-radius: 10px;
 }
-.viewerToolbar small {
-  color: #aebed2;
-  font-size: 10px;
+.fileChip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.fileChip:hover { border-color: #0868f6; color: #0550c2; }
+
+/* ---------- Area kerja ---------- */
+.workspace {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* Rail nomor halaman */
+.pageRail {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex: 0 0 84px;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 24px);
+  padding: 12px 8px;
+  overflow-y: auto;
+  background: #f7f9fc;
+  border: 1px solid #e1e8f2;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.railTitle {
+  color: #56708f;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.railItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  color: #3d5574;
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.railItem:hover { background: #eef3fa; }
+.railItemActive { background: #eaf2ff; border-color: #0868f6; color: #0550c2; }
+.railSheet {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 58px;
+  background:
+    linear-gradient(#d6deea, #d6deea) 6px 8px / 34px 4px no-repeat,
+    linear-gradient(#e6ecf4, #e6ecf4) 6px 16px / 24px 3px no-repeat,
+    #fff;
+  border: 1px solid #d8e1ed;
+  border-radius: 4px;
+}
+.railCheck {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  background: #07984c;
+  border: 2px solid #fff;
+  border-radius: 999px;
+}
+
+/* Viewer */
+.viewer {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  background: #e4e9f1;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid #d3dcea;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgb(16 35 63 / 6%);
+  box-sizing: border-box;
+}
+.toolGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.toolGroup + .toolGroup {
+  padding-left: 6px;
+  border-left: 1px solid #e1e8f2;
+}
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 11px;
+  color: #3d5574;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tool:hover:not(:disabled) { background: #f2f5fa; }
+.tool:disabled { opacity: 0.4; cursor: default; }
+.toolActive,
+.toolActive:hover:not(:disabled) { color: #fff; background: #10233f; }
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.swatch span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+}
+.swatchActive { border-color: #10233f; }
+.customColor {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+}
+.customColor input {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.penSelect {
+  min-height: 36px;
+  padding: 0 8px;
+  color: #10233f;
+  font-size: 12.5px;
+  background: #f7fafd;
+  border: 1px solid #d3dcea;
+  border-radius: 9px;
+}
+
 .canvasArea {
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
-  max-height: 74vh;
-  padding: 24px;
+  width: 100%;
+  max-height: 72vh;
+  padding: 8px;
   overflow: auto;
+  box-sizing: border-box;
 }
 .pageSurface {
   position: relative;
@@ -151,7 +282,7 @@
   align-self: flex-start;
   margin-inline: auto;
   background: #fff;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+  box-shadow: 0 8px 28px rgb(16 35 63 / 18%);
 }
 .canvas {
   display: block;
@@ -173,33 +304,26 @@
 .textResizeHandle,.textRotateHandle { position: absolute; left: 50%; z-index: 2; display: block; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 3px #555; }
 .textResizeHandle { right: -8px; bottom: -8px; left: auto; width: 16px; height: 16px; background: #ef7100; cursor: nwse-resize; }
 .textRotateHandle { top: -28px; width: 14px; height: 14px; background: #0868f6; cursor: grab; }
-.colorControl { flex: 0 0 auto !important; align-items: center; }
-.colorControl input { width: 38px; height: 30px; padding: 0; border: 0; background: transparent; }
-.brushControl { flex: 0 0 120px !important; }
+
+/* Kotak tanda tangan di atas PDF */
 .signatureOverlay {
   position: absolute;
   z-index: 2;
   box-sizing: border-box;
   cursor: move;
-  border: 1px dashed #ef7100;
+  border: 1.5px dashed #ef7100;
+  border-radius: 4px;
   user-select: none;
   /* Tanpa ini browser mobile menganggap geseran sebagai scroll halaman dan
      membatalkan pointer, sehingga tanda tangan tidak bisa digeser. */
   touch-action: none;
   -webkit-touch-callout: none;
 }
-@media (pointer: coarse) {
-  .signatureOverlay button {
-    right: -17px;
-    bottom: -17px;
-    width: 34px;
-    height: 34px;
-  }
-}
 .signatureOverlayActive {
   z-index: 3;
   border-style: solid;
-  box-shadow: 0 0 0 2px rgb(239 113 0 / 20%);
+  background: rgb(239 113 0 / 5%);
+  box-shadow: 0 0 0 3px rgb(239 113 0 / 20%);
 }
 .signatureOverlay img {
   width: 100%;
@@ -207,92 +331,340 @@
   object-fit: contain;
   pointer-events: none;
 }
-.signatureOverlay button {
+.signatureResize {
   position: absolute;
   right: -11px;
   bottom: -11px;
-  width: 24px;
-  height: 24px;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
   padding: 0;
   touch-action: none;
   cursor: nwse-resize;
   background: #ef7100;
-  border: 2px solid #fff;
+  border: 3px solid #fff;
   border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(16 35 63 / 35%);
+}
+.signatureDelete {
+  position: absolute;
+  top: -38px;
+  right: -12px;
   z-index: 5;
-}
-.controls {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 16px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #b42318;
   background: #fff;
-  border: 1px solid #e4edf7;
-  border-radius: 14px;
+  border: 1px solid #f3c1c1;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(16 35 63 / 15%);
+  cursor: pointer;
 }
-.controls label {
+
+/* Navigasi halaman & zoom */
+.pager {
   display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  color: #fff;
+  background: #10233f;
+  border-radius: 999px;
+}
+.pager button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.pager button:hover:not(:disabled) { background: rgb(255 255 255 / 12%); }
+.pager button:disabled { opacity: 0.35; cursor: default; }
+.pageJump {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  color: #34506f;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pageJump input {
+  width: 52px;
+  height: 30px;
+  padding: 2px 6px;
+  color: #10233f;
+  text-align: center;
+  background: #fff;
+  border: 0;
+  border-radius: 8px;
+}
+.pagerDivider {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: rgb(255 255 255 / 25%);
+}
+.zoomValue {
+  min-width: 42px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.pager small {
+  padding: 0 6px;
+  color: #aebed2;
   font-size: 11px;
+}
+
+/* ---------- Panel kanan ---------- */
+.panel {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex: 0 0 340px;
+  flex-direction: column;
+  gap: 18px;
+  max-height: calc(100vh - 24px);
+  padding: 18px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e1e8f2;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.step h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.stepNumber {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  background: #0868f6;
+  border-radius: 999px;
+}
+.muted {
+  margin: 0;
+  color: #56708f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.signerList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.signerCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 12px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #d3dcea;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.signerCard:hover { border-color: #9db8e3; }
+.signerCardActive,
+.signerCardActive:hover { background: #f2f7ff; border: 2px solid #0868f6; padding: 7px 11px; }
+.radio {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #9aabc2;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+.signerCardActive .radio { border: 6px solid #0868f6; }
+.signerName {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #10233f;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.signerCard img {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 34px;
+  object-fit: contain;
+}
+.twoButtons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  color: #3d5574;
+  font-size: 12.5px;
+  background: #f3f6fb;
+  border-radius: 10px;
+}
+.summary b { color: #10233f; }
+.selectedActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px dashed #f2b37a;
+  border-radius: 10px;
+  background: #fff8f1;
+}
+.selectedActions > span {
+  color: #8a4b00;
+  font-size: 11px;
+  font-weight: 750;
+}
+.linkButton,
+.linkDanger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.linkButton { color: #0550c2; }
+.linkDanger { color: #b42318; }
+.linkButton:disabled { opacity: 0.4; cursor: default; }
+
+/* Keputusan */
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.decisionRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.decisionHint {
+  margin: -2px 0 0;
+  color: #8a5300;
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* Form revisi */
+.revisi {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.revisi h2 {
+  margin: 0;
+  color: #9b1c1c;
+  font-size: 16px;
+  font-weight: 800;
+}
+.revisi p {
+  margin: 0;
+  color: #56708f;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.revisi label {
+  color: #10233f;
+  font-size: 12.5px;
   font-weight: 700;
 }
-.controls select {
-  min-height: 38px;
-  padding: 8px 10px;
-  color: #10244a;
-  background: #f7fafd;
-  border: 1px solid #d8e4f2;
-  border-radius: 9px;
+.revisi textarea {
+  padding: 10px 12px;
+  color: #10233f;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+  border: 1px solid #c3cfdf;
+  border-radius: 10px;
 }
-.placementSummary {
-  flex: 1 0 100%;
-  margin: 0;
-  color: #7185a0;
-  font-size: 11px;
-}
+.revisi textarea:focus { outline: 2px solid #0868f6; outline-offset: 1px; }
+
+/* ---------- Tombol ---------- */
 .secondaryButton,
 .approveButton,
-.dangerButton {
+.dangerButton,
+.dangerOutline,
+.primarySoft {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 9px 15px;
-  border-radius: 9px;
-  font-size: 12px;
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 13px;
   font-weight: 750;
   text-decoration: none;
+  border-radius: 10px;
   cursor: pointer;
 }
-.secondaryButton {
-  color: #34506f;
-  background: #fff;
-  border: 1px solid #d8e4f2;
-}
+.secondaryButton { color: #34506f; background: #fff; border: 1px solid #d3dcea; }
+.secondaryButton:hover:not(:disabled) { border-color: #9db8e3; }
+.primarySoft { color: #0550c2; background: #eaf2ff; border: 1px solid #0868f6; }
 .approveButton {
+  min-height: 50px;
   color: #fff;
-  background: #07984c;
-  border: 1px solid #07984c;
+  font-size: 14.5px;
+  font-weight: 800;
+  background: #07843f;
+  border: 1px solid #07843f;
+  border-radius: 12px;
 }
-.dangerButton { color: #fff; background: #d53535; border: 1px solid #d53535; }
+.approveButton:hover:not(:disabled) { background: #066d34; }
+.dangerButton { min-height: 48px; color: #fff; background: #c62828; border: 1px solid #c62828; }
+.dangerOutline { color: #b42318; background: #fff; border: 1px solid #f3c1c1; }
+.dangerOutline:hover:not(:disabled) { background: #fff4f4; }
 .secondaryButton:disabled,
 .approveButton:disabled,
-.dangerButton:disabled {
+.dangerButton:disabled,
+.dangerOutline:disabled,
+.primarySoft:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-}
+
+/* ---------- Lain-lain ---------- */
 .unsupported {
+  flex: 1 1 0;
+  min-width: 0;
   padding: 28px;
   text-align: center;
   background: #fff9ed;
@@ -306,11 +678,11 @@
 }
 .unsupported p {
   color: #9a6a22;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .unsupported a {
   color: #ef7100;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .error {
@@ -319,7 +691,7 @@
   color: #b3261e;
   background: #ffeded;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .stateText {
   padding: 32px;
@@ -329,19 +701,69 @@
 .stateText a {
   color: #ef7100;
 }
-@media (max-width: 850px) {
-  .infoGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .canvasArea {
-    padding: 12px;
-  }
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #0868f6;
+  outline-offset: 2px;
 }
+
+/* Layar sentuh: pegangan & tombol lebih besar supaya mudah dipegang jari. */
+@media (pointer: coarse) {
+  .signatureResize {
+    right: -17px;
+    bottom: -17px;
+    width: 34px;
+    height: 34px;
+  }
+  .signatureDelete {
+    top: -46px;
+    width: 38px;
+    height: 38px;
+  }
+  .tool,
+  .secondaryButton,
+  .primarySoft,
+  .dangerOutline { min-height: 44px; }
+  .pager button { width: 44px; height: 44px; }
+}
+
+@media (max-width: 1180px) {
+  .panel { flex-basis: 300px; }
+}
+
+/* Tablet & HP: viewer di atas, panel di bawah; rail disembunyikan (pakai pager). */
+@media (max-width: 900px) {
+  .workspace { flex-direction: column; align-items: stretch; }
+  .pageRail { display: none; }
+  .viewer { padding: 10px; }
+  .canvasArea { max-height: 62vh; padding: 4px; }
+  .panel {
+    position: static;
+    flex-basis: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .toolbar { justify-content: flex-start; }
+}
+
 @media (max-width: 560px) {
-  .infoGrid {
-    grid-template-columns: 1fr;
+  .topBar { padding: 10px 12px; }
+  .titleRow h1 { font-size: 16px; }
+  .fileChip { max-width: 100%; }
+  /* Toolbar & pager satu baris; toolbar bisa digeser ke samping. */
+  .toolbar {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .actions {
-    flex-direction: column;
-  }
+  .toolGroup { flex-wrap: nowrap; }
+  .tool { white-space: nowrap; }
+  .pager { flex-wrap: nowrap; gap: 0; padding: 4px 6px; }
+  .pageJump input { width: 42px; }
+  .pagerDivider { margin: 0 2px; }
+  .hideSmall { display: none !important; }
 }

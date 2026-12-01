@@ -2,7 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eraser,
+  FileText,
+  Maximize2,
+  Minus,
+  MousePointer2,
+  PenLine,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Type,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
@@ -28,6 +45,15 @@ type Placement = {
 };
 type InkStroke = { id: string; page: number; color: string; width: number; points: string };
 type TextAnnotation = { id: string; page: number; text: string; x: number; y: number; rotation: number; size: number };
+
+/** Pilihan cepat warna coretan; warna lain tetap bisa lewat pemilih warna. */
+const WARNA_CORETAN = [
+  { nama: "merah", nilai: "#e53935" },
+  { nama: "biru", nilai: "#0868f6" },
+  { nama: "hitam", nilai: "#111827" },
+];
+
+const ZOOM_MIN = 0.25;
 
 const DEFAULT_PLACEMENT: Pick<Placement, "x" | "y" | "width" | "height"> = {
   x: 0.64,
@@ -179,6 +205,8 @@ export function EngineerDocumentApproval({
   const [rendering, setRendering] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [revisiMode, setRevisiMode] = useState(false);
+  const [catatanRevisi, setCatatanRevisi] = useState("");
 
   useEffect(() => {
     Promise.all(mode === "financial" ? [
@@ -236,6 +264,15 @@ export function EngineerDocumentApproval({
           return;
         }
         pdfRef.current = loaded;
+        // Zoom awal = muat selebar area tampilan (terutama di HP / halaman A3),
+        // supaya halaman langsung terlihat utuh. Posisi tanda tangan disimpan
+        // dalam rasio halaman, jadi zoom tidak memengaruhi hasil akhir PDF.
+        const halamanPertama = await loaded.getPage(1);
+        const lebarAsli = halamanPertama.getViewport({ scale: 1.5 }).width;
+        const lebarArea = (canvasAreaRef.current?.clientWidth ?? 0) - 16;
+        if (lebarArea > 0 && lebarAsli > lebarArea) {
+          setZoom(Math.max(ZOOM_MIN, Math.floor((lebarArea / lebarAsli) * 100) / 100));
+        }
         setPageCount(loaded.numPages);
         setPage(1);
       } catch {
@@ -409,6 +446,15 @@ export function EngineerDocumentApproval({
   }
 
   function selesaiCoret() { inkRef.current = null; }
+
+  /** Hapus coretan terakhir di halaman yang sedang dibuka. */
+  function urungkanCoretan() {
+    setInkStrokes((items) => {
+      const diHalaman = items.filter((item) => item.page === page);
+      const terakhir = diHalaman[diHalaman.length - 1];
+      return terakhir ? items.filter((item) => item.id !== terakhir.id) : items;
+    });
+  }
 
   function tambahTeks() {
     const text = window.prompt("Tulis komentar pada PDF:");
@@ -679,8 +725,11 @@ export function EngineerDocumentApproval({
   }
 
   async function reject() {
-    const komentar = window.prompt("Alasan revisi / penolakan:");
-    if (!komentar?.trim()) return;
+    const komentar = catatanRevisi;
+    if (!komentar.trim()) {
+      setError("Tulis catatan revisi terlebih dahulu.");
+      return;
+    }
     setSubmitting(true); setError(null);
     try {
       const annotations = inkStrokes.map(({ page, color, width, points }) => ({
@@ -732,6 +781,20 @@ export function EngineerDocumentApproval({
     ? `/civil/project/konstruksi/${projectId}?tab=checklist-tahapan`
     : `/civil/project/engineer/${projectId}?tab=${tipe}`;
 
+  const statusLabel =
+    detail?.item.status === "APPROVED"
+      ? "Disetujui"
+      : detail?.item.status === "REJECTED"
+      ? "Diminta Revisi"
+      : "Menunggu Approval";
+  const halamanBerTtd = new Set(placements.map((item) => item.page));
+  const alatAktif: "pilih" | "coret" | "hapus" = !inkMode ? "pilih" : eraserMode ? "hapus" : "coret";
+  const pilihAlat = (alat: "pilih" | "coret" | "hapus") => {
+    setInkMode(alat !== "pilih");
+    setEraserMode(alat === "hapus");
+  };
+  const coretanHalamanIni = inkStrokes.filter((stroke) => stroke.page === page).length;
+
   if (loading)
     return <p className={styles.stateText}>Memuat Review & Approval...</p>;
   if (!detail) {
@@ -743,288 +806,388 @@ export function EngineerDocumentApproval({
     );
   }
 
-  return (
-    <div className={styles.page}>
-      <Link href={backUrl} className={styles.backLink}>
-        ← Kembali ke {detail.documentLabel}
-      </Link>
-
-      <header className={styles.header}>
-        <div>
-          <span>Review &amp; Approval</span>
-          <h1>{detail.project.namaProject}</h1>
-          <p>{detail.documentLabel}</p>
-        </div>
-        <span className={`${styles.status} ${styles[`status_${detail.item.status}`]}`}>
-          {detail.item.status}
-        </span>
-      </header>
-
-      <section className={styles.infoGrid}>
-        <div>
-          <span>Project</span>
-          <strong>{detail.project.namaProject}</strong>
-        </div>
-        <div>
-          <span>Kontrak</span>
-          <strong>
-            {detail.project.kontrak.nomorKontrak} —{" "}
-            {detail.project.kontrak.vendor.namaVendor}
-          </strong>
-        </div>
-        <div>
-          <span>Jenis Dokumen</span>
-          <strong>{detail.documentLabel}</strong>
-        </div>
-        <div>
-          <span>Nama Pekerjaan</span>
-          <strong>{namaPekerjaan(detail)}</strong>
-        </div>
-        <div>
-          <span>File</span>
-          <strong>
-            {detail.item.originalFileName ?? detail.item.fileUrl ?? "-"}
-          </strong>
-        </div>
-        <div>
-          <span>Tanggal Upload</span>
-          <strong>
-            {formatWaktuWITA(detail.item.createdAt)}
-          </strong>
-        </div>
-      </section>
-
-      {error && <p className={styles.error}>{error}</p>}
-
-      {!detail.canSign ? (
-        <section className={styles.unsupported}>
-          <h2>Dokumen tidak dapat ditandatangani</h2>
-          <p>Tanda tangan hanya dapat ditempatkan pada dokumen PDF. Dokumen ini tetap bisa di-approve tanpa tanda tangan lewat tombol di bawah.</p>
-          {pdfUrl && (
-            <a href={urlFileEprom(pdfUrl)} target="_blank" rel="noreferrer">
-              Lihat / unduh file
-            </a>
-          )}
-        </section>
-      ) : (
+  const tombolKeputusan = (
+    <div className={styles.decision}>
+      {detail.canSign && (
         <>
-          <section className={styles.viewerPanel}>
-            <div className={styles.viewerToolbar}>
-              <button
-                type="button"
-                onClick={() => bukaHalaman(page - 1)}
-                disabled={page <= 1}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <label className={styles.pageJump}>
-                Halaman
-                <input
-                  type="number"
-                  min={1}
-                  max={pageCount || 1}
-                  value={page}
-                  onChange={(event) => bukaHalaman(Number(event.target.value))}
-                />
-                dari {pageCount || "..."}
-              </label>
-              <button
-                type="button"
-                onClick={() => bukaHalaman(page + 1)}
-                disabled={!pageCount || page >= pageCount}
-              >
-                <ChevronRight size={16} />
-              </button>
-              <button type="button" onClick={() => setZoom((value) => Math.max(0.5, +(value - 0.25).toFixed(2)))} disabled={zoom <= 0.5} title="Perkecil"><Minus size={16} /></button>
-              <span>{Math.round(zoom * 100)}%</span>
-              <button type="button" onClick={() => setZoom((value) => Math.min(2.5, +(value + 0.25).toFixed(2)))} disabled={zoom >= 2.5} title="Perbesar"><Plus size={16} /></button>
-              <button type="button" onClick={() => setZoom(1)} disabled={zoom === 1} title="Reset zoom"><RotateCcw size={14} /></button>
-              {rendering && <small>Memuat halaman...</small>}
-            </div>
-
-            <div ref={canvasAreaRef} className={styles.canvasArea}>
-              <div
-                ref={surfaceRef}
-                className={styles.pageSurface}
-                onPointerDown={pindahkanTandaTangan}
-                title={
-                  selectedPlacement?.page === page
-                    ? "Klik pada PDF untuk memindahkan tanda tangan"
-                    : undefined
-                }
-              >
-                <canvas ref={canvasRef} className={styles.canvas} />
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ pointerEvents: inkMode ? "auto" : "none" }} className={styles.inkLayer} onPointerDown={mulaiCoret} onPointerMove={lanjutCoret} onPointerUp={selesaiCoret} onPointerCancel={selesaiCoret}>
-                  {inkStrokes.filter((stroke) => stroke.page === page).map((stroke) => <polyline key={stroke.id} points={stroke.points} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round" strokeLinejoin="round" />)}
-                </svg>
-                {textAnnotations.filter((item) => item.page === page).map((item) => <div key={item.id} className={`${styles.textAnnotation} ${selectedTextId === item.id ? styles.textAnnotationActive : ""}`} onPointerDown={(event) => geserTeks(event, item.id)} onDoubleClick={() => { const text = window.prompt("Edit komentar:", item.text); if (text?.trim()) setTextAnnotations((items) => items.map((current) => current.id === item.id ? { ...current, text: text.trim() } : current)); }} style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, fontSize: item.size, transform: `rotate(${item.rotation}deg)` }}><span>{item.text}</span>{selectedTextId === item.id && <><span className={styles.textRotateHandle} onPointerDown={(event) => ubahTeks(event, item.id, "rotate")} /> <span className={styles.textResizeHandle} onPointerDown={(event) => ubahTeks(event, item.id, "resize")} /></>}</div>)}
-                {placements
-                  .filter((placement) => placement.page === page)
-                  .map((placement) => {
-                    const signature = signatures.find(
-                      (item) => item.filename === placement.signatureFile,
-                    );
-                    if (!signature) return null;
-                    const active = placement.id === selectedPlacementId;
-
-                    return (
-                      <div
-                        key={placement.id}
-                        className={`${styles.signatureOverlay} ${
-                          active ? styles.signatureOverlayActive : ""
-                        }`}
-                        style={{
-                          left: `${placement.x * 100}%`,
-                          top: `${placement.y * 100}%`,
-                          width: `${placement.width * 100}%`,
-                          height: `${placement.height * 100}%`,
-                        }}
-                        onPointerDown={(event) =>
-                          mulaiGeser(event, placement.id, "drag")
-                        }
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img loading="lazy" decoding="async"
-                          src={signaturePreviews[signature.filename] ?? urlFileEprom(signature.path)}
-                          alt={`Tanda tangan ${signature.name}`}
-                          draggable={false}
-                        />
-                        {active && (
-                          <button
-                            type="button"
-                            aria-label="Ubah ukuran tanda tangan"
-                            onPointerDown={(event) => {
-                              event.stopPropagation();
-                              mulaiGeser(event, placement.id, "resize");
-                            }}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          </section>
-
-          <section className={styles.controls}>
-            <button type="button" className={styles.secondaryButton} onClick={() => setInkMode((value) => !value)}>{inkMode ? "Selesai Coret" : "Coret PDF"}</button>
-            <label className={styles.colorControl}>Warna Coretan<input type="color" value={inkColor} onChange={(event) => setInkColor(event.target.value)} /></label>
-            <label className={styles.brushControl}>Jenis Pena<select value={inkWidth} onChange={(event) => setInkWidth(Number(event.target.value))}><option value={0.2}>Tipis</option><option value={0.35}>Sedang</option><option value={0.6}>Tebal</option><option value={1}>Stabilo</option></select></label>
-            <button type="button" className={styles.secondaryButton} onClick={() => setEraserMode((value) => !value)}>{eraserMode ? "Selesai Hapus" : "Penghapus"}</button>
-            <button type="button" className={styles.secondaryButton} onClick={() => setInkStrokes((items) => items.filter((item) => item.page !== page))}>Reset Coretan</button>
-            <button type="button" className={styles.secondaryButton} onClick={tambahTeks}>Tambah Teks</button>
-            <button type="button" className={styles.secondaryButton} disabled={!selectedTextId} onClick={() => { setTextAnnotations((items) => items.filter((item) => item.id !== selectedTextId)); setSelectedTextId(null); }}>Hapus Teks</button>
-            <label>
-              Pilih Tanda Tangan
-              <select
-                value={signatureFile}
-                onChange={(event) => setSignatureFile(event.target.value)}
-              >
-                {signatures.length === 0 && (
-                  <option value="">Tidak ada tanda tangan tersedia</option>
-                )}
-                {signatures.map((signature) => (
-                  <option key={signature.filename} value={signature.filename}>
-                    {signature.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={tempatkanTandaTangan}
-              disabled={!signatureFile}
-            >
-              Tambah di Halaman Ini
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={tempatkanDiSemuaHalaman}
-              disabled={!signatureFile || !pageCount}
-            >
-              Tambah di Semua Halaman
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={samakanUkuranSemua}
-              disabled={!selectedPlacement || placements.length < 2}
-            >
-              Samakan Ukuran Semua
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={samakanPosisiSemuaHalaman}
-              disabled={!selectedPlacement || !pageCount}
-              title="Salin posisi dan ukuran tanda tangan terpilih ke semua halaman (menambah di halaman yang belum ada)"
-            >
-              Samakan Posisi Semua Halaman
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={hapusPlacementTerpilih}
-              disabled={!selectedPlacementId}
-            >
-              <Trash2 size={14} /> Hapus Terpilih
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={hapusSemuaPlacement}
-              disabled={placements.length === 0}
-            >
-              <RotateCcw size={14} /> Hapus Semua
-            </button>
-            <p className={styles.placementSummary}>
-              {placements.length} tanda tangan pada{" "}
-              {new Set(placements.map((item) => item.page)).size} halaman
+          <button
+            type="button"
+            className={styles.approveButton}
+            onClick={approve}
+            disabled={!signatureFile || submitting}
+          >
+            <Check size={18} />
+            {submitting ? "Memproses PDF..." : detail.item.status === "APPROVED" ? "Simpan Tanda Tangan" : "Setujui & Tanda Tangani"}
+          </button>
+          {placements.length === 0 && signatureFile && (
+            <p className={styles.decisionHint}>
+              Belum ditempel — tanda tangan otomatis diletakkan di kanan bawah halaman {page}.
             </p>
-          </section>
+          )}
         </>
       )}
-
-      <footer className={styles.actions}>
-        <Link href={backUrl} className={styles.secondaryButton}>
-          Kembali
-        </Link>
+      <div className={styles.decisionRow}>
         <button
           type="button"
-          className={styles.dangerButton}
-          onClick={reject}
+          className={styles.dangerOutline}
+          onClick={() => { setError(null); setRevisiMode(true); }}
           disabled={submitting}
         >
-          {submitting ? "Memproses..." : "Reject / Minta Revisi"}
+          Minta Revisi
         </button>
         {detail.item.status !== "APPROVED" && (
           <button
             type="button"
-            className={styles.secondaryButton}
+            className={detail.canSign ? styles.secondaryButton : styles.approveButton}
             onClick={approveTanpaTtd}
             disabled={submitting}
           >
-            {submitting ? "Memproses..." : "Approve Tanpa Tanda Tangan"}
+            {submitting ? "Memproses..." : "Setujui tanpa TTD"}
           </button>
         )}
-        <button
-          type="button"
-          className={styles.approveButton}
-          onClick={approve}
-          disabled={
-            !detail.canSign ||
-            !signatureFile ||
-            submitting ||
-            false
-          }
-        >
-          {submitting ? "Memproses PDF..." : detail.item.status === "APPROVED" ? "Simpan Tanda Tangan" : "Approve & Tanda Tangani"}
-        </button>
-      </footer>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.topBar}>
+        <Link href={backUrl} className={styles.backButton}>
+          <ChevronLeft size={18} /> Kembali
+        </Link>
+        <div className={styles.titleBlock}>
+          <div className={styles.titleRow}>
+            <h1>
+              {detail.project.namaProject} · {detail.documentLabel}
+            </h1>
+            <span className={`${styles.status} ${styles[`status_${detail.item.status}`] ?? ""}`}>
+              {statusLabel}
+            </span>
+          </div>
+          <p>
+            {namaPekerjaan(detail)} · {detail.project.kontrak.nomorKontrak} ·{" "}
+            {detail.project.kontrak.vendor.namaVendor} · diunggah{" "}
+            {formatWaktuWITA(detail.item.createdAt)}
+          </p>
+        </div>
+        {pdfUrl && (
+          <a href={urlFileEprom(pdfUrl)} target="_blank" rel="noreferrer" className={styles.fileChip}>
+            <FileText size={16} />
+            <span>{detail.item.originalFileName ?? "Lihat file"}</span>
+          </a>
+        )}
+      </header>
+
+      {error && <p className={styles.error}>{error}</p>}
+
+      <div className={styles.workspace}>
+        {detail.canSign ? (
+          <>
+            {pageCount > 1 && (
+              <nav className={styles.pageRail} aria-label="Halaman dokumen">
+                <span className={styles.railTitle}>{pageCount} halaman</span>
+                {Array.from({ length: pageCount }, (_, index) => index + 1).map((nomor) => (
+                  <button
+                    key={nomor}
+                    type="button"
+                    className={`${styles.railItem} ${nomor === page ? styles.railItemActive : ""}`}
+                    onClick={() => bukaHalaman(nomor)}
+                    aria-label={`Buka halaman ${nomor}${halamanBerTtd.has(nomor) ? " (sudah ditandatangani)" : ""}`}
+                    aria-current={nomor === page ? "page" : undefined}
+                  >
+                    <span className={styles.railSheet} aria-hidden="true">
+                      {halamanBerTtd.has(nomor) && (
+                        <span className={styles.railCheck}><Check size={11} strokeWidth={3} /></span>
+                      )}
+                    </span>
+                    {nomor}
+                  </button>
+                ))}
+              </nav>
+            )}
+
+            <section className={styles.viewer}>
+              <div className={styles.toolbar} role="toolbar" aria-label="Alat anotasi">
+                <div className={styles.toolGroup}>
+                  <button type="button" className={`${styles.tool} ${alatAktif === "pilih" ? styles.toolActive : ""}`} aria-pressed={alatAktif === "pilih"} onClick={() => pilihAlat("pilih")}>
+                    <MousePointer2 size={16} /> Pilih
+                  </button>
+                  <button type="button" className={`${styles.tool} ${alatAktif === "coret" ? styles.toolActive : ""}`} aria-pressed={alatAktif === "coret"} onClick={() => pilihAlat("coret")}>
+                    <PenLine size={16} /> Coret
+                  </button>
+                  <button type="button" className={styles.tool} onClick={tambahTeks}>
+                    <Type size={16} /> Teks
+                  </button>
+                  <button type="button" className={`${styles.tool} ${alatAktif === "hapus" ? styles.toolActive : ""}`} aria-pressed={alatAktif === "hapus"} onClick={() => pilihAlat("hapus")} title="Klik pada PDF untuk menghapus coretan terakhir di halaman ini">
+                    <Eraser size={16} /> Hapus
+                  </button>
+                </div>
+
+                {alatAktif === "coret" && (
+                  <div className={styles.toolGroup}>
+                    {WARNA_CORETAN.map((warna) => (
+                      <button
+                        key={warna.nilai}
+                        type="button"
+                        className={`${styles.swatch} ${inkColor === warna.nilai ? styles.swatchActive : ""}`}
+                        onClick={() => setInkColor(warna.nilai)}
+                        aria-label={`Warna ${warna.nama}`}
+                        aria-pressed={inkColor === warna.nilai}
+                      >
+                        <span style={{ background: warna.nilai }} />
+                      </button>
+                    ))}
+                    <label className={styles.customColor} title="Warna lain">
+                      <input type="color" value={inkColor} onChange={(event) => setInkColor(event.target.value)} aria-label="Warna lain" />
+                    </label>
+                    <select className={styles.penSelect} value={inkWidth} onChange={(event) => setInkWidth(Number(event.target.value))} aria-label="Jenis pena">
+                      <option value={0.2}>Tipis</option>
+                      <option value={0.35}>Sedang</option>
+                      <option value={0.6}>Tebal</option>
+                      <option value={1}>Stabilo</option>
+                    </select>
+                  </div>
+                )}
+
+                <div className={styles.toolGroup}>
+                  {selectedTextId && (
+                    <button type="button" className={styles.tool} onClick={() => { setTextAnnotations((items) => items.filter((item) => item.id !== selectedTextId)); setSelectedTextId(null); }}>
+                      <Trash2 size={16} /> Hapus teks
+                    </button>
+                  )}
+                  <button type="button" className={styles.tool} onClick={urungkanCoretan} disabled={coretanHalamanIni === 0} title="Hapus coretan terakhir di halaman ini">
+                    <Undo2 size={16} /> Urungkan
+                  </button>
+                  <button type="button" className={styles.tool} onClick={() => setInkStrokes((items) => items.filter((item) => item.page !== page))} disabled={coretanHalamanIni === 0} title="Hapus semua coretan di halaman ini">
+                    <RotateCcw size={15} /> Reset
+                  </button>
+                </div>
+              </div>
+
+              <div ref={canvasAreaRef} className={styles.canvasArea}>
+                <div
+                  ref={surfaceRef}
+                  className={styles.pageSurface}
+                  onPointerDown={pindahkanTandaTangan}
+                  title={
+                    selectedPlacement?.page === page
+                      ? "Klik pada PDF untuk memindahkan tanda tangan"
+                      : undefined
+                  }
+                >
+                  <canvas ref={canvasRef} className={styles.canvas} />
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ pointerEvents: inkMode ? "auto" : "none" }} className={styles.inkLayer} onPointerDown={mulaiCoret} onPointerMove={lanjutCoret} onPointerUp={selesaiCoret} onPointerCancel={selesaiCoret}>
+                    {inkStrokes.filter((stroke) => stroke.page === page).map((stroke) => <polyline key={stroke.id} points={stroke.points} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round" strokeLinejoin="round" />)}
+                  </svg>
+                  {textAnnotations.filter((item) => item.page === page).map((item) => <div key={item.id} className={`${styles.textAnnotation} ${selectedTextId === item.id ? styles.textAnnotationActive : ""}`} onPointerDown={(event) => geserTeks(event, item.id)} onDoubleClick={() => { const text = window.prompt("Edit komentar:", item.text); if (text?.trim()) setTextAnnotations((items) => items.map((current) => current.id === item.id ? { ...current, text: text.trim() } : current)); }} style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, fontSize: item.size, transform: `rotate(${item.rotation}deg)` }}><span>{item.text}</span>{selectedTextId === item.id && <><span className={styles.textRotateHandle} onPointerDown={(event) => ubahTeks(event, item.id, "rotate")} /> <span className={styles.textResizeHandle} onPointerDown={(event) => ubahTeks(event, item.id, "resize")} /></>}</div>)}
+                  {placements
+                    .filter((placement) => placement.page === page)
+                    .map((placement) => {
+                      const signature = signatures.find(
+                        (item) => item.filename === placement.signatureFile,
+                      );
+                      if (!signature) return null;
+                      const active = placement.id === selectedPlacementId;
+
+                      return (
+                        <div
+                          key={placement.id}
+                          className={`${styles.signatureOverlay} ${
+                            active ? styles.signatureOverlayActive : ""
+                          }`}
+                          style={{
+                            left: `${placement.x * 100}%`,
+                            top: `${placement.y * 100}%`,
+                            width: `${placement.width * 100}%`,
+                            height: `${placement.height * 100}%`,
+                          }}
+                          onPointerDown={(event) =>
+                            mulaiGeser(event, placement.id, "drag")
+                          }
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img loading="lazy" decoding="async"
+                            src={signaturePreviews[signature.filename] ?? urlFileEprom(signature.path)}
+                            alt={`Tanda tangan ${signature.name}`}
+                            draggable={false}
+                          />
+                          {active && (
+                            <>
+                              <button
+                                type="button"
+                                className={styles.signatureDelete}
+                                aria-label="Hapus tanda tangan ini"
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={hapusPlacementTerpilih}
+                              >
+                                <X size={14} strokeWidth={2.6} />
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.signatureResize}
+                                aria-label="Ubah ukuran tanda tangan"
+                                onPointerDown={(event) => {
+                                  event.stopPropagation();
+                                  mulaiGeser(event, placement.id, "resize");
+                                }}
+                              />
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              <div className={styles.pager}>
+                <button type="button" onClick={() => bukaHalaman(page - 1)} disabled={page <= 1} aria-label="Halaman sebelumnya">
+                  <ChevronLeft size={18} />
+                </button>
+                <label className={styles.pageJump}>
+                  <span className={styles.hideSmall}>Halaman</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={pageCount || 1}
+                    value={page}
+                    onChange={(event) => bukaHalaman(Number(event.target.value))}
+                  />
+                  dari {pageCount || "..."}
+                </label>
+                <button type="button" onClick={() => bukaHalaman(page + 1)} disabled={!pageCount || page >= pageCount} aria-label="Halaman berikutnya">
+                  <ChevronRight size={18} />
+                </button>
+                <span className={styles.pagerDivider} aria-hidden="true" />
+                <button type="button" onClick={() => setZoom((value) => Math.max(ZOOM_MIN, +(value - 0.25).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="Perkecil"><Minus size={16} /></button>
+                <span className={styles.zoomValue}>{Math.round(zoom * 100)}%</span>
+                <button type="button" onClick={() => setZoom((value) => Math.min(2.5, +(value + 0.25).toFixed(2)))} disabled={zoom >= 2.5} aria-label="Perbesar"><Plus size={16} /></button>
+                <button type="button" className={styles.hideSmall} onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom"><RotateCcw size={14} /></button>
+                {rendering && <small>Memuat halaman...</small>}
+              </div>
+            </section>
+          </>
+        ) : (
+          <section className={styles.unsupported}>
+            <h2>Dokumen tidak dapat ditandatangani</h2>
+            <p>Tanda tangan hanya dapat ditempatkan pada dokumen PDF. Dokumen ini tetap bisa disetujui tanpa tanda tangan, atau dikembalikan untuk revisi.</p>
+            {pdfUrl && (
+              <a href={urlFileEprom(pdfUrl)} target="_blank" rel="noreferrer">
+                Lihat / unduh file
+              </a>
+            )}
+          </section>
+        )}
+
+        <aside className={styles.panel}>
+          {revisiMode ? (
+            <div className={styles.revisi}>
+              <h2>Minta revisi ke vendor</h2>
+              <p>Coretan dan teks yang Anda buat di dokumen ikut terkirim. Tulis poin yang harus diperbaiki.</p>
+              <label htmlFor="catatan-revisi">Catatan revisi</label>
+              <textarea
+                id="catatan-revisi"
+                rows={6}
+                value={catatanRevisi}
+                onChange={(event) => setCatatanRevisi(event.target.value)}
+                placeholder="Contoh: Halaman 2 — skala detail bak kontrol belum sesuai, mohon disesuaikan."
+                autoFocus
+              />
+              <button type="button" className={styles.dangerButton} onClick={reject} disabled={submitting || !catatanRevisi.trim()}>
+                {submitting ? "Mengirim..." : "Kirim Permintaan Revisi"}
+              </button>
+              <button type="button" className={styles.secondaryButton} onClick={() => setRevisiMode(false)} disabled={submitting}>
+                Batal
+              </button>
+            </div>
+          ) : detail.canSign ? (
+            <>
+              <section className={styles.step}>
+                <h2><span className={styles.stepNumber}>1</span> Pilih tanda tangan</h2>
+                {signatures.length === 0 ? (
+                  <p className={styles.muted}>Tidak ada tanda tangan tersedia.</p>
+                ) : (
+                  <div className={styles.signerList} role="radiogroup" aria-label="Pilih tanda tangan">
+                    {signatures.map((signature) => {
+                      const aktif = signature.filename === signatureFile;
+                      return (
+                        <button
+                          key={signature.filename}
+                          type="button"
+                          role="radio"
+                          aria-checked={aktif}
+                          className={`${styles.signerCard} ${aktif ? styles.signerCardActive : ""}`}
+                          onClick={() => setSignatureFile(signature.filename)}
+                        >
+                          <span className={styles.radio} aria-hidden="true" />
+                          <span className={styles.signerName}>{signature.name}</span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={signaturePreviews[signature.filename] ?? urlFileEprom(signature.path)}
+                            alt=""
+                            draggable={false}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className={styles.step}>
+                <h2><span className={styles.stepNumber}>2</span> Tempel di halaman</h2>
+                <div className={styles.twoButtons}>
+                  <button type="button" className={styles.primarySoft} onClick={tempatkanTandaTangan} disabled={!signatureFile}>
+                    Halaman ini
+                  </button>
+                  <button type="button" className={styles.secondaryButton} onClick={tempatkanDiSemuaHalaman} disabled={!signatureFile || !pageCount}>
+                    Semua halaman
+                  </button>
+                </div>
+                <p className={styles.muted}>
+                  Geser tanda tangan langsung di dokumen sampai ke tepi mana pun. Tarik bulatan oranye di pojok untuk ubah ukuran.
+                </p>
+                <div className={styles.summary}>
+                  <span>
+                    Tertempel di <b>{halamanBerTtd.size}</b> dari {pageCount || "-"} halaman
+                  </span>
+                  {placements.length > 0 && (
+                    <button type="button" className={styles.linkDanger} onClick={hapusSemuaPlacement}>
+                      Hapus semua
+                    </button>
+                  )}
+                </div>
+                {selectedPlacement && (
+                  <div className={styles.selectedActions}>
+                    <span>Tanda tangan terpilih:</span>
+                    <button type="button" className={styles.linkButton} onClick={samakanPosisiSemuaHalaman} disabled={!pageCount}>
+                      <Copy size={14} /> Samakan posisi ke semua halaman
+                    </button>
+                    {placements.length > 1 && (
+                      <button type="button" className={styles.linkButton} onClick={samakanUkuranSemua}>
+                        <Maximize2 size={14} /> Samakan ukuran semua
+                      </button>
+                    )}
+                    <button type="button" className={styles.linkDanger} onClick={hapusPlacementTerpilih}>
+                      <Trash2 size={14} /> Hapus yang dipilih
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className={styles.step}>
+                <h2><span className={styles.stepNumber}>3</span> Setujui atau minta revisi</h2>
+                <p className={styles.muted}>Hasil review dokumen ini: disetujui (dengan / tanpa tanda tangan) atau dikembalikan ke vendor untuk revisi.</p>
+                {tombolKeputusan}
+              </section>
+            </>
+          ) : (
+            <section className={styles.step}>
+              <h2>Setujui atau minta revisi</h2>
+              {tombolKeputusan}
+            </section>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
-
-
