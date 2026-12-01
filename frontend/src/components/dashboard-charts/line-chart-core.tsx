@@ -176,10 +176,16 @@ export default function LineChartCore({
       const ekstra = kolom.length && kolomBerangka(i) ? labelEkstra?.(i) : null;
       if (ekstra) {
         const teratas = Math.min(...kolom.map((k) => k.y));
-        labelTitik.push({ kunci: `ekstra-${i}`, x: xKe(i), y: Math.max(ATAS - 6, teratas - 14), teks: ekstra.teks, warna: ekstra.warna, tebal: true });
+        // Tidak dijepit ke batas atas (dulu menimpa angka di bawahnya); ruang atas ditambah via geserAtas.
+        labelTitik.push({ kunci: `ekstra-${i}`, x: xKe(i), y: teratas - 14, teks: ekstra.teks, warna: ekstra.warna, tebal: true });
       }
     }
   }
+
+  // Angka di titik dekat 100% bisa naik melewati batas atas grafik -> tinggi SVG ditambah
+  // ke atas (viewBox digeser) supaya angka teratas tidak terpotong.
+  const geserAtas = Math.max(0, Math.ceil(14 - Math.min(ATAS, ...labelTitik.map((l) => l.y))));
+  const tinggiSvg = H + geserAtas;
 
   // Titik tidak ditampilkan (seragam di semua grafik); hanya muncul di posisi yang disorot kursor.
   const tampilkanTitik = false;
@@ -246,7 +252,7 @@ export default function LineChartCore({
 
       <div ref={wadah} style={{ overflowX: "auto", padding: "10px 12px 6px" }}>
         <div style={{ position: "relative", width: W }} onMouseLeave={() => setAktif(null)}>
-          <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} style={{ display: "block" }}>
+          <svg width={W} height={tinggiSvg} viewBox={`0 ${-geserAtas} ${W} ${tinggiSvg}`} role="img" aria-label={title} style={{ display: "block" }}>
             <defs>
               {tampil.map((s, i) => (
                 <linearGradient key={s.label} id={`gr-${id}-${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -369,7 +375,7 @@ export default function LineChartCore({
               style={{
                 position: "absolute",
                 left: `${persenX}%`,
-                top: `${(yTooltip / H) * 100}%`,
+                top: `${((yTooltip + geserAtas) / tinggiSvg) * 100}%`,
                 transform: `translate(${geserTooltip}, ${tooltipDiBawah ? "14px" : "calc(-100% - 14px)"})`,
                 pointerEvents: "none",
                 minWidth: 130,
