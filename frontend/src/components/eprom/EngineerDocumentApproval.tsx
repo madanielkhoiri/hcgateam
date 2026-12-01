@@ -54,6 +54,7 @@ const WARNA_CORETAN = [
 ];
 
 const ZOOM_MIN = 0.25;
+const ZOOM_MAKS = 2.5;
 
 const DEFAULT_PLACEMENT: Pick<Placement, "x" | "y" | "width" | "height"> = {
   x: 0.64,
@@ -193,6 +194,11 @@ export function EngineerDocumentApproval({
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [zoom, setZoom] = useState(1);
+  // Mode "muat layar": zoom otomatis mengikuti lebar area tampilan (layar HP,
+  // HP diputar, jendela diubah ukurannya, halaman beda ukuran). Mati begitu
+  // pengguna zoom manual (+/- atau cubit dua jari); aktif lagi lewat tombol.
+  const [modeMuat, setModeMuat] = useState(true);
+  const zoomRef = useRef(zoom);
   const [inkMode, setInkMode] = useState(false);
   const [inkColor, setInkColor] = useState("#e53935");
   const [inkWidth, setInkWidth] = useState(0.35);
@@ -264,15 +270,6 @@ export function EngineerDocumentApproval({
           return;
         }
         pdfRef.current = loaded;
-        // Zoom awal = muat selebar area tampilan (terutama di HP / halaman A3),
-        // supaya halaman langsung terlihat utuh. Posisi tanda tangan disimpan
-        // dalam rasio halaman, jadi zoom tidak memengaruhi hasil akhir PDF.
-        const halamanPertama = await loaded.getPage(1);
-        const lebarAsli = halamanPertama.getViewport({ scale: 1.5 }).width;
-        const lebarArea = (canvasAreaRef.current?.clientWidth ?? 0) - 16;
-        if (lebarArea > 0 && lebarAsli > lebarArea) {
-          setZoom(Math.max(ZOOM_MIN, Math.floor((lebarArea / lebarAsli) * 100) / 100));
-        }
         setPageCount(loaded.numPages);
         setPage(1);
       } catch {
@@ -289,6 +286,105 @@ export function EngineerDocumentApproval({
       pdfRef.current = null;
     };
   }, [detail?.canSign, pdfUrl]);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  // Muat layar: hitung zoom supaya halaman aktif pas selebar area tampilan,
+  // dan hitung ulang setiap kali lebar area berubah (HP diputar, jendela
+  // diubah ukurannya). Posisi tanda tangan disimpan dalam rasio halaman, jadi
+  // zoom tidak memengaruhi hasil akhir PDF.
+  useEffect(() => {
+    const pdf = pdfRef.current;
+    const area = canvasAreaRef.current;
+    if (!modeMuat || !pdf || !area || page < 1 || pageCount < 1) return;
+    const activePdf = pdf;
+    const activeArea = area;
+    let aktif = true;
+
+    async function muatkan() {
+      const halaman = await activePdf.getPage(page);
+      const lebarAsli = halaman.getViewport({ scale: 1.5 }).width;
+      const lebarArea = activeArea.clientWidth - 16;
+      if (!aktif || lebarArea <= 0 || lebarAsli <= 0) return;
+      const target = Math.min(
+        1,
+        Math.max(ZOOM_MIN, Math.floor((lebarArea / lebarAsli) * 100) / 100),
+      );
+      setZoom((sekarang) => (Math.abs(sekarang - target) < 0.01 ? sekarang : target));
+    }
+
+    void muatkan().catch(() => undefined);
+    const pengamat = new ResizeObserver(() => {
+      void muatkan().catch(() => undefined);
+    });
+    pengamat.observe(activeArea);
+    return () => {
+      aktif = false;
+      pengamat.disconnect();
+    };
+  }, [modeMuat, page, pageCount]);
+
+  // Cubit dua jari di area PDF = zoom in/out. Selama dicubit, halaman hanya
+  // diskalakan dengan CSS (ringan); begitu jari dilepas, PDF digambar ulang
+  // pada zoom baru supaya tetap tajam.
+  useEffect(() => {
+    const area = canvasAreaRef.current;
+    if (!area) return;
+    const activeArea = area;
+    let jarakAwal = 0;
+    let skala = 1;
+    const jarak = (sentuhan: TouchList) =>
+      Math.hypot(
+        sentuhan[0].clientX - sentuhan[1].clientX,
+        sentuhan[0].clientY - sentuhan[1].clientY,
+      );
+
+    function mulai(event: TouchEvent) {
+      if (event.touches.length !== 2) return;
+      jarakAwal = jarak(event.touches);
+      skala = 1;
+    }
+
+    function gerak(event: TouchEvent) {
+      if (event.touches.length !== 2 || !jarakAwal) return;
+      // Cegah browser ikut zoom seluruh halaman web.
+      event.preventDefault();
+      const dasar = zoomRef.current;
+      skala = Math.min(
+        ZOOM_MAKS / dasar,
+        Math.max(ZOOM_MIN / dasar, jarak(event.touches) / jarakAwal),
+      );
+      const surface = surfaceRef.current;
+      if (surface) {
+        surface.style.transformOrigin = "top center";
+        surface.style.transform = `scale(${skala})`;
+      }
+    }
+
+    function selesai(event: TouchEvent) {
+      if (!jarakAwal || event.touches.length >= 2) return;
+      jarakAwal = 0;
+      const surface = surfaceRef.current;
+      if (surface) surface.style.transform = "";
+      if (Math.abs(skala - 1) > 0.02) {
+        setModeMuat(false);
+        setZoom(Math.round(zoomRef.current * skala * 100) / 100);
+      }
+    }
+
+    activeArea.addEventListener("touchstart", mulai, { passive: true });
+    activeArea.addEventListener("touchmove", gerak, { passive: false });
+    activeArea.addEventListener("touchend", selesai);
+    activeArea.addEventListener("touchcancel", selesai);
+    return () => {
+      activeArea.removeEventListener("touchstart", mulai);
+      activeArea.removeEventListener("touchmove", gerak);
+      activeArea.removeEventListener("touchend", selesai);
+      activeArea.removeEventListener("touchcancel", selesai);
+    };
+  }, [loading, detail?.canSign]);
 
   useEffect(() => {
     const pdf = pdfRef.current;
@@ -1058,10 +1154,10 @@ export function EngineerDocumentApproval({
                   <ChevronRight size={18} />
                 </button>
                 <span className={styles.pagerDivider} aria-hidden="true" />
-                <button type="button" onClick={() => setZoom((value) => Math.max(ZOOM_MIN, +(value - 0.25).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="Perkecil"><Minus size={16} /></button>
+                <button type="button" onClick={() => { setModeMuat(false); setZoom((value) => Math.max(ZOOM_MIN, +(value - 0.25).toFixed(2))); }} disabled={zoom <= ZOOM_MIN} aria-label="Perkecil"><Minus size={16} /></button>
                 <span className={styles.zoomValue}>{Math.round(zoom * 100)}%</span>
-                <button type="button" onClick={() => setZoom((value) => Math.min(2.5, +(value + 0.25).toFixed(2)))} disabled={zoom >= 2.5} aria-label="Perbesar"><Plus size={16} /></button>
-                <button type="button" className={styles.hideSmall} onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom"><RotateCcw size={14} /></button>
+                <button type="button" onClick={() => { setModeMuat(false); setZoom((value) => Math.min(ZOOM_MAKS, +(value + 0.25).toFixed(2))); }} disabled={zoom >= ZOOM_MAKS} aria-label="Perbesar"><Plus size={16} /></button>
+                <button type="button" className={modeMuat ? styles.pagerOn : undefined} onClick={() => setModeMuat(true)} aria-pressed={modeMuat} aria-label="Muat selebar layar" title="Muat selebar layar"><Maximize2 size={15} /></button>
                 {rendering && <small>Memuat halaman...</small>}
               </div>
             </section>
