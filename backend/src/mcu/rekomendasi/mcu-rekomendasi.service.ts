@@ -9,6 +9,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
@@ -27,6 +28,7 @@ import { McuFileService } from '../common/mcu-file.service';
 import { BULAN_RETENSI_DOKUMEN } from '../mcu.constants';
 import { tambahBulan } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { McuLogAksesService } from '../common/mcu-log-akses.service';
 
 // ==================================================
 // DTO
@@ -117,6 +119,7 @@ export class McuRekomendasiService {
     private readonly akses: McuAksesService,
     private readonly berkas: McuFileService,
     private readonly notifikasi: McuNotifikasiService,
+    @Optional() private readonly logAkses?: McuLogAksesService,
   ) {}
 
   /**
@@ -520,6 +523,8 @@ export class McuRekomendasiService {
         throw new NotFoundException('Surat rujukan tidak ditemukan');
       }
     }
+
+    await this.logAkses?.catat(aktor, 'SURAT_RUJUKAN', id, rekomendasi.hasilMcu.jadwalMcu.karyawan);
 
     return this.berkas.resolveAbsolut(rekomendasi.suratRujukanFu);
   }

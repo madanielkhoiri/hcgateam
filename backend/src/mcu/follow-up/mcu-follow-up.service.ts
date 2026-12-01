@@ -12,6 +12,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { IsDateString, IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
 import {
@@ -36,6 +37,7 @@ import {
   tanggalSaja,
 } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { McuLogAksesService } from '../common/mcu-log-akses.service';
 
 // ==================================================
 // DTO
@@ -126,6 +128,7 @@ export class McuFollowUpService {
     private readonly akses: McuAksesService,
     private readonly berkas: McuFileService,
     private readonly notifikasi: McuNotifikasiService,
+    @Optional() private readonly logAkses?: McuLogAksesService,
   ) {}
 
   /**
@@ -466,6 +469,9 @@ export class McuFollowUpService {
 
     const hasil = await this.prisma.hasilFollowUp.findUnique({
       where: { id: hasilId },
+      include: {
+        followUp: { select: { karyawan: { select: { id: true, nama: true, nik: true } } } },
+      },
     });
 
     if (!hasil) {
@@ -477,6 +483,8 @@ export class McuFollowUpService {
         'File sudah dihapus sesuai kebijakan retensi 6 bulan',
       );
     }
+
+    await this.logAkses?.catat(aktor, 'HASIL_FU', hasilId, hasil.followUp?.karyawan ?? null);
 
     return this.berkas.resolveAbsolut(hasil.fileHasilFu);
   }

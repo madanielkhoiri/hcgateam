@@ -8,6 +8,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { PartialType } from '@nestjs/mapped-types';
@@ -43,9 +44,11 @@ import {
   formatTanggalIndonesia,
   hariIni,
   selisihHari,
+  tambahHari,
   tanggalSaja,
 } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { McuSuratService } from '../surat/mcu-surat.service';
 
 // ==================================================
 // DTO
@@ -65,6 +68,11 @@ export class BuatJadwalMcuDto {
   @IsOptional()
   @IsInt()
   klinikId?: number;
+
+  /** Kode paket pemeriksaan (mis. L1B). Diisi bersama klinik -> surat pengantar terbit otomatis. */
+  @IsOptional()
+  @IsString()
+  jenisPemeriksaan?: string;
 
   @IsOptional()
   @IsString()
@@ -139,6 +147,7 @@ export class McuJadwalService {
     private readonly akses: McuAksesService,
     private readonly notifikasi: McuNotifikasiService,
     private readonly whatsapp: WhatsappService,
+    @Optional() private readonly surat?: McuSuratService,
   ) {}
 
   // ==================================================
@@ -242,7 +251,7 @@ export class McuJadwalService {
   // ==================================================
 
   /** Admin Dept menentukan jadwal, lalu submit ke karyawan. Role ADMIN boleh melewati batas H-3. */
-  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu) {
+  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu, opsi: { suratOtomatis?: boolean } = {}) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
 
     const karyawan = await this.prisma.karyawan.findUnique({
@@ -296,6 +305,7 @@ export class McuJadwalService {
         tanggalMcu,
         jenisMcu: dto.jenisMcu ?? JenisMcu.BERKALA,
         klinikId: dto.klinikId ?? null,
+        jenisPemeriksaan: dto.jenisPemeriksaan?.trim() || null,
         statusPendaftaran: olehAdmin
           ? this.statusMenurutTanggal(tanggalMcu)
           : StatusPendaftaran.DRAFT,
@@ -308,6 +318,10 @@ export class McuJadwalService {
 
     await this.notifikasiJadwalBaru(jadwal);
 
+    if (opsi.suratOtomatis !== false) {
+      await this.surat?.terbitkanOtomatis([jadwal.id], aktor.id);
+    }
+
     return this.lengkapiStatusLock(jadwal);
   }
 
@@ -316,9 +330,13 @@ export class McuJadwalService {
     const berhasil: unknown[] = [];
     const gagal: Array<{ karyawanId: number; alasan: string }> = [];
 
+    const idBaru: number[] = [];
+
     for (const item of dto.jadwal) {
       try {
-        berhasil.push(await this.buat(item, aktor));
+        const dibuat = await this.buat(item, aktor, { suratOtomatis: false });
+        idBaru.push(dibuat.id);
+        berhasil.push(dibuat);
       } catch (error) {
         gagal.push({
           karyawanId: item.karyawanId,
@@ -327,6 +345,9 @@ export class McuJadwalService {
         });
       }
     }
+
+    // Satu surat pengantar per klinik untuk seluruh jadwal batch ini.
+    await this.surat?.terbitkanOtomatis(idBaru, aktor.id);
 
     return { berhasil, gagal, totalBerhasil: berhasil.length };
   }
@@ -496,6 +517,61 @@ export class McuJadwalService {
       // Pakai device WA GA (default) dulu - device HC masih paket terbatas.
       await this.whatsapp.kirim(nomor, pesan, undefined, 'HC');
     }
+  }
+
+  /**
+   * WA pengingat puasa ke karyawan yang MCU-nya BESOK. Sekali per jadwal
+   * (ditandai reminderPuasaAt); yang gagal terkirim dicoba lagi di
+   * putaran berikutnya hari yang sama.
+   */
+  async kirimReminderPuasaH1() {
+    if (!this.whatsapp.aktif) {
+      return { jadwal: 0, terkirim: 0 };
+    }
+
+    // Rentang 00:00–24:00 UTC tanggal besok (kolom @db.Date dibaca sebagai 00:00 UTC).
+    const besok = tambahHari(hariIni(), 1);
+    const awalBesok = new Date(Date.UTC(besok.getUTCFullYear(), besok.getUTCMonth(), besok.getUTCDate()));
+    const daftar = await this.prisma.jadwalMcu.findMany({
+      where: {
+        tanggalMcu: { gte: awalBesok, lt: new Date(awalBesok.getTime() + 86_400_000) },
+        statusPendaftaran: { in: [StatusPendaftaran.DRAFT, StatusPendaftaran.TERKUNCI] },
+        reminderPuasaAt: null,
+      },
+      select: {
+        id: true,
+        tanggalMcu: true,
+        karyawan: { select: { nama: true, gender: true, noTelepon: true } },
+        klinik: { select: { namaKlinik: true, alamat: true } },
+      },
+    });
+
+    let terkirim = 0;
+    for (const jadwal of daftar) {
+      const nomor = jadwal.karyawan.noTelepon;
+      if (!nomor) continue;
+
+      const klinik = jadwal.klinik
+        ? `🏥 Klinik: ${jadwal.klinik.namaKlinik}\n` + (jadwal.klinik.alamat ? `📍 ${jadwal.klinik.alamat}\n` : '')
+        : '';
+      const pesan =
+        `Halo ${sapaanKaryawan(jadwal.karyawan.gender)} *${jadwal.karyawan.nama}* 👋\n\n` +
+        `*Pengingat MCU Besok*\n\n` +
+        `🗓️ Jadwal MCU: ${formatTanggalIndonesia(jadwal.tanggalMcu)}\n` +
+        klinik +
+        `\n⚠️ *Wajib puasa 10–12 jam* sebelum pemeriksaan (mulai malam ini). ` +
+        'Selama puasa hanya boleh minum air putih.\n\n' +
+        'Terima kasih 🙏';
+
+      // Pakai device WA GA (default) dulu - device HC masih paket terbatas.
+      const ok = await this.whatsapp.kirim(nomor, pesan, undefined, 'HC');
+      if (ok) {
+        terkirim += 1;
+        await this.prisma.jadwalMcu.update({ where: { id: jadwal.id }, data: { reminderPuasaAt: new Date() } });
+      }
+    }
+
+    return { jadwal: daftar.length, terkirim };
   }
 
   // ==================================================

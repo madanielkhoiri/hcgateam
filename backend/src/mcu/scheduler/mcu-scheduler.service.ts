@@ -80,6 +80,21 @@ export class McuSchedulerService {
     }
   }
 
+  /**
+   * WA pengingat puasa 10–12 jam ke karyawan yang MCU-nya besok — tiap
+   * hari jam 16:00 (sebelum mulai puasa malam), diulang 19:00 untuk yang
+   * gagal terkirim.
+   */
+  @Cron('0 16,19 * * *')
+  async reminderPuasaH1() {
+    try {
+      const hasil = await this.jadwal.kirimReminderPuasaH1();
+      this.logger.log(`Reminder puasa H-1: ${hasil.jadwal} jadwal, ${hasil.terkirim} WA terkirim`);
+    } catch (error) {
+      this.logger.error('Gagal menjalankan reminder puasa H-1', error as Error);
+    }
+  }
+
   /** Reminder Follow Up yang lewat batas waktu tanpa ditutup — tiap hari jam 06:10. */
   @Cron('10 6 * * *')
   async reminderFuTerlambat() {

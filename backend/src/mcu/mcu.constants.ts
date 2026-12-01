@@ -22,5 +22,20 @@ export const BULAN_MAKS_SIKLUS_FU = 2;
 /** Retensi dokumen medis 6 bulan dihitung dari tanggal file diupload. */
 export const BULAN_RETENSI_DOKUMEN = 6;
 
+/**
+ * Batas hari sebelum sebuah proses dianggap MACET dan ditandai merah di
+ * dashboard HC (peringatan saja, tanpa WA).
+ */
+export const BATAS_MACET_HARI = {
+  /** Hasil MCU / hasil FU diupload tapi belum direview Dokter. */
+  reviewDokter: 3,
+  /** Rekomendasi keluar tapi belum diteruskan Admin Dept ke karyawan. */
+  teruskanRekomendasi: 2,
+  /** Induksi ulang didaftarkan tapi belum dijadwalkan SHE. */
+  jadwalInduksi: 3,
+  /** Tanggal MCU sudah lewat tapi hasil belum diupload HC/Klinik. */
+  uploadHasil: 7,
+} as const;
+
 /** Masa berlaku hasil MCU yang sudah FIT. */
 export const BULAN_MASA_BERLAKU_MCU = 12;

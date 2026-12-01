@@ -5,6 +5,7 @@
 // ==================================================
 
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BATAS_MACET_HARI, BULAN_REMINDER_SEBELUM_EXPIRED } from '../mcu.constants';
 import {
   StatusFollowUp,
   StatusInduksiUlang,
@@ -15,7 +16,7 @@ import {
   StatusSuratPengantar,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { durasiHari, hariIni } from '../mcu-date.util';
+import { durasiHari, hariIni, selisihHari, tambahBulan, tambahHari } from '../mcu-date.util';
 import { pecahPenyakit } from '../mcu-penyakit.util';
 
 export type PeriodePenyakit = 'TAHUN' | 'BULAN';
@@ -60,9 +61,308 @@ function hitungPenyakit(baris: BarisKasusPenyakit[]) {
   return { totalKasus, daftar };
 }
 
+export type ProsesMacet = {
+  jenis: 'REVIEW_HASIL_MCU' | 'REVIEW_HASIL_FU' | 'TERUSKAN_REKOMENDASI' | 'JADWAL_INDUKSI' | 'UPLOAD_HASIL';
+  tahap: string;
+  pihak: string;
+  karyawan: { id: number; nik: string; nama: string };
+  departemen: string;
+  sejak: Date;
+  lamaHari: number;
+  batasHari: number;
+  href: string;
+};
+
+/** Follow Up yang belum FIT (status apa pun selain SELESAI). */
+const FU_BELUM_FIT = {
+  in: [
+    StatusFollowUp.MENUNGGU_TANGGAL,
+    StatusFollowUp.TERJADWAL,
+    StatusFollowUp.TERLAKSANA,
+    StatusFollowUp.TERLAMBAT_RESCHEDULE,
+  ],
+};
+
 @Injectable()
 export class McuDashboardService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Proses yang macet melewati batas hari (BATAS_MACET_HARI) — ditandai
+   * merah di dashboard HC supaya pihak terkait bisa ditegur. Urut dari
+   * yang paling lama.
+   */
+  async prosesMacet(): Promise<{ batas: typeof BATAS_MACET_HARI; daftar: ProsesMacet[] }> {
+    const sekarang = new Date();
+    const hari = hariIni();
+    const sebelum = (jumlahHari: number) => new Date(sekarang.getTime() - jumlahHari * 86_400_000);
+    const karyawanSelect = { select: { id: true, nik: true, nama: true } };
+    const deptSelect = { select: { namaDepartemen: true } };
+
+    const [hasilMcu, hasilFu, rekomendasi, induksi, belumUpload] = await Promise.all([
+      this.prisma.hasilMcu.findMany({
+        where: {
+          statusReview: { in: [StatusReview.MENUNGGU, StatusReview.DIREVIEW] },
+          tanggalUpload: { lt: sebelum(BATAS_MACET_HARI.reviewDokter) },
+        },
+        select: {
+          tanggalUpload: true,
+          jadwalMcu: { select: { karyawan: karyawanSelect, departemen: deptSelect } },
+        },
+      }),
+      this.prisma.hasilFollowUp.findMany({
+        where: {
+          statusReview: { in: [StatusReview.MENUNGGU, StatusReview.DIREVIEW] },
+          tanggalSubmit: { lt: sebelum(BATAS_MACET_HARI.reviewDokter) },
+        },
+        select: {
+          tanggalSubmit: true,
+          followUp: { select: { karyawan: { select: { id: true, nik: true, nama: true, departemen: deptSelect } } } },
+        },
+      }),
+      this.prisma.rekomendasiMcu.findMany({
+        where: {
+          diteruskanKeKaryawanAt: null,
+          tanggalSubmit: { lt: sebelum(BATAS_MACET_HARI.teruskanRekomendasi) },
+        },
+        select: {
+          tanggalSubmit: true,
+          hasilMcu: { select: { jadwalMcu: { select: { karyawan: karyawanSelect, departemen: deptSelect } } } },
+        },
+      }),
+      this.prisma.induksiUlang.findMany({
+        where: {
+          status: StatusInduksiUlang.MENUNGGU,
+          tanggalDaftar: { lt: sebelum(BATAS_MACET_HARI.jadwalInduksi) },
+        },
+        select: { tanggalDaftar: true, karyawan: karyawanSelect, departemen: deptSelect },
+      }),
+      this.prisma.jadwalMcu.findMany({
+        where: {
+          statusPendaftaran: { in: [StatusPendaftaran.DRAFT, StatusPendaftaran.TERKUNCI] },
+          hasilMcu: null,
+          tanggalMcu: { lt: tambahHari(hari, -BATAS_MACET_HARI.uploadHasil) },
+        },
+        select: { tanggalMcu: true, karyawan: karyawanSelect, departemen: deptSelect },
+      }),
+    ]);
+
+    const lama = (sejak: Date) => Math.max(0, Math.floor((sekarang.getTime() - sejak.getTime()) / 86_400_000));
+    const daftar: ProsesMacet[] = [
+      ...hasilMcu.map((item) => ({
+        jenis: 'REVIEW_HASIL_MCU' as const,
+        tahap: 'Hasil MCU belum direview',
+        pihak: 'Dokter',
+        karyawan: item.jadwalMcu.karyawan,
+        departemen: item.jadwalMcu.departemen.namaDepartemen,
+        sejak: item.tanggalUpload,
+        lamaHari: lama(item.tanggalUpload),
+        batasHari: BATAS_MACET_HARI.reviewDokter,
+        href: '/hc/mcu/rekomendasi',
+      })),
+      ...hasilFu.map((item) => ({
+        jenis: 'REVIEW_HASIL_FU' as const,
+        tahap: 'Hasil Follow Up belum direview',
+        pihak: 'Dokter',
+        karyawan: { id: item.followUp.karyawan.id, nik: item.followUp.karyawan.nik, nama: item.followUp.karyawan.nama },
+        departemen: item.followUp.karyawan.departemen.namaDepartemen,
+        sejak: item.tanggalSubmit,
+        lamaHari: lama(item.tanggalSubmit),
+        batasHari: BATAS_MACET_HARI.reviewDokter,
+        href: '/hc/mcu/follow-up',
+      })),
+      ...rekomendasi.map((item) => ({
+        jenis: 'TERUSKAN_REKOMENDASI' as const,
+        tahap: 'Rekomendasi belum diteruskan ke karyawan',
+        pihak: 'Admin Dept',
+        karyawan: item.hasilMcu.jadwalMcu.karyawan,
+        departemen: item.hasilMcu.jadwalMcu.departemen.namaDepartemen,
+        sejak: item.tanggalSubmit,
+        lamaHari: lama(item.tanggalSubmit),
+        batasHari: BATAS_MACET_HARI.teruskanRekomendasi,
+        href: '/hc/mcu/rekomendasi',
+      })),
+      ...induksi.map((item) => ({
+        jenis: 'JADWAL_INDUKSI' as const,
+        tahap: 'Induksi ulang belum dijadwalkan',
+        pihak: 'SHE',
+        karyawan: item.karyawan,
+        departemen: item.departemen.namaDepartemen,
+        sejak: item.tanggalDaftar,
+        lamaHari: lama(item.tanggalDaftar),
+        batasHari: BATAS_MACET_HARI.jadwalInduksi,
+        href: '/hc/mcu/induksi-ulang',
+      })),
+      ...belumUpload.map((item) => ({
+        jenis: 'UPLOAD_HASIL' as const,
+        tahap: 'Sudah MCU, hasil belum diupload',
+        pihak: 'HC / Klinik',
+        karyawan: item.karyawan,
+        departemen: item.departemen.namaDepartemen,
+        sejak: item.tanggalMcu,
+        lamaHari: Math.max(0, selisihHari(item.tanggalMcu, hari)),
+        batasHari: BATAS_MACET_HARI.uploadHasil,
+        href: '/hc/mcu/hasil',
+      })),
+    ];
+
+    daftar.sort((a, b) => b.lamaHari - a.lamaHari);
+    return { batas: BATAS_MACET_HARI, daftar };
+  }
+
+  /**
+   * Karyawan aktif yang TIDAK BOLEH BEKERJA: MCU sudah expired, atau
+   * masih Follow Up dan belum FIT. `departemenIds` = batas departemen
+   * (Admin Dept); undefined = semua departemen (HC/SHE/Admin).
+   */
+  async tidakBolehBekerja(departemenIds?: number[]) {
+    const hari = hariIni();
+
+    const karyawan = await this.prisma.karyawan.findMany({
+      where: {
+        statusKerja: StatusKerja.AKTIF,
+        ...(departemenIds ? { departemenId: { in: departemenIds } } : {}),
+        OR: [
+          { tanggalMcuExpired: { lt: hari } },
+          { followUp: { some: { status: FU_BELUM_FIT } } },
+        ],
+      },
+      select: {
+        id: true,
+        nik: true,
+        nama: true,
+        jabatan: true,
+        tanggalMcuExpired: true,
+        departemen: { select: { id: true, namaDepartemen: true } },
+        followUp: {
+          where: { status: FU_BELUM_FIT },
+          select: { status: true, batasWaktuFu: true, tanggalPilihanKaryawan: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+        jadwalMcu: {
+          where: { statusPendaftaran: { in: [StatusPendaftaran.DRAFT, StatusPendaftaran.TERKUNCI] } },
+          select: { tanggalMcu: true },
+          orderBy: { tanggalMcu: 'asc' },
+          take: 1,
+        },
+      },
+      orderBy: [{ departemen: { namaDepartemen: 'asc' } }, { nama: 'asc' }],
+    });
+
+    return karyawan.map((item) => {
+      const expired = item.tanggalMcuExpired !== null && item.tanggalMcuExpired < hari;
+      const fu = item.followUp[0] ?? null;
+      const alasan: string[] = [];
+      if (expired) alasan.push('MCU_EXPIRED');
+      if (fu) alasan.push('FOLLOW_UP');
+
+      return {
+        karyawan: { id: item.id, nik: item.nik, nama: item.nama, jabatan: item.jabatan },
+        departemen: item.departemen,
+        alasan,
+        tanggalMcuExpired: item.tanggalMcuExpired,
+        hariExpired: expired && item.tanggalMcuExpired ? selisihHari(item.tanggalMcuExpired, hari) : null,
+        followUp: fu
+          ? { status: fu.status, batasWaktuFu: fu.batasWaktuFu, tanggalPilihanKaryawan: fu.tanggalPilihanKaryawan, sejak: fu.createdAt }
+          : null,
+        jadwalMcuBerikutnya: item.jadwalMcu[0]?.tanggalMcu ?? null,
+      };
+    });
+  }
+
+  /**
+   * Kepatuhan MCU per departemen (karyawan aktif): masih berlaku, akan
+   * expired (≤ 3 bulan), sudah expired, belum ada data MCU, dan sedang FU.
+   * Persen patuh = (berlaku + akan expired) / total.
+   */
+  async kepatuhanDepartemen() {
+    const hari = hariIni();
+    const batasAkanExpired = tambahBulan(hari, BULAN_REMINDER_SEBELUM_EXPIRED);
+
+    const [departemen, karyawan] = await Promise.all([
+      this.prisma.departemen.findMany({
+        where: { aktif: true },
+        select: { id: true, namaDepartemen: true },
+        orderBy: { namaDepartemen: 'asc' },
+      }),
+      this.prisma.karyawan.findMany({
+        where: { statusKerja: StatusKerja.AKTIF },
+        select: {
+          departemenId: true,
+          tanggalMcuExpired: true,
+          followUp: { where: { status: FU_BELUM_FIT }, select: { id: true }, take: 1 },
+        },
+      }),
+    ]);
+
+    type Baris = {
+      departemenId: number;
+      departemen: string;
+      total: number;
+      berlaku: number;
+      akanExpired: number;
+      expired: number;
+      belumAdaData: number;
+      sedangFu: number;
+      persenPatuh: number;
+    };
+    const peta = new Map<number, Baris>(
+      departemen.map((item) => [
+        item.id,
+        {
+          departemenId: item.id,
+          departemen: item.namaDepartemen,
+          total: 0,
+          berlaku: 0,
+          akanExpired: 0,
+          expired: 0,
+          belumAdaData: 0,
+          sedangFu: 0,
+          persenPatuh: 0,
+        },
+      ]),
+    );
+
+    for (const item of karyawan) {
+      const baris = peta.get(item.departemenId);
+      if (!baris) continue;
+      baris.total += 1;
+      if (item.followUp.length) baris.sedangFu += 1;
+      const exp = item.tanggalMcuExpired;
+      if (!exp) baris.belumAdaData += 1;
+      else if (exp < hari) baris.expired += 1;
+      else if (exp <= batasAkanExpired) baris.akanExpired += 1;
+      else baris.berlaku += 1;
+    }
+
+    const daftar = Array.from(peta.values())
+      .filter((item) => item.total > 0)
+      .map((item) => ({
+        ...item,
+        persenPatuh: Math.round(((item.berlaku + item.akanExpired) / item.total) * 1000) / 10,
+      }));
+
+    const total = daftar.reduce(
+      (acc, item) => ({
+        total: acc.total + item.total,
+        berlaku: acc.berlaku + item.berlaku,
+        akanExpired: acc.akanExpired + item.akanExpired,
+        expired: acc.expired + item.expired,
+        belumAdaData: acc.belumAdaData + item.belumAdaData,
+        sedangFu: acc.sedangFu + item.sedangFu,
+      }),
+      { total: 0, berlaku: 0, akanExpired: 0, expired: 0, belumAdaData: 0, sedangFu: 0 },
+    );
+
+    return {
+      daftar,
+      total: {
+        ...total,
+        persenPatuh: total.total ? Math.round(((total.berlaku + total.akanExpired) / total.total) * 1000) / 10 : 0,
+      },
+    };
+  }
 
   /** Angka ringkas per tahap alur untuk kartu dashboard. */
   async ringkasan() {

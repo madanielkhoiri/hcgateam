@@ -9,6 +9,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
@@ -105,6 +106,8 @@ const SURAT_INCLUDE = {
 
 @Injectable()
 export class McuSuratService {
+  private readonly logger = new Logger(McuSuratService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly akses: McuAksesService,
@@ -159,7 +162,59 @@ export class McuSuratService {
    */
   async terbitkan(dto: TerbitkanSuratBatchDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.terbitkanTanpaCekPeran(dto, aktor.id);
+  }
 
+  /**
+   * Terbit OTOMATIS begitu jadwal didaftarkan (Admin Dept/HC): jadwal yang
+   * sudah punya klinik + jenis pemeriksaan langsung dibuatkan surat (1 surat
+   * per klinik) dan dikirim. Jadwal yang belum lengkap, atau kalau gagal,
+   * tetap di daftar "Menunggu Terbit" untuk diterbitkan HC manual.
+   * Tidak pernah melempar error (pendaftaran jadwal tidak boleh ikut gagal).
+   */
+  async terbitkanOtomatis(jadwalIds: number[], penerbitId: number): Promise<number> {
+    if (jadwalIds.length === 0) return 0;
+
+    const jadwal = await this.prisma.jadwalMcu.findMany({
+      where: {
+        id: { in: jadwalIds },
+        suratPengantarId: null,
+        klinikId: { not: null },
+        jenisPemeriksaan: { not: null },
+        statusPendaftaran: { not: StatusPendaftaran.DIBATALKAN },
+      },
+      select: { id: true, klinikId: true, jenisPemeriksaan: true, tanggalMcu: true },
+    });
+
+    const perKlinik = new Map<number, typeof jadwal>();
+    for (const item of jadwal) {
+      if (!item.klinikId || !item.jenisPemeriksaan?.trim()) continue;
+      perKlinik.set(item.klinikId, [...(perKlinik.get(item.klinikId) ?? []), item]);
+    }
+
+    let terbit = 0;
+    for (const [klinikId, baris] of perKlinik) {
+      try {
+        await this.terbitkanTanpaCekPeran(
+          {
+            klinikId,
+            jadwal: baris.map((item) => ({
+              jadwalMcuId: item.id,
+              jenisPemeriksaan: item.jenisPemeriksaan ?? '',
+              tanggalMcu: item.tanggalMcu.toISOString(),
+            })),
+          },
+          penerbitId,
+        );
+        terbit += 1;
+      } catch (error) {
+        this.logger.error(`Gagal menerbitkan otomatis surat pengantar klinik #${klinikId}`, error as Error);
+      }
+    }
+    return terbit;
+  }
+
+  private async terbitkanTanpaCekPeran(dto: TerbitkanSuratBatchDto, penerbitId: number) {
     const klinik = await this.prisma.klinik.findUnique({
       where: { id: dto.klinikId },
     });
@@ -216,7 +271,7 @@ export class McuSuratService {
           tanggalTerbit,
           catatan,
           status: StatusSuratPengantar.DRAFT,
-          diterbitkanId: aktor.id,
+          diterbitkanId: penerbitId,
         },
       });
 
@@ -238,7 +293,7 @@ export class McuSuratService {
     await this.cetakUlang(surat.id);
 
     // Terbit = otomatis terkirim ke klinik tujuan (dan notifikasi ke karyawan).
-    return this.kirim(surat.id, aktor);
+    return this.kirimTanpaCekPeran(surat.id);
   }
 
   /** Cetak ulang PDF surat pengantar dari data yang sudah tersimpan. */
@@ -268,7 +323,10 @@ export class McuSuratService {
    */
   async kirim(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.kirimTanpaCekPeran(id);
+  }
 
+  private async kirimTanpaCekPeran(id: number) {
     const surat = await this.detail(id);
 
     if (surat.status === StatusSuratPengantar.TERKIRIM) {

@@ -19,6 +19,7 @@ import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
+import { McuLogAksesService } from '../common/mcu-log-akses.service';
 import { McuDashboardService } from './mcu-dashboard.service';
 
 /** Ringkasan/tren/history lintas karyawan — bukan konsumsi Karyawan/SHE/Klinik. */
@@ -31,6 +32,7 @@ export class McuDashboardController {
   constructor(
     private readonly service: McuDashboardService,
     private readonly akses: McuAksesService,
+    private readonly logAkses: McuLogAksesService,
   ) {}
 
   private wajibAdminDashboard(aktor: AktorMcu): void {
@@ -91,6 +93,48 @@ export class McuDashboardController {
     }
 
     return this.service.penyakitTerbanyak(periodeValid, tahunAngka, bulanAngka);
+  }
+
+  /** Proses yang macet melewati batas hari — untuk HC (Admin ikut sebagai HC). */
+  @Get('pantauan/proses-macet')
+  prosesMacet(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.service.prosesMacet();
+  }
+
+  /** Kepatuhan MCU per departemen — untuk HC (Admin ikut sebagai HC). */
+  @Get('pantauan/kepatuhan')
+  kepatuhan(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.service.kepatuhanDepartemen();
+  }
+
+  /**
+   * Karyawan "Tidak Boleh Bekerja" (MCU expired / masih FU belum FIT).
+   * HC & SHE lihat semua departemen; Admin Dept hanya departemennya.
+   */
+  @Get('tidak-boleh-bekerja')
+  async tidakBolehBekerja(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+
+    if (this.akses.punyaPeran(aktor, UserRole.HC) || this.akses.punyaPeran(aktor, UserRole.SHE)) {
+      return this.service.tidakBolehBekerja();
+    }
+
+    const departemen = await this.akses.departemenDariAkun(aktor);
+    return this.service.tidakBolehBekerja(departemen.map((item) => item.id));
+  }
+
+  /** Log siapa membuka file medis — hanya HC, Admin, dan Dokter. */
+  @Get('log-akses-file')
+  logAksesFile(
+    @Aktor() aktor: AktorMcu,
+    @Query('cari') cari?: string,
+    @Query('jenisFile') jenisFile?: string,
+    @Query('dari') dari?: string,
+    @Query('sampai') sampai?: string,
+  ) {
+    return this.logAkses.daftar(aktor, { cari, jenisFile, dari, sampai });
   }
 
   @Get('history/:karyawanId')

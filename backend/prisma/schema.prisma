@@ -1564,6 +1564,8 @@ model JadwalMcu {
   diubahOlehHcId    Int?              @map("diubah_oleh_hc_id")
   diubahOlehHcAt    DateTime?         @map("diubah_oleh_hc_at")
   alasanPerubahanHc String?           @map("alasan_perubahan_hc") @db.Text
+  /// Kapan WA pengingat puasa H-1 dikirim ke karyawan (null = belum).
+  reminderPuasaAt   DateTime?         @map("reminder_puasa_at")
   dibatalkanAt      DateTime?         @map("dibatalkan_at")
   dibuatOlehId      Int               @map("dibuat_oleh_id")
   createdAt         DateTime          @default(now()) @map("created_at")
@@ -1779,6 +1781,31 @@ model InduksiUlang {
   @@index([status])
   @@index([tanggalDaftar])
   @@map("induksi_ulang")
+}
+
+// --------------------------------------------------
+// LOG AKSES FILE MEDIS MCU
+// Siapa membuka file medis (hasil MCU, hasil FU, surat rujukan) milik
+// karyawan siapa dan kapan. Hanya bisa dilihat HC, Admin, dan Dokter.
+// Nama disalin (bukan relasi) supaya log tetap utuh walau akun/karyawan dihapus.
+// --------------------------------------------------
+model LogAksesFileMcu {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  namaUser     String   @map("nama_user")
+  roleUser     String   @map("role_user")
+  /// HASIL_MCU | HASIL_FU | SURAT_RUJUKAN
+  jenisFile    String   @map("jenis_file")
+  refId        Int      @map("ref_id")
+  karyawanId   Int?     @map("karyawan_id")
+  namaKaryawan String?  @map("nama_karyawan")
+  nikKaryawan  String?  @map("nik_karyawan")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([karyawanId])
+  @@map("log_akses_file_mcu")
 }
 
 // --------------------------------------------------

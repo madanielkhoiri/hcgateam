@@ -40,6 +40,8 @@ type ItemMenuMcu = ModuleShellMenuItem & {
 // tetap disembunyikan karena endpoint-nya memang menolak role Karyawan.
 const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', peran: ['HC'], khususAdmin: true },
+  { label: 'Pantauan', href: '/hc/mcu/pantauan', initial: 'PT', peran: ['HC'] },
+  { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'] },
   { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'] },
   { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'] },
@@ -50,6 +52,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', peran: ['HC', 'DOKTER', 'SHE', 'KLINIK'] },
   { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', peran: ['HC'] },
+  { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', peran: ['HC', 'DOKTER'] },
   { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', peran: ['HC'] },
 ];
 

@@ -91,6 +91,7 @@ export default function JadwalMcuPage() {
   const [formTanggal, setFormTanggal] = useState('');
   const [formJenis, setFormJenis] = useState<JenisMcu>('BERKALA');
   const [formKlinikId, setFormKlinikId] = useState('');
+  const [formJenisPemeriksaan, setFormJenisPemeriksaan] = useState('');
   const [formCatatan, setFormCatatan] = useState('');
   const [formAlasanHc, setFormAlasanHc] = useState('');
 
@@ -156,6 +157,7 @@ export default function JadwalMcuPage() {
     setFormTanggal('');
     setFormJenis('BERKALA');
     setFormKlinikId('');
+    setFormJenisPemeriksaan('');
     setFormCatatan('');
     setFormAlasanHc('');
   }
@@ -184,11 +186,15 @@ export default function JadwalMcuPage() {
         tanggalMcu: formTanggal,
         jenisMcu: formJenis,
         klinikId: formKlinikId ? Number(formKlinikId) : undefined,
+        jenisPemeriksaan: formJenisPemeriksaan.trim() || undefined,
         catatan: formCatatan.trim() || undefined,
       });
 
+      const suratOtomatis = Boolean(formKlinikId && formJenisPemeriksaan.trim());
       setSukses(
-        'Jadwal MCU tersimpan dan notifikasi sudah dikirim ke karyawan.',
+        suratOtomatis
+          ? 'Jadwal MCU tersimpan, surat pengantar otomatis terbit & terkirim ke klinik, notifikasi sudah dikirim ke karyawan.'
+          : 'Jadwal MCU tersimpan dan notifikasi sudah dikirim ke karyawan. Surat pengantar menunggu diterbitkan HC (klinik / jenis pemeriksaan belum diisi).',
       );
       setDialogBuat(false);
       resetForm();
@@ -608,6 +614,20 @@ export default function JadwalMcuPage() {
                   </option>
                 ))}
               </select>
+            </Field>
+
+            <Field label="Jenis Pemeriksaan (paket)" lebar>
+              <input
+                className={styles.input}
+                value={formJenisPemeriksaan}
+                onChange={(event) => setFormJenisPemeriksaan(event.target.value)}
+                placeholder="Contoh: L1B"
+              />
+              <small style={{ color: '#5b6c85', fontSize: 11 }}>
+                Isi bersama Klinik Tujuan agar surat pengantar langsung terbit
+                &amp; terkirim otomatis. Kosongkan bila belum tahu — HC yang
+                menerbitkan nanti.
+              </small>
             </Field>
 
             <Field label="Catatan" lebar>

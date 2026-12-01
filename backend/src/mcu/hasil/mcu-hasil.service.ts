@@ -10,6 +10,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   Prisma,
@@ -26,6 +27,7 @@ import { McuFileService } from '../common/mcu-file.service';
 import { BULAN_RETENSI_DOKUMEN } from '../mcu.constants';
 import { hariIni, tambahBulan } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { McuLogAksesService } from '../common/mcu-log-akses.service';
 
 const HASIL_INCLUDE = {
   jadwalMcu: {
@@ -57,6 +59,7 @@ export class McuHasilService {
     private readonly akses: McuAksesService,
     private readonly berkas: McuFileService,
     private readonly notifikasi: McuNotifikasiService,
+    @Optional() private readonly logAkses?: McuLogAksesService,
   ) {}
 
   /**
@@ -300,6 +303,8 @@ export class McuHasilService {
         'File sudah dihapus sesuai kebijakan retensi 6 bulan',
       );
     }
+
+    await this.logAkses?.catat(aktor, 'HASIL_MCU', id, hasil.jadwalMcu.karyawan);
 
     return this.berkas.resolveAbsolut(hasil.fileHasilMcu);
   }

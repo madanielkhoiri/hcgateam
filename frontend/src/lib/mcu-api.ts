@@ -585,3 +585,58 @@ export function nadaStatus(nilai: string | null | undefined): string {
       return 'netral';
   }
 }
+
+// ==================================================
+// PANTAUAN: proses macet, kepatuhan per departemen,
+// karyawan tidak boleh bekerja, log akses file medis
+// ==================================================
+
+export type ProsesMacetMcu = {
+  jenis: 'REVIEW_HASIL_MCU' | 'REVIEW_HASIL_FU' | 'TERUSKAN_REKOMENDASI' | 'JADWAL_INDUKSI' | 'UPLOAD_HASIL';
+  tahap: string;
+  pihak: string;
+  karyawan: { id: number; nik: string; nama: string };
+  departemen: string;
+  sejak: string;
+  lamaHari: number;
+  batasHari: number;
+  href: string;
+};
+
+export type KepatuhanBaris = {
+  total: number;
+  berlaku: number;
+  akanExpired: number;
+  expired: number;
+  belumAdaData: number;
+  sedangFu: number;
+  persenPatuh: number;
+};
+
+export type KepatuhanMcu = {
+  daftar: Array<KepatuhanBaris & { departemenId: number; departemen: string }>;
+  total: KepatuhanBaris;
+};
+
+export type TidakBolehBekerjaMcu = {
+  karyawan: { id: number; nik: string; nama: string; jabatan: string | null };
+  departemen: { id: number; namaDepartemen: string };
+  alasan: Array<'MCU_EXPIRED' | 'FOLLOW_UP'>;
+  tanggalMcuExpired: string | null;
+  hariExpired: number | null;
+  followUp: { status: StatusFollowUp; batasWaktuFu: string | null; tanggalPilihanKaryawan: string | null; sejak: string } | null;
+  jadwalMcuBerikutnya: string | null;
+};
+
+export type LogAksesFileMcu = {
+  id: number;
+  userId: number;
+  namaUser: string;
+  roleUser: string;
+  jenisFile: 'HASIL_MCU' | 'HASIL_FU' | 'SURAT_RUJUKAN';
+  refId: number;
+  karyawanId: number | null;
+  namaKaryawan: string | null;
+  nikKaryawan: string | null;
+  createdAt: string;
+};
