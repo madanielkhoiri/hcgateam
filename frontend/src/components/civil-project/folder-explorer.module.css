@@ -42,8 +42,8 @@
   gap: 7px;
   padding: 8px 13px;
   color: #34506f;
-  background: #f7fafd;
-  border: 1px solid #d8e4f2;
+  background: #dfe7f0;
+  border: 1px solid #c3d1e0;
   border-radius: 9px;
   font-size: 11px;
   font-weight: 700;
@@ -62,7 +62,7 @@
 
 .folderForm input {
   padding: 8px 11px;
-  border: 1px solid #d8e4f2;
+  border: 1px solid #c3d1e0;
   border-radius: 9px;
   font-size: 12px;
 }
@@ -95,8 +95,8 @@
   gap: 6px;
   padding: 16px 8px;
   color: #34506f;
-  background: #f7fafd;
-  border: 1px solid #e4edf7;
+  background: #dfe7f0;
+  border: 1px solid #c3d1e0;
   border-radius: 12px;
   cursor: pointer;
   text-align: center;
@@ -160,14 +160,14 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  background: #ffffff;
+  background: #e9eff6;
   border-radius: 7px;
   cursor: pointer;
 }
 
 .downloadButton {
   color: #34506f;
-  border: 1px solid #d8e4f2;
+  border: 1px solid #c3d1e0;
 }
 
 .downloadButton:hover {

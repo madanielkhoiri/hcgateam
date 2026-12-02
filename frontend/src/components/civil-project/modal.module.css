@@ -14,7 +14,7 @@
   flex-direction: column;
   width: min(760px, 100%);
   max-height: min(80vh, 720px);
-  background: #ffffff;
+  background: #e9eff6;
   border-radius: 16px;
   box-shadow: 0 24px 60px rgba(10, 29, 52, 0.28);
   overflow: hidden;
@@ -26,7 +26,7 @@
   justify-content: space-between;
   flex-shrink: 0;
   padding: 16px 18px;
-  border-bottom: 1px solid #e4edf7;
+  border-bottom: 1px solid #c3d1e0;
 }
 
 .header strong {
@@ -40,8 +40,8 @@
   width: 30px;
   height: 30px;
   color: #7185a0;
-  background: #f7fafd;
-  border: 1px solid #e4edf7;
+  background: #dfe7f0;
+  border: 1px solid #c3d1e0;
   border-radius: 9px;
   cursor: pointer;
 }

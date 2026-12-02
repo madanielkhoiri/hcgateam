@@ -704,3 +704,112 @@
     display: none;
   }
 }
+
+/* ==================================================
+   TEMA NAVY e-ProM (anti silau)
+   Sidebar & header navy gelap, latar abu-biru lembut, kartu & tabel
+   biru-abu muda (bukan putih terang), aksen oranye tetap.
+   ================================================== */
+
+.shell {
+  color: #15263d;
+  background: #d3dde9;
+}
+
+.sidebar {
+  background: #182b43;
+  border-right-color: #0f1e31;
+  box-shadow: none;
+}
+
+.sidebarHeader { border-bottom-color: rgb(255 255 255 / 8%); }
+.brand,
+.brandText { color: #ffffff; }
+.backLink { color: #a9b8cc; }
+.backLink:hover { color: #ffffff; background: rgb(255 255 255 / 8%); }
+.navLabel { color: #7f93ad; }
+
+.navItem,
+.groupButton { color: #c9d5e3; }
+
+.navItem:hover,
+.groupButton:hover { color: #ffffff; background: rgb(255 255 255 / 8%); }
+
+.navItemActive,
+.groupButtonActive {
+  color: #ffffff;
+  background: #2b4466;
+  box-shadow: inset 3px 0 0 #ef7100;
+}
+
+.navItemActive svg,
+.groupButtonActive svg { color: #ff8a1f; }
+
+.navItemDisabled { color: #5f7491; }
+.submenu::before { background: rgb(255 255 255 / 12%); }
+.submenuItem { color: #a9b8cc; }
+.submenuItem:hover { color: #ffffff; background: rgb(255 255 255 / 8%); }
+.submenuItemActive { color: #ffffff; background: #2b4466; }
+
+.collapseButton {
+  color: #c9d5e3;
+  background: rgb(255 255 255 / 6%);
+  border-color: rgb(255 255 255 / 12%);
+}
+
+.collapseButton:hover {
+  color: #ffffff;
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 20%);
+}
+
+.mobileClose { color: #c9d5e3; background: rgb(255 255 255 / 8%); }
+
+.topHeader {
+  background: #182b43;
+  border-bottom-color: #0f1e31;
+  backdrop-filter: none;
+}
+
+.topHeaderLeft span { color: #9fb0c6; }
+.topHeaderLeft strong { color: #ffffff; }
+.profile strong { color: #ffffff; }
+.profile div span { color: #9fb0c6; }
+.profileArrow,
+.profileArrowOpen { color: #9fb0c6; }
+
+.mobileMenuButton {
+  color: #ffffff;
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 18%);
+}
+
+.profileDropdown { background: #eef3f8; border-color: #c3d1e0; }
+
+.contextNav {
+  background: #c9d5e3;
+  border-bottom-color: #b6c5d6;
+  box-shadow: none;
+}
+
+.contextNavItem {
+  color: #34506f;
+  background: #e2e9f2;
+  border-color: #b9c8d9;
+}
+
+.contextNavItem:hover,
+.contextNavItemActive {
+  color: #c25500;
+  background: #f6dfc6;
+  border-color: #eba868;
+}
+
+/* Tabel di semua halaman e-ProM: kepala biru-abu, baris lembut, tanpa putih terang. */
+.pageContent :global(table) th {
+  color: #15263d;
+  background: #d4dfeb;
+}
+
+.pageContent :global(table) td { border-color: #c3d1e0; }
+.pageContent :global(table) tbody tr:nth-child(even) td { background: rgb(255 255 255 / 22%); }

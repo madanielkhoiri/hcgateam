@@ -85,21 +85,21 @@ const nilaiCdLengkap = (d: TenderEvaluationData) =>
   ].every((v) => Number(v) >= 1 && Number(v) <= 10);
 
 const box: React.CSSProperties = {
-  background: "#fff",
-  border: "1px solid #efd9c4",
+  background: "#e9eff6",
+  border: "1px solid #c3d1e0",
   borderRadius: 20,
   padding: 24,
   marginBottom: 16,
-  boxShadow: "0 1px 2px rgba(60,30,10,.04),0 10px 28px rgba(90,45,10,.07)",
+  boxShadow: "0 1px 2px rgba(15,30,49,.06)",
 };
 const input: React.CSSProperties = {
   width: "100%",
   height: 48,
   padding: "0 14px",
-  border: "1.5px solid #f0cfae",
+  border: "1.5px solid #c3d1e0",
   borderRadius: 14,
-  background: "#fffaf5",
-  color: "#2a1a0e",
+  background: "#f4f7fb",
+  color: "#15263d",
   fontWeight: 600,
   fontSize: 14,
 };
@@ -109,19 +109,19 @@ const grid: React.CSSProperties = {
   gap: 13,
 };
 const metric: React.CSSProperties = {
-  background: "linear-gradient(135deg,#ffedd5,#fff7ed)",
+  background: "#dfe7f0",
   padding: 16,
-  border: "1px solid #fed7aa",
+  border: "1px solid #c3d1e0",
   borderRadius: 16,
 };
 const btn: React.CSSProperties = {
-  border: "1.5px solid #efd9c4",
-  background: "#fff",
+  border: "1.5px solid #c3d1e0",
+  background: "#e9eff6",
   padding: "10px 16px",
   borderRadius: 12,
   cursor: "pointer",
   fontWeight: 700,
-  color: "#2a1a0e",
+  color: "#15263d",
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
@@ -146,7 +146,7 @@ const scaleStyle = (value: number | null, n: number): React.CSSProperties => {
     return { ...base, border: `1.5px solid ${c}55`, background: `${c}1f`, color: c };
   }
   const c = scaleColor(n);
-  return { ...base, border: `1.5px solid ${c}55`, background: "#fff", color: c };
+  return { ...base, border: `1.5px solid ${c}55`, background: "#e9eff6", color: c };
 };
 const scoreColor100 = (v: number) => (v <= 30 ? "#dc2626" : v <= 60 ? "#ca8a04" : v <= 80 ? "#65a30d" : "#16a34a");
 const inputBare: React.CSSProperties = {
@@ -159,7 +159,7 @@ const inputBare: React.CSSProperties = {
   padding: "0 14px",
   fontWeight: 700,
   fontSize: 14,
-  color: "#2a1a0e",
+  color: "#15263d",
 };
 const satuanStyle: React.CSSProperties = {
   flex: "none",
@@ -234,10 +234,10 @@ function RupiahInput({
 
 function FieldUnit({ prefix, suffix, children }: { prefix?: string; suffix?: string; children: React.ReactNode }) {
   return (
-    <span style={{ display: "flex", alignItems: "center", height: 48, border: "1.5px solid #f0cfae", borderRadius: 14, background: "#fffaf5", overflow: "hidden" }}>
-      {prefix && <span style={{ ...satuanStyle, borderRight: "1.5px solid #f6d7b8" }}>{prefix}</span>}
+    <span style={{ display: "flex", alignItems: "center", height: 48, border: "1.5px solid #c3d1e0", borderRadius: 14, background: "#f4f7fb", overflow: "hidden" }}>
+      {prefix && <span style={{ ...satuanStyle, borderRight: "1.5px solid #c3d1e0" }}>{prefix}</span>}
       {children}
-      {suffix && <span style={{ ...satuanStyle, borderLeft: "1.5px solid #f6d7b8" }}>{suffix}</span>}
+      {suffix && <span style={{ ...satuanStyle, borderLeft: "1.5px solid #c3d1e0" }}>{suffix}</span>}
     </span>
   );
 }
@@ -662,11 +662,11 @@ export function TenderEvaluationForm({
         style={{
           position: "relative",
           overflow: "hidden",
-          background: "linear-gradient(120deg,#9a3412 0%,#c2410c 45%,#f97316 100%)",
+          background: "linear-gradient(120deg,#182b43 0%,#22385a 100%)",
           color: "#fff",
           padding: "24px 28px",
           borderRadius: 24,
-          boxShadow: "0 16px 36px rgba(194,65,12,.28)",
+          boxShadow: "0 10px 24px rgba(15,30,49,.25)",
           display: "flex",
           flexWrap: "wrap",
           gap: 18,
@@ -696,10 +696,10 @@ export function TenderEvaluationForm({
           <button style={{ ...btn, background: "rgba(255,255,255,.14)", borderColor: "rgba(255,255,255,.55)", color: "#fff" }} onClick={pdf}>
             <Printer size={14} /> Cetak / PDF
           </button>
-          <button style={{ ...btn, background: "#fff", borderColor: "#fff", color: "#9a3412", fontWeight: 800 }} onClick={save} disabled={saving || locked}>
+          <button style={{ ...btn, background: "#f6dfc6", borderColor: "#f6dfc6", color: "#9a3412", fontWeight: 800 }} onClick={save} disabled={saving || locked}>
             <Save size={14} /> {saving ? "Menyimpan..." : adaBelumDisimpan ? `Simpan (${vendorBelumDisimpan().length} vendor)` : "Simpan"}
           </button>
-          <button style={{ ...btn, background: "#2a1a0e", borderColor: "#2a1a0e", color: "#fff", fontWeight: 800 }} onClick={finalizeMyEvaluation} disabled={saving || locked || semuaSayaFinal}>
+          <button style={{ ...btn, background: "#0f1e31", borderColor: "#0f1e31", color: "#fff", fontWeight: 800 }} onClick={finalizeMyEvaluation} disabled={saving || locked || semuaSayaFinal}>
             <CheckCircle2 size={14} /> {semuaSayaFinal ? "Penilaian Sudah Final" : "Finalkan Penilaian Saya"}
           </button>
         </div>
@@ -710,7 +710,7 @@ export function TenderEvaluationForm({
         </div>
       )}
       {!locked && (
-        <div style={{ ...box, background: "#ffedd5", borderColor: "#fed7aa", fontSize: 13, padding: 16 }}>
+        <div style={{ ...box, background: "#dfe7f0", borderColor: "#c3d1e0", fontSize: 13, padding: 16 }}>
           <b>{report.evaluators?.length || 0} penilai sudah final.</b> Ranking memakai rata-rata nilai dari akun yang telah memfinalkan penilaian. Tender tetap dapat diputuskan tanpa menunggu lima penilai.
           {!canSetWinner && <><br />Anda mengisi Bagian C dan D. Data tender bersama pada Bagian A, B, dan E hanya dapat dilihat.</>}
         </div>
@@ -729,7 +729,7 @@ export function TenderEvaluationForm({
           className="evaluation-aside"
           style={{ position: "sticky", top: 14, display: "flex", flexDirection: "column", gap: 10 }}
         >
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".1em", color: "#7a6450", textTransform: "uppercase", padding: "0 4px" }}>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".1em", color: "#4f6582", textTransform: "uppercase", padding: "0 4px" }}>
             Vendor peserta · urut ranking
           </div>
           {[...report.vendors].sort((x, y) => {
@@ -748,17 +748,17 @@ export function TenderEvaluationForm({
                 onClick={() => choose(v.vendorId)}
                 style={{
                   display: "flex", alignItems: "center", gap: 12, width: "100%", boxSizing: "border-box", padding: "13px 14px", borderRadius: 18, cursor: "pointer", textAlign: "left", fontFamily: "inherit",
-                  border: `1.5px solid ${aktif ? "#ea580c" : "#efd9c4"}`,
-                  background: aktif ? "linear-gradient(135deg,#ffedd5,#fff)" : "#fff",
+                  border: `1.5px solid ${aktif ? "#ea580c" : "#c3d1e0"}`,
+                  background: aktif ? "#f6dfc6" : "#e9eff6",
                   boxShadow: aktif ? "0 10px 22px rgba(234,88,12,.18)" : "0 1px 2px rgba(60,30,10,.04)",
                 }}
               >
-                <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 14, color: "#fff", background: pos === 0 ? "linear-gradient(135deg,#fbbf24,#d97706)" : "linear-gradient(135deg,#a08a74,#7d6850)" }}>
+                <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 14, color: "#fff", background: pos === 0 ? "linear-gradient(135deg,#fbbf24,#d97706)" : "linear-gradient(135deg,#5a7091,#40587a)" }}>
                   {pos >= 0 ? pos + 1 : "—"}
                 </span>
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                  <b style={{ fontSize: 14, color: "#2a1a0e" }}>{v.namaVendor}</b>
-                  <small style={{ color: "#7a6450", fontWeight: 500 }}>{harga === null ? "SPH belum sah" : formatRupiah(harga)}</small>
+                  <b style={{ fontSize: 14, color: "#15263d" }}>{v.namaVendor}</b>
+                  <small style={{ color: "#4f6582", fontWeight: 500 }}>{harga === null ? "SPH belum sah" : formatRupiah(harga)}</small>
                   {belumSimpan && <small style={{ color: "#b45309", fontWeight: 800 }}>● Belum disimpan</small>}
                 </span>
                 {skor !== null && skor !== undefined && (
@@ -767,7 +767,7 @@ export function TenderEvaluationForm({
               </button>
             );
           })}
-          <div style={{ padding: "12px 14px", borderRadius: 14, background: "#ffedd5", border: "1px solid #fed7aa", fontSize: 12, lineHeight: 1.55, color: "#7c2d12", fontWeight: 500 }}>
+          <div style={{ padding: "12px 14px", borderRadius: 14, background: "#dfe7f0", border: "1px solid #c3d1e0", fontSize: 12, lineHeight: 1.55, color: "#34506f", fontWeight: 500 }}>
             Pindah vendor kapan saja. Isian yang belum disimpan tetap aman dan ditandai oranye.
           </div>
         </aside>
@@ -796,7 +796,7 @@ export function TenderEvaluationForm({
                   onClick={() => setTab(id)}
                   style={{
                     flex: "1 0 auto", display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderRadius: 14, border: 0, cursor: "pointer", fontFamily: "inherit",
-                    color: aktif ? "#fff" : "#2a1a0e",
+                    color: aktif ? "#fff" : "#15263d",
                     background: aktif ? "linear-gradient(135deg,#ea580c,#c2410c)" : "transparent",
                     boxShadow: aktif ? "0 8px 18px rgba(194,65,12,.3)" : "none",
                   }}
@@ -817,7 +817,7 @@ export function TenderEvaluationForm({
             <div style={{ display: "grid", gap: 8, margin: "4px 0 14px" }}>
               {ranked.length === 0 && <div style={{ ...metric, color: "#62748c" }}>Ranking muncul setelah ada penilai yang mengisi nilai vendor.</div>}
               {ranked.map((r, i) => (
-                <div key={r.vendorId} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", border: `1px solid ${i === 0 ? "#f3b27a" : "#d9e3f0"}`, background: i === 0 ? "#fff6ec" : "#fff", borderRadius: 10 }}>
+                <div key={r.vendorId} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", border: `1px solid ${i === 0 ? "#f3b27a" : "#c3d1e0"}`, background: i === 0 ? "#f6dfc6" : "#e9eff6", borderRadius: 10 }}>
                   <span style={{ width: 34, height: 34, borderRadius: "50%", display: "grid", placeItems: "center", fontWeight: 800, color: "#fff", background: i === 0 ? "#f36b00" : i === 1 ? "#4b6a94" : i === 2 ? "#7a8da8" : "#a9b6c8" }}>{i + 1}</span>
                   <b style={{ flex: 1, minWidth: 0 }}>{r.namaVendor}</b>
                   <span style={{ fontWeight: 800 }}>{(r.score ?? r.provisionalScore ?? 0).toFixed(2)}<small style={{ color: "#62748c", fontWeight: 500 }}> /100{r.score === null ? " (sementara)" : ""}</small></span>
@@ -825,7 +825,7 @@ export function TenderEvaluationForm({
                 </div>
               ))}
               {results.filter((r) => !ranked.includes(r)).map((r) => (
-                <div key={r.vendorId} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", border: "1px dashed #d9e3f0", borderRadius: 10, color: "#62748c" }}>
+                <div key={r.vendorId} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", border: "1px dashed #c3d1e0", borderRadius: 10, color: "#62748c" }}>
                   <span style={{ width: 34, textAlign: "center" }}>—</span>
                   <b style={{ flex: 1 }}>{r.namaVendor}</b>
                   <span>{r.data.response === "tidak" ? "Tidak ikut" : "Nilai belum lengkap"}</span>
@@ -880,7 +880,7 @@ export function TenderEvaluationForm({
               </div>
             )}
             {tanpaSph.length > 0 && (
-              <div style={{ padding: "10px 14px", background: "#f5f8fd", border: "1px solid #d9e3f0", borderRadius: 12, fontSize: 12.5, margin: "8px 0 12px", color: "#3d5574", lineHeight: 1.5 }}>
+              <div style={{ padding: "10px 14px", background: "#d4dfeb", border: "1px solid #c3d1e0", borderRadius: 12, fontSize: 12.5, margin: "8px 0 12px", color: "#3d5574", lineHeight: 1.5 }}>
                 <b>Tidak ikut dibandingkan (belum memasukkan SPH):</b> {tanpaSph.map((r) => r.namaVendor).join(", ")}.
                 {" "}Vendor ini tidak menahan penilaian harga &amp; durasi vendor lain. Bila nanti SPH-nya diisi, vendor otomatis ikut dibandingkan.
               </div>
@@ -1042,7 +1042,7 @@ export function TenderEvaluationForm({
             <div
               style={{
                 padding: 12,
-                background: "#fff7ed", border: "1px solid #fed7aa",
+                background: "#dfe7f0", border: "1px solid #c3d1e0",
                 borderRadius: 10,
                 fontSize: 12,
                 marginTop: 12,
@@ -1089,9 +1089,9 @@ export function TenderEvaluationForm({
               {rounds.map((r, i) => {
                 const ubah = (patch: Record<string, unknown>) =>
                   set("sphRounds", rounds.map((x, n) => (n === i ? { ...x, ...patch } : x)));
-                const lbl: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 7, fontSize: 12, fontWeight: 700, color: "#5b4636" };
+                const lbl: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 7, fontSize: 12, fontWeight: 700, color: "#34506f" };
                 return (
-                  <div key={i} style={{ border: "1.5px solid #efd9c4", borderRadius: 18, padding: 18, background: "#fffdfa", display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div key={i} style={{ border: "1.5px solid #c3d1e0", borderRadius: 18, padding: 18, background: "#e9eff6", display: "flex", flexDirection: "column", gap: 16 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <span style={{ width: 34, height: 34, borderRadius: 10, background: "#ffedd5", color: "#c2410c", display: "grid", placeItems: "center", fontWeight: 800 }}>{i + 1}</span>
@@ -1123,10 +1123,10 @@ export function TenderEvaluationForm({
                       </label>
                       <label style={lbl}>
                         Nilai SPH
-                        <span style={{ display: "flex", alignItems: "center", height: 48, border: "1.5px solid #f0cfae", borderRadius: 14, background: "#fffaf5", overflow: "hidden" }}>
-                          <span style={{ flex: "none", height: "100%", display: "grid", placeItems: "center", padding: "0 14px", fontSize: 13, fontWeight: 800, color: "#c2410c", background: "#ffedd5", borderRight: "1.5px solid #f6d7b8" }}>Rp</span>
+                        <span style={{ display: "flex", alignItems: "center", height: 48, border: "1.5px solid #c3d1e0", borderRadius: 14, background: "#f4f7fb", overflow: "hidden" }}>
+                          <span style={{ flex: "none", height: "100%", display: "grid", placeItems: "center", padding: "0 14px", fontSize: 13, fontWeight: 800, color: "#c2410c", background: "#ffedd5", borderRight: "1.5px solid #c3d1e0" }}>Rp</span>
                           <RupiahInput
-                            style={{ flex: 1, minWidth: 0, height: "100%", border: 0, outline: 0, background: "transparent", padding: "0 14px", fontWeight: 700, fontSize: 14, color: "#2a1a0e" }}
+                            style={{ flex: 1, minWidth: 0, height: "100%", border: 0, outline: 0, background: "transparent", padding: "0 14px", fontWeight: 700, fontSize: 14, color: "#15263d" }}
                             ariaLabel={`Nilai SPH ${i + 1}`}
                             value={r.value}
                             onChange={(nilai) => ubah({ value: nilai })}
@@ -1135,7 +1135,7 @@ export function TenderEvaluationForm({
                       </label>
                     </div>
                     {Number(r.value) > 0 && (r.verification || "pending") === "pending" && i === rounds.length - 1 && (
-                      <div style={{ padding: "8px 12px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fdba74", color: "#9a3412", fontSize: 12, fontWeight: 600 }}>
+                      <div style={{ padding: "8px 12px", borderRadius: 10, background: "#dfe7f0", border: "1px solid #fdba74", color: "#9a3412", fontSize: 12, fontWeight: 600 }}>
                         Klik <b>&quot;SPH sah&quot;</b> di bawah setelah SPH diperiksa, supaya harga ini ikut dinilai.
                       </div>
                     )}
@@ -1150,7 +1150,7 @@ export function TenderEvaluationForm({
                               type="button"
                               aria-label={`${label} untuk SPH ${i + 1}`}
                               onClick={() => ubah({ verification: val })}
-                              style={{ height: 42, borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, border: `1.5px solid ${aktif ? c : "#efd9c4"}`, background: aktif ? `${c}1c` : "#fff", color: aktif ? c : "#7a6450" }}
+                              style={{ height: 42, borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, border: `1.5px solid ${aktif ? c : "#c3d1e0"}`, background: aktif ? `${c}1c` : "#f4f7fb", color: aktif ? c : "#4f6582" }}
                             >
                               {label}
                             </button>
@@ -1231,7 +1231,7 @@ export function TenderEvaluationForm({
             <div
               style={{
                 padding: 12,
-                background: "#fff7ed", border: "1px solid #fed7aa",
+                background: "#dfe7f0", border: "1px solid #c3d1e0",
                 borderRadius: 10,
                 fontSize: 12,
                 marginTop: 12,
@@ -1265,7 +1265,7 @@ export function TenderEvaluationForm({
                 <div
                   key={id}
                   style={{
-                    border: "1px solid #d9e3f0",
+                    border: "1px solid #c3d1e0",
                     borderRadius: 10,
                     padding: 12,
                     margin: "8px 0",
@@ -1276,11 +1276,11 @@ export function TenderEvaluationForm({
                     <div><label>Nilai dokumen (1–10)</label><div className="rating-buttons">{Array.from({length:10},(_,i)=>i+1).map((score)=><button key={score} type="button" style={scaleStyle(Number((data as any)[`${id}Score`]) || null, score)} onClick={()=>set(`${id}Score` as any,score)}>{score}</button>)}</div></div>
                     <label>
                       Upload dokumen pendukung
-                      <span style={{ display: "flex", alignItems: "center", gap: 12, border: "2px dashed #f5b97f", borderRadius: 14, background: "#fff7ed", padding: 16, cursor: "pointer", margin: "7px 0" }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 12, border: "2px dashed #f5b97f", borderRadius: 14, background: "#dfe7f0", padding: 16, cursor: "pointer", margin: "7px 0" }}>
                         <span style={{ flex: "none", width: 40, height: 40, borderRadius: 12, background: "#ffedd5", color: "#c2410c", display: "grid", placeItems: "center" }}><Upload size={20} /></span>
                         <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                          <b style={{ fontSize: 13, color: "#2a1a0e" }}>Pilih file</b>
-                          <span style={{ fontSize: 12, fontWeight: 500, color: "#7a6450" }}>PDF, DOC, XLS, JPG, atau PNG · bisa lebih dari satu</span>
+                          <b style={{ fontSize: 13, color: "#15263d" }}>Pilih file</b>
+                          <span style={{ fontSize: 12, fontWeight: 500, color: "#4f6582" }}>PDF, DOC, XLS, JPG, atau PNG · bisa lebih dari satu</span>
                         </span>
                       </span>
                       <input
@@ -1396,7 +1396,7 @@ export function TenderEvaluationForm({
               <div
                 key={id}
                 style={{
-                  border: "1px solid #d9e3f0",
+                  border: "1px solid #c3d1e0",
                   borderRadius: 10,
                   padding: 12,
                   margin: "8px 0",
@@ -1503,7 +1503,7 @@ export function TenderEvaluationForm({
             <div
               style={{
                 padding: 12,
-                background: "#fff7ed", border: "1px solid #fed7aa",
+                background: "#dfe7f0", border: "1px solid #c3d1e0",
                 borderRadius: 10,
                 fontSize: 12,
                 marginTop: 12,
@@ -1530,15 +1530,15 @@ export function TenderEvaluationForm({
               <label>Referensi keputusan (opsional)<input style={input} value={config.decision?.reference || ""} onChange={(e)=>setConfig((c)=>({...c,decision:{...(c.decision||{}),mode:c.decision?.mode||"fair",reference:e.target.value}}))} placeholder="Nomor notulen / memo / persetujuan" /></label>
             </div>
             <label style={{display:"block",marginTop:12}}>Alasan dan dasar keputusan (opsional)<textarea style={{...input,minHeight:65}} value={config.decision?.reason || ""} onChange={(e)=>setConfig((c)=>({...c,decision:{...(c.decision||{}),mode:c.decision?.mode||"fair",reason:e.target.value}}))} placeholder="Disarankan diisi jika memilih vendor selain ranking 1" /></label>
-            <div style={{padding:12,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:10,fontSize:12,margin:"12px 0"}}><b>Ranking objektif:</b> {leader ? `${leader.namaVendor} — ${(leader.score ?? leader.provisionalScore ?? 0).toFixed(2)}/100${leader.score === null ? " (sementara)" : ""}` : "Belum lengkap"}<br/><b>Kelengkapan:</b> {results.filter((r)=>r.data.response!=="tidak").every((r)=>r.score!==null) ? "Seluruh peserta telah dinilai lengkap." : "Belum semua peserta memiliki nilai final."}</div>
+            <div style={{padding:12,background:"#dfe7f0",border:"1px solid #c3d1e0",borderRadius:10,fontSize:12,margin:"12px 0"}}><b>Ranking objektif:</b> {leader ? `${leader.namaVendor} — ${(leader.score ?? leader.provisionalScore ?? 0).toFixed(2)}/100${leader.score === null ? " (sementara)" : ""}` : "Belum lengkap"}<br/><b>Kelengkapan:</b> {results.filter((r)=>r.data.response!=="tidak").every((r)=>r.score!==null) ? "Seluruh peserta telah dinilai lengkap." : "Belum semua peserta memiliki nilai final."}</div>
             <button style={primary} onClick={finalizeTender} disabled={saving}>{saving ? "Memfinalkan..." : "Finalkan & Tetapkan Pemenang"}</button>
-            {config.finalDecision && <div style={{padding:12,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:10,fontSize:12,marginTop:14}}><b>Keputusan telah difinalkan dan pemenang telah ditetapkan pada tender</b><br/>Status: {config.finalDecision.mode === "fair" ? "Final – Sesuai Evaluasi" : "Final – Keputusan Manajemen"}<br/>Vendor: <b>{config.finalDecision.vendorName}</b><br/>Skor objektif: {config.finalDecision.score?.toFixed?.(2) ?? config.finalDecision.score ?? "Belum lengkap"}/100<br/>Ranking 1 saat finalisasi: {config.finalDecision.objectiveWinner ? `${config.finalDecision.objectiveWinner} — ${Number(config.finalDecision.objectiveScore).toFixed(2)}/100` : "—"}<br/>Disetujui oleh: {config.finalDecision.approver}<br/>Waktu: {new Date(config.finalDecision.timestamp).toLocaleString("id-ID")}<br/>Alasan: {config.finalDecision.reason || "Mengikuti hasil evaluasi objektif"}<br/>Referensi: {config.finalDecision.reference || "—"}</div>}
+            {config.finalDecision && <div style={{padding:12,background:"#dfe7f0",border:"1px solid #c3d1e0",borderRadius:10,fontSize:12,marginTop:14}}><b>Keputusan telah difinalkan dan pemenang telah ditetapkan pada tender</b><br/>Status: {config.finalDecision.mode === "fair" ? "Final – Sesuai Evaluasi" : "Final – Keputusan Manajemen"}<br/>Vendor: <b>{config.finalDecision.vendorName}</b><br/>Skor objektif: {config.finalDecision.score?.toFixed?.(2) ?? config.finalDecision.score ?? "Belum lengkap"}/100<br/>Ranking 1 saat finalisasi: {config.finalDecision.objectiveWinner ? `${config.finalDecision.objectiveWinner} — ${Number(config.finalDecision.objectiveScore).toFixed(2)}/100` : "—"}<br/>Disetujui oleh: {config.finalDecision.approver}<br/>Waktu: {new Date(config.finalDecision.timestamp).toLocaleString("id-ID")}<br/>Alasan: {config.finalDecision.reason || "Mengikuti hasil evaluasi objektif"}<br/>Referensi: {config.finalDecision.reference || "—"}</div>}
           </section>}
           </fieldset>
         </main>
         </div>
         <aside className="evaluation-summary" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <section style={{ borderRadius: 22, padding: 22, background: "linear-gradient(160deg,#9a3412 0%,#c2410c 65%,#f97316 100%)", color: "#fff", boxShadow: "0 16px 34px rgba(194,65,12,.28)", display: "flex", flexDirection: "column", gap: 14 }}>
+          <section style={{ borderRadius: 22, padding: 22, background: "linear-gradient(160deg,#182b43 0%,#22385a 100%)", color: "#fff", boxShadow: "0 10px 24px rgba(15,30,49,.25)", display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", fontWeight: 800, opacity: 0.88 }}>Skor {vendor?.namaVendor}</div>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
               <span style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-0.03em" }}>
@@ -1573,7 +1573,7 @@ export function TenderEvaluationForm({
                   <span style={{ flex: "none", fontSize: 12, fontWeight: 800, padding: "4px 11px", borderRadius: 999, background: "#dff3ea", color: "#0b6b43" }}>Final</span>
                 </div>
               ))}
-              {!(report.evaluators || []).length && <div style={{ fontSize: 12, color: "#7a6450" }}>Belum ada penilai yang memfinalkan penilaian.</div>}
+              {!(report.evaluators || []).length && <div style={{ fontSize: 12, color: "#4f6582" }}>Belum ada penilai yang memfinalkan penilaian.</div>}
               {vendor?.myEvaluation && vendor.myEvaluation.status !== "FINAL" && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}>
                   <span>Anda (vendor ini)</span>
@@ -1585,15 +1585,15 @@ export function TenderEvaluationForm({
         </aside>
       </div>
       <style jsx>{`
-        label { display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; font-size: 12px; font-weight: 700; color: #5b4636; }
-        h2 { font-size: 18px; font-weight: 800; margin: 0 0 6px; color: #2a1a0e; }
-        h3 { font-size: 15px; font-weight: 800; margin: 16px 0 8px; color: #2a1a0e; }
+        label { display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; font-size: 12px; font-weight: 700; color: #34506f; }
+        h2 { font-size: 18px; font-weight: 800; margin: 0 0 6px; color: #15263d; }
+        h3 { font-size: 15px; font-weight: 800; margin: 16px 0 8px; color: #15263d; }
         small { font-weight: 500; }
         input:focus, select:focus, textarea:focus { outline: none; border-color: #ea580c !important; box-shadow: 0 0 0 4px rgba(234,88,12,.16); }
         .presentation-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px; }
         .presentation-value { font-weight:800; color:#f36b00; white-space:nowrap; }
         .rating-buttons { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:7px; }
-        .rating-btn { padding:10px 0; border:1px solid #cbd8eb; border-radius:8px; background:#fff; color:#193455; font-weight:700; cursor:pointer; }
+        .rating-btn { padding:10px 0; border:1px solid #cbd8eb; border-radius:8px; background:#f4f7fb; color:#193455; font-weight:700; cursor:pointer; }
         .rating-btn:hover { background:#fff1df; border-color:#f36b00; }
         .rating-btn.rating-active { background:#f36b00; border-color:#f36b00; color:#fff; }
         @media (max-width: 1180px) {

@@ -29,7 +29,7 @@
   min-height: 42px;
   padding: 0 12px;
   color: #17365f;
-  background: #fff;
+  background: #f4f7fb;
   border: 1px solid #d8e2ee;
   border-radius: 10px;
   outline: none;
@@ -45,7 +45,7 @@
 .summary,
 .componentCard,
 .uploadCard {
-  background: #fff;
+  background: #e9eff6;
   border: 1px solid #dce6f0;
   border-radius: 14px;
   box-shadow: 0 8px 24px rgba(30, 61, 96, 0.05);
@@ -108,7 +108,7 @@
   height: 38px;
   margin-bottom: 9px;
   color: #17365f;
-  background: #fff;
+  background: #e9eff6;
   border-radius: 50%;
   font-size: 18px;
   font-weight: 900;
@@ -248,7 +248,7 @@
   top: 0;
   padding: 11px 14px;
   color: #77889f;
-  background: #f7f9fc;
+  background: #dfe7f0;
   text-align: left;
   font-size: 10px;
   letter-spacing: 0.5px;
