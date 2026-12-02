@@ -113,6 +113,7 @@ export class EpromProgressController {
     @Param('id', ParseIntPipe) id: number,
     @Body('status') status: string,
     @UploadedFiles() files?: Express.Multer.File[],
+    @Body('catatan') catatan?: string,
   ) {
     return this.service.ubahStatusTindakLanjut(
       aktor,
@@ -120,6 +121,7 @@ export class EpromProgressController {
       id,
       status,
       files,
+      catatan,
     );
   }
 

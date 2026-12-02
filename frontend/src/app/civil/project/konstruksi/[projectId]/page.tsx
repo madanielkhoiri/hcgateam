@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/civil-project/modal";
 import { DailyReportForm, InspectionForm } from "@/components/eprom/EpromStructuredReportForm";
 import { ConstructionChecklistPopup, KtaTtaPopup } from "@/components/eprom/EpromSafetyForms";
+import { EquipmentInspectionDetail, EquipmentInspectionForm } from "@/components/eprom/EquipmentInspection";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -571,7 +573,7 @@ function ApprovalTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
 
 function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps & { tipe: TipeProgress; project: Project | null }) {
   const mingguan = tipe === "progress-mingguan";
-  const formTerstruktur = tipe === "inspeksi-area" || tipe === "progress-harian";
+  const formTerstruktur = tipe === "inspeksi-area" || tipe === "inspeksi-peralatan" || tipe === "progress-harian";
 
   const [items, setItems] = useState<ProgressItem[]>([]);
   const [jam, setJam] = useState<JamUploadInfo | null>(null);
@@ -585,6 +587,8 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
   const [tanggalUpload, setTanggalUpload] = useState(() => new Date().toISOString().slice(0, 10));
   const [mingguKe, setMingguKe] = useState("");
   const [editProgressId, setEditProgressId] = useState<number | null>(null);
+  // Naik setiap inspeksi peralatan tersimpan -> form dikosongkan lagi.
+  const [versiFormPeralatan, setVersiFormPeralatan] = useState(0);
 
   const muat = useCallback(() => {
     setLoading(true);
@@ -716,6 +720,19 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       )}
       {(boleh || vendorSaya) && tipe === "inspeksi-area" && (
         <InspectionForm projectId={projectId} disabled={terkunci} onSaved={muat} />
+      )}
+
+      {(boleh || vendorSaya) && tipe === "inspeksi-peralatan" && (
+        <EpromCreatePanel label="Buat Inspeksi" title="Inspeksi Peralatan Konstruksi" disabled={terkunci}>
+          <EquipmentInspectionForm
+            key={versiFormPeralatan}
+            projectId={projectId}
+            projectName={project?.namaProject ?? "Project aktif"}
+            vendorName={project?.kontrak.vendor.namaVendor ?? "Vendor project"}
+            disabled={terkunci}
+            onSaved={() => { muat(); setVersiFormPeralatan((v) => v + 1); }}
+          />
+        </EpromCreatePanel>
       )}
 
       {(boleh || vendorSaya) && !formTerstruktur && (
@@ -893,6 +910,10 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
                 <span>Diunggah {formatWaktuWITA(item.uploadedAt ?? item.tanggalUpload)}</span>
                 {terlambat(item) && <span className={engineerStyles.lateText}>Terlambat / di luar jadwal</span>}
               </div>
+              {tipe === "inspeksi-peralatan" && item.formData && (
+                // Owner hanya memantau; closing temuan dilakukan pengawas vendor.
+                <EquipmentInspectionDetail item={item} bolehClosing={vendorSaya} onChanged={muat} />
+              )}
 
               {(boleh || vendorSaya) && (
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>

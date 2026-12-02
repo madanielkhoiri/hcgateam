@@ -6,6 +6,25 @@ import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { siapkanBufferGambarUntukPdfKit } from '../../common/pdf-image.util';
 
+const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/** "2026-12-02" -> "02 Desember 2026". Teks lain dikembalikan apa adanya. */
+function tanggalIndonesia(value: unknown): string {
+  const m = String(value ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(value ?? '-') || '-';
+  return `${m[3]} ${BULAN_ID[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
+}
+
+/** ISO waktu -> "02 Desember 2026, 14.30 WITA". */
+function waktuIndonesiaWITA(value: unknown): string {
+  const date = new Date(String(value ?? ''));
+  if (Number.isNaN(date.getTime())) return '-';
+  const wita = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  const dd = String(wita.getUTCDate()).padStart(2, '0');
+  const jam = `${String(wita.getUTCHours()).padStart(2, '0')}.${String(wita.getUTCMinutes()).padStart(2, '0')}`;
+  return `${dd} ${BULAN_ID[wita.getUTCMonth()]} ${wita.getUTCFullYear()}, ${jam} WITA`;
+}
+
 type ProjectInfo = { namaProject: string; kontrak: { vendor: { namaVendor: string } } };
 
 const CHECKLIST = [
@@ -514,6 +533,135 @@ export class EpromReportPdfService {
         catch { fit('Gambar gagal dibaca.', x, y + 88, cardWidth, 18, { color: '#788697', align: 'center', size: 8 }); } }
         else fit('Gambar gagal dibaca.', x, y + 88, cardWidth, 18, { color: '#788697', align: 'center', size: 8 });
       });
+    });
+  }
+
+  // ==================================================
+  // Halaman foto 2x2 (dipakai Inspeksi Peralatan & Fatigue Test)
+  // ==================================================
+  private async siapkanFoto(photos: Buffer[]): Promise<Buffer[]> {
+    return (
+      await Promise.all(photos.map(async (photo) => {
+        try { return await siapkanBufferGambarUntukPdfKit(photo); } catch { return null; }
+      }))
+    ).filter((photo): photo is Buffer => Buffer.isBuffer(photo));
+  }
+
+  private halamanFoto(doc: PDFKit.PDFDocument, judulDokumen: string, judulBagian: string, photos: Buffer[]) {
+    if (!photos.length) return;
+    const columns = 2; const rows = 2; const gap = 12;
+    const cardWidth = (531 - gap) / columns; const cardHeight = 310;
+    photos.forEach((photo, index) => {
+      const slot = index % (columns * rows);
+      if (slot === 0) {
+        doc.addPage(); this.header(doc, judulDokumen);
+        this.section(doc, `${judulBagian} (${index + 1}-${Math.min(index + columns * rows, photos.length)} DARI ${photos.length})`);
+      }
+      const x = 32 + (slot % columns) * (cardWidth + gap);
+      const y = 108 + Math.floor(slot / columns) * (cardHeight + gap);
+      doc.roundedRect(x, y, cardWidth, cardHeight, 5).fillAndStroke('#ffffff', '#ccd7e5');
+      doc.font('Helvetica-Bold').fontSize(7).fillColor('#243b5a').text(`Foto ${index + 1}`, x + 8, y + 8, { width: cardWidth - 16 });
+      try { doc.image(photo, x + 8, y + 25, { fit: [cardWidth - 16, cardHeight - 33], align: 'center', valign: 'center' }); }
+      catch { doc.font('Helvetica').fontSize(7).fillColor('#b42318').text('Foto tidak dapat ditampilkan', x + 8, y + 40, { width: cardWidth - 16, align: 'center' }); }
+    });
+  }
+
+  /** Baris tabel sederhana dengan tinggi mengikuti teks terpanjang; pindah halaman bila penuh. */
+  private barisTabel(doc: PDFKit.PDFDocument, judulDokumen: string, kolom: Array<{ teks: string; lebar: number; warna?: string; tebal?: boolean }>, latar = '#ffffff') {
+    doc.fontSize(6.5);
+    const tinggi = Math.max(12, ...kolom.map((k) => doc.font(k.tebal ? 'Helvetica-Bold' : 'Helvetica').heightOfString(k.teks || '-', { width: k.lebar - 6 }) + 5));
+    if (doc.y + tinggi > doc.page.height - 40) { doc.addPage(); this.header(doc, judulDokumen); }
+    const y = doc.y; let x = 32;
+    for (const k of kolom) {
+      doc.rect(x, y, k.lebar, tinggi).fillAndStroke(latar, '#dce4ed');
+      doc.font(k.tebal ? 'Helvetica-Bold' : 'Helvetica').fontSize(6.5).fillColor(k.warna ?? '#243b5a').text(k.teks || '-', x + 3, y + 2.5, { width: k.lebar - 6 });
+      x += k.lebar;
+    }
+    doc.y = y + tinggi;
+  }
+
+  async equipmentInspection(data: any, project: ProjectInfo, initialPhotos: Buffer[], closingPhotos: Buffer[] = []) {
+    const [awal, penutupan] = await Promise.all([this.siapkanFoto(initialPhotos), this.siapkanFoto(closingPhotos)]);
+    const judul = 'INSPEKSI PERALATAN KONSTRUKSI';
+    return this.document((doc) => {
+      this.header(doc, judul);
+      this.section(doc, 'A. INFORMASI INSPEKSI');
+      this.field(doc, 'Nama Proyek', project.namaProject);
+      this.field(doc, 'Kontraktor / Vendor', project.kontrak.vendor.namaVendor);
+      this.field(doc, 'Nama Pengawas', data.pengawas);
+      this.field(doc, 'Tanggal', tanggalIndonesia(data.tanggal));
+      this.field(doc, 'Jenis Peralatan', data.jenisPeralatan);
+      this.field(doc, 'Merk / Tipe', data.merk || '-');
+      this.field(doc, 'Nomor Unit / No. KIP', data.nomorUnit);
+      this.field(doc, 'Jenis Inspeksi', data.jenisInspeksi);
+      this.section(doc, 'B. CHECKLIST FUNGSI & SAFETY');
+      this.barisTabel(doc, judul, [
+        { teks: 'No', lebar: 22, tebal: true }, { teks: 'Item Pemeriksaan', lebar: 240, tebal: true }, { teks: 'Aspek', lebar: 50, tebal: true },
+        { teks: 'Hasil', lebar: 55, tebal: true }, { teks: 'Temuan / Alasan N/A', lebar: 164, tebal: true },
+      ], '#e7edf6');
+      (Array.isArray(data.checklist) ? data.checklist : []).forEach((baris: any, index: number) => {
+        this.barisTabel(doc, judul, [
+          { teks: String(index + 1), lebar: 22 }, { teks: baris.item, lebar: 240 }, { teks: baris.aspek, lebar: 50 },
+          { teks: baris.hasil, lebar: 55, tebal: true, warna: baris.hasil === 'Tidak Baik' ? '#b42318' : baris.hasil === 'Baik' ? '#166534' : '#7a5b00' },
+          { teks: baris.catatan || '-', lebar: 164 },
+        ]);
+      });
+      doc.moveDown(0.4);
+      this.section(doc, 'C. KESIMPULAN');
+      this.field(doc, 'Kesimpulan', data.kesimpulan);
+      this.field(doc, 'Status Temuan', data.statusTindakLanjut || 'Tidak ada temuan');
+      if (data.closedAt) {
+        this.field(doc, 'Tanggal Closing', waktuIndonesiaWITA(data.closedAt));
+        this.field(doc, 'Tindakan Perbaikan', data.catatanClosing || '-');
+        this.field(doc, 'Ditutup Oleh', data.ditutupOleh || '-');
+      }
+      this.halamanFoto(doc, judul, 'D. DOKUMENTASI AKTUAL', awal);
+      this.halamanFoto(doc, judul, 'E. DOKUMENTASI SETELAH PERBAIKAN', penutupan);
+    });
+  }
+
+  async fatigueTest(data: any, project: ProjectInfo, activityPhotos: Buffer[], attendancePhotos: Buffer[]) {
+    const [kegiatan, absensi] = await Promise.all([this.siapkanFoto(activityPhotos), this.siapkanFoto(attendancePhotos)]);
+    const judul = 'FATIGUE TEST ACTIVITY REPORT';
+    return this.document((doc) => {
+      this.header(doc, judul);
+      this.section(doc, '01 - INFORMASI KEGIATAN');
+      this.field(doc, 'Nama Vendor', project.kontrak.vendor.namaVendor);
+      this.field(doc, 'Project', project.namaProject);
+      this.field(doc, 'Tanggal / Jam', `${tanggalIndonesia(data.tanggal)}${data.jam ? `, ${String(data.jam).replace(':', '.')} WITA` : ''}`);
+      this.field(doc, 'Lokasi', data.lokasi);
+      this.field(doc, 'Nama Pengawas', data.pengawas);
+      this.field(doc, 'Nama Pemateri', data.pemateri);
+      this.field(doc, 'Petugas Pemeriksa', data.pemeriksa);
+      this.field(doc, 'Materi Kegiatan', data.materi);
+      this.section(doc, '02 - REKAP HASIL PEMERIKSAAN');
+      const total = Number(data.jumlahDiperiksa) || 0; const temuan = Number(data.jumlahTemuan) || 0;
+      this.field(doc, 'Jumlah Diperiksa', total);
+      this.field(doc, 'Tanpa Temuan', Math.max(0, total - temuan));
+      this.field(doc, 'Dengan Temuan', temuan);
+      this.field(doc, 'Persentase Temuan', total ? `${((temuan / total) * 100).toFixed(1)}%` : '0%');
+      const daftar = Array.isArray(data.temuan) ? data.temuan : [];
+      if (daftar.length) {
+        doc.moveDown(0.4);
+        this.section(doc, '03 - DETAIL TEMUAN');
+        this.barisTabel(doc, judul, [
+          { teks: 'No', lebar: 20, tebal: true }, { teks: 'Nama / NRP / Jabatan', lebar: 95, tebal: true }, { teks: 'Temuan', lebar: 95, tebal: true },
+          { teks: 'Tindakan Penanganan', lebar: 95, tebal: true }, { teks: 'Keputusan Bekerja', lebar: 70, tebal: true }, { teks: 'Pemberi Keputusan', lebar: 60, tebal: true },
+          { teks: 'Status / Closing', lebar: 96, tebal: true },
+        ], '#e7edf6');
+        daftar.forEach((t: any, i: number) => this.barisTabel(doc, judul, [
+          { teks: String(i + 1), lebar: 20 },
+          { teks: [t.nama, t.nrp, t.jabatan].filter(Boolean).join(' / '), lebar: 95 },
+          { teks: t.temuan, lebar: 95 }, { teks: t.tindakan, lebar: 95 },
+          { teks: t.keputusan, lebar: 70, tebal: true, warna: t.keputusan === 'Tidak diizinkan bekerja' ? '#b42318' : t.keputusan === 'Diizinkan bekerja' ? '#166534' : '#7a5b00' },
+          { teks: t.pemberiKeputusan, lebar: 60 },
+          { teks: `${t.status || 'Open'}${t.catatanClosing ? ` - ${t.catatanClosing}` : ''}`, lebar: 96 },
+        ]));
+      }
+      doc.moveDown(0.4);
+      doc.font('Helvetica-Oblique').fontSize(6.5).fillColor('#64748b').text('Tanpa temuan bukan penetapan otomatis fit to work. Keputusan bekerja dicatat berdasarkan evaluasi petugas berwenang.', 32, doc.y, { width: 531 });
+      this.halamanFoto(doc, judul, '04 - FOTO KEGIATAN', kegiatan);
+      this.halamanFoto(doc, judul, '05 - FOTO ABSENSI', absensi);
     });
   }
 }

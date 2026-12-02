@@ -1130,7 +1130,7 @@ export const epromApi = {
         body: form,
       });
     },
-    buatForm: async (tipe: 'inspeksi-area' | 'progress-harian' | 'tta' | 'kta', projectId: number, data: unknown, files: File[] = []) => {
+    buatForm: async (tipe: 'inspeksi-area' | 'inspeksi-peralatan' | 'progress-harian' | 'tta' | 'kta', projectId: number, data: unknown, files: File[] = []) => {
       const form = new FormData();
       form.append('formData', JSON.stringify(data));
       (await siapkanFotoUpload(files)).forEach((file) => form.append('file', file));
@@ -1138,9 +1138,10 @@ export const epromApi = {
     },
     hapus: (tipe: TipeProgress, id: number) =>
       request<{ message: string }>(`/progress/${tipe}/${id}`, { method: 'DELETE' }),
-    ubahStatusTindakLanjut: async (tipe: 'tta' | 'kta', id: number, status: 'Open' | 'Closed', files: File[] = []) => {
+    ubahStatusTindakLanjut: async (tipe: 'tta' | 'kta' | 'inspeksi-peralatan', id: number, status: 'Open' | 'Closed', files: File[] = [], catatan?: string) => {
       const form = new FormData();
       form.append('status', status);
+      if (catatan !== undefined) form.append('catatan', catatan);
       (await siapkanFotoUpload(files)).forEach((file) => form.append('file', file));
       return request<ProgressItem>(`/progress/${tipe}/${id}/status-tindak-lanjut`, { method: 'PATCH', body: form });
     },
@@ -1300,6 +1301,15 @@ export const epromApi = {
         method: 'POST',
         body: form,
       });
+    },
+    /** Laporan Fatigue Test digital: foto kegiatan & absensi masing-masing 1-10. */
+    buatFatigueForm: async (projectId: number, data: unknown, kegiatan: File[], absensi: File[]) => {
+      const form = new FormData();
+      form.append('projectId', String(projectId));
+      form.append('formData', JSON.stringify(data));
+      (await siapkanFotoUpload(kegiatan)).forEach((file) => form.append('kegiatan', file));
+      (await siapkanFotoUpload(absensi)).forEach((file) => form.append('absensi', file));
+      return request<SafetyMeetingFileItem>('/safety-meeting/fatigue-test/form/create', { method: 'POST', body: form });
     },
     buatP5mForm: async (projectId: number, data: unknown, files: File[]) => {
       const form = new FormData();

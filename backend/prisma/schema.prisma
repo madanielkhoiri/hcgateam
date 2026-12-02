@@ -2681,6 +2681,8 @@ model InspeksiPeralatan {
   projectId  Int      @map("project_id")
   fileUrl    String?  @map("file_url")
   uploadedAt DateTime @default(now()) @map("uploaded_at")
+  /// Isi form digital (checklist fungsi & safety, foto, closing temuan).
+  formData   Json?    @map("form_data")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 

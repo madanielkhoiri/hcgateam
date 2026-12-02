@@ -12,7 +12,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
@@ -66,6 +66,16 @@ export class EpromSafetyMeetingController {
     @UploadedFiles() files?: Express.Multer.File[],
   ) {
     return this.service.buatP5mForm(aktor, dto.projectId, dto.formData ?? '', files);
+  }
+
+  @Post('fatigue-test/form/create')
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'kegiatan', maxCount: 10 }, { name: 'absensi', maxCount: 10 }], { storage: memoryStorage() }))
+  buatFatigueForm(
+    @Aktor() aktor: AktorEprom,
+    @Body() dto: UploadSafetyMeetingDto,
+    @UploadedFiles() files?: { kegiatan?: Express.Multer.File[]; absensi?: Express.Multer.File[] },
+  ) {
+    return this.service.buatFatigueForm(aktor, dto.projectId, dto.formData ?? '', files?.kegiatan ?? [], files?.absensi ?? []);
   }
 
   @Patch('p5m/form/:id')

@@ -1,0 +1,552 @@
+/* ==================================================
+   Form digital e-ProM (Inspeksi Peralatan & Fatigue Test).
+   Gaya selaras halaman Review & Approval: kartu berlangkah, tombol
+   pilihan (segmented), thumbnail foto, kesimpulan berwarna.
+   ================================================== */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #10233f;
+}
+
+.notice {
+  padding: 10px 14px;
+  color: #3d5574;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: #f3f6fb;
+  border-radius: 10px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e1e8f2;
+  border-radius: 14px;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardHead h3 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.cardHead small {
+  color: #56708f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: #0868f6;
+  border-radius: 999px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: #34506f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.field input,
+.field select,
+.field textarea,
+.input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  color: #10233f;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid #d3dcea;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.field textarea,
+textarea.input {
+  min-height: 74px;
+  resize: vertical;
+}
+
+.field input[readonly] {
+  color: #3d5574;
+  background: #f3f6fb;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.input:focus {
+  outline: 2px solid #0868f6;
+  outline-offset: 1px;
+  border-color: #0868f6;
+}
+
+.wajib {
+  color: #b42318;
+}
+
+/* ---------- Tombol pilihan (segmented) ---------- */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.seg {
+  min-height: 38px;
+  padding: 0 14px;
+  color: #3d5574;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: #fff;
+  border: 1px solid #d3dcea;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.seg:hover { border-color: #9db8e3; }
+.segOn { color: #fff; background: #10233f; border-color: #10233f; }
+.segBaik { color: #065f35; background: #dcf5e7; border-color: #07843f; }
+.segTidak { color: #9b1c1c; background: #fde4e4; border-color: #c62828; }
+.segNa { color: #8a5300; background: #fff1d6; border-color: #d98a00; }
+
+/* ---------- Pemilih alat ---------- */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pickerList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 168px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: #34506f;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  background: #fff;
+  border: 1px solid #d3dcea;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.chip:hover { border-color: #9db8e3; }
+.chipOn { color: #fff; background: #0868f6; border-color: #0868f6; }
+.chipMuted { color: #8a99ad; border-style: dashed; }
+.chipOn.chipMuted { color: #fff; background: #8a99ad; border-color: #8a99ad; }
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #07843f;
+}
+
+.chipMuted .dot { background: #c0cad8; }
+
+/* ---------- Checklist ---------- */
+.groupTitle {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  color: #173b65;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  background: #e8eff8;
+  border-radius: 8px;
+}
+
+.checkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 2px;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.checkRow:last-child { border-bottom: 0; }
+
+.checkItem {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.checkItem small {
+  display: block;
+  color: #56708f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.checkNote {
+  grid-column: 1 / -1;
+}
+
+.progress {
+  height: 6px;
+  overflow: hidden;
+  background: #eef2f7;
+  border-radius: 999px;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: #0868f6;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.empty {
+  padding: 18px;
+  color: #56708f;
+  font-size: 13px;
+  text-align: center;
+  background: #f7f9fc;
+  border: 1px dashed #d3dcea;
+  border-radius: 12px;
+}
+
+.emptyBad {
+  color: #8a5300;
+  background: #fff8ec;
+  border-color: #f3c98b;
+}
+
+/* ---------- Foto ---------- */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #eef2f7;
+  border: 1px solid #e1e8f2;
+  border-radius: 10px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.thumbRemove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #b42318;
+  background: rgb(255 255 255 / 92%);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.addPhoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 4 / 3;
+  color: #0550c2;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f5f9ff;
+  border: 1.5px dashed #9db8e3;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.addPhoto input { display: none; }
+.addPhotoDisabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Kesimpulan ---------- */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 12px;
+  color: #8a5300;
+  background: #fff1d6;
+}
+
+.bannerBad { color: #9b1c1c; background: #fde4e4; }
+.bannerOk { color: #065f35; background: #dcf5e7; }
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.primary,
+.secondary,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.primary { color: #fff; background: #07843f; border: 1px solid #07843f; }
+.secondary { color: #34506f; background: #fff; border: 1px solid #d3dcea; }
+.danger { color: #fff; background: #c62828; border: 1px solid #c62828; }
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled { opacity: 0.45; cursor: default; }
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  color: #b3261e;
+  font-size: 12.5px;
+  background: #ffeded;
+  border-radius: 10px;
+}
+
+.info {
+  margin: 0;
+  padding: 10px 14px;
+  color: #065f35;
+  font-size: 12.5px;
+  background: #e6f7ee;
+  border-radius: 10px;
+}
+
+/* ---------- Rekap (Fatigue) ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  padding: 12px 14px;
+  background: #f3f6fb;
+  border-radius: 12px;
+}
+
+.stat small {
+  color: #56708f;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statBad strong { color: #b42318; }
+
+.finding {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #f0cfcf;
+  border-left: 0;
+  border-radius: 12px;
+  background: #fffafa;
+}
+
+.finding h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.muted {
+  margin: 0;
+  color: #56708f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- Tampilan di daftar (monitoring) ---------- */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.detailHead strong { font-size: 14px; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 999px;
+}
+
+.badgeBad { color: #9b1c1c; background: #fde4e4; }
+.badgeOk { color: #065f35; background: #dcf5e7; }
+.badgeWarn { color: #8a5300; background: #fff1d6; }
+.badgeInfo { color: #0550c2; background: #eaf2ff; }
+
+.metaLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: #56708f;
+  font-size: 12px;
+}
+
+.findingList {
+  margin: 0;
+  padding-left: 18px;
+  color: #34506f;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.findingList b { color: #9b1c1c; }
+
+.miniPhotos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.miniPhotos a {
+  display: block;
+  width: 72px;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid #e1e8f2;
+  border-radius: 8px;
+}
+
+.miniPhotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.closingBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #fff8f1;
+  border: 1px dashed #f2b37a;
+  border-radius: 12px;
+}
+
+.closedNote {
+  padding: 10px 12px;
+  color: #065f35;
+  font-size: 12.5px;
+  background: #e6f7ee;
+  border-radius: 10px;
+}
+
+/* ---------- Pratinjau foto besar ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 20 35 / 80%);
+  cursor: zoom-out;
+}
+
+.lightbox img {
+  max-width: 95vw;
+  max-height: 88vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+@media (max-width: 640px) {
+  .card { padding: 14px; }
+  .checkRow { grid-template-columns: 1fr; }
+  .segmented { width: 100%; }
+  .segmented .seg { flex: 1 1 0; }
+  .footer > * { flex: 1 1 auto; }
+}

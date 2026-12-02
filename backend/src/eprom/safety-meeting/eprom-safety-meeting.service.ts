@@ -148,6 +148,85 @@ export class EpromSafetyMeetingService {
     }
   }
 
+  /**
+   * Laporan Fatigue Test digital (pengganti upload file): informasi kegiatan,
+   * rekap jumlah diperiksa / temuan, detail per orang yang ada temuan, foto
+   * kegiatan & absensi (masing-masing 1-10). PDF laporan dibuat otomatis.
+   */
+  async buatFatigueForm(
+    aktor: AktorEprom,
+    projectId: number,
+    formDataRaw: string,
+    fotoKegiatan: Express.Multer.File[] = [],
+    fotoAbsensi: Express.Multer.File[] = [],
+  ) {
+    await this.akses.wajibAksesMenuProject(aktor, projectId, 'fatigue-test');
+    let input: any;
+    try { input = JSON.parse(formDataRaw); } catch { throw new BadRequestException('Data form Fatigue Test tidak valid'); }
+    const teks = (value: unknown) => String(value ?? '').trim();
+    const wajib: Array<[string, string]> = [['tanggal', 'Tanggal kegiatan'], ['jam', 'Jam kegiatan'], ['lokasi', 'Lokasi'], ['pengawas', 'Nama pengawas'], ['pemateri', 'Nama pemateri'], ['pemeriksa', 'Petugas pemeriksa'], ['materi', 'Materi kegiatan']];
+    for (const [kunci, label] of wajib) if (!teks(input?.[kunci])) throw new BadRequestException(`${label} wajib diisi`);
+    const total = Number(input?.jumlahDiperiksa);
+    const jumlahTemuan = Number(input?.jumlahTemuan);
+    if (!Number.isInteger(total) || total < 1 || total > 10000) throw new BadRequestException('Jumlah orang diperiksa harus 1 sampai 10.000');
+    if (!Number.isInteger(jumlahTemuan) || jumlahTemuan < 0 || jumlahTemuan > total) throw new BadRequestException('Jumlah orang dengan temuan tidak boleh melebihi jumlah diperiksa');
+    const daftar: any[] = Array.isArray(input?.temuan) ? input.temuan : [];
+    if (daftar.length !== jumlahTemuan) throw new BadRequestException('Detail temuan harus diisi untuk setiap orang dengan temuan');
+    const KEPUTUSAN = ['Diizinkan bekerja', 'Tidak diizinkan bekerja', 'Menunggu evaluasi'];
+    const temuan = daftar.map((t, index) => {
+      const baris = {
+        nama: teks(t?.nama), nrp: teks(t?.nrp), jabatan: teks(t?.jabatan), temuan: teks(t?.temuan), tindakan: teks(t?.tindakan),
+        keputusan: teks(t?.keputusan), pemberiKeputusan: teks(t?.pemberiKeputusan), status: teks(t?.status) === 'Closed' ? 'Closed' : 'Open', catatanClosing: teks(t?.catatanClosing),
+      };
+      if (!baris.nama || !baris.temuan || !baris.tindakan || !baris.pemberiKeputusan) {
+        throw new BadRequestException(`Temuan ${index + 1}: nama, temuan, tindakan penanganan, dan petugas pemberi keputusan wajib diisi`);
+      }
+      if (!KEPUTUSAN.includes(baris.keputusan)) throw new BadRequestException(`Temuan ${index + 1}: keputusan bekerja wajib dipilih`);
+      if (baris.status === 'Closed' && (!baris.catatanClosing || baris.keputusan === 'Menunggu evaluasi')) {
+        throw new BadRequestException(`Temuan ${index + 1}: closing wajib memiliki keterangan dan keputusan final`);
+      }
+      return baris;
+    });
+    if (fotoKegiatan.length < 1 || fotoAbsensi.length < 1) throw new BadRequestException('Foto kegiatan dan foto absensi wajib diunggah');
+    if (fotoKegiatan.length > 10 || fotoAbsensi.length > 10) throw new BadRequestException('Maksimal 10 foto per kategori');
+
+    const formData = {
+      tanggal: teks(input.tanggal), jam: teks(input.jam), lokasi: teks(input.lokasi), pengawas: teks(input.pengawas),
+      pemateri: teks(input.pemateri), pemeriksa: teks(input.pemeriksa), materi: teks(input.materi),
+      jumlahDiperiksa: total, jumlahTemuan, temuan,
+    };
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { namaProject: true, kontrak: { select: { vendor: { select: { namaVendor: true } } } } },
+    });
+    if (!project) throw new NotFoundException('Project tidak ditemukan');
+    const folder = `project/${projectId}/safety-meeting/fatigue-test`;
+    const pathKegiatan: string[] = []; const pathAbsensi: string[] = [];
+    let fileUrl = '';
+    try {
+      for (const foto of fotoKegiatan) pathKegiatan.push(this.file.simpanDokumen(foto, `${folder}/kegiatan`));
+      for (const foto of fotoAbsensi) pathAbsensi.push(this.file.simpanDokumen(foto, `${folder}/absensi`));
+      const pdf = await this.reportPdf.fatigueTest(formData, project, fotoKegiatan.map((f) => f.buffer), fotoAbsensi.map((f) => f.buffer));
+      const originalFileName = `Fatigue-Test-${formData.tanggal}.pdf`;
+      fileUrl = this.file.simpanBuffer(pdf, originalFileName, folder);
+      return await this.prisma.epromSafetyMeetingFile.create({
+        data: {
+          projectId,
+          tipe: EpromSafetyMeetingType.FATIGUE_TEST,
+          fileUrl,
+          originalFileName,
+          uploadedById: aktor.id,
+          formData: { ...formData, fotoKegiatan: pathKegiatan, fotoAbsensi: pathAbsensi },
+        },
+        include: { uploadedBy: { select: { id: true, name: true } } },
+      });
+    } catch (error) {
+      [...pathKegiatan, ...pathAbsensi].forEach((path) => this.file.hapus(path));
+      if (fileUrl) this.file.hapus(fileUrl);
+      throw error;
+    }
+  }
+
   validasiTipe(tipe: string): TipeSafetyMeeting {
     if (!TIPE_SAFETY_MEETING.includes(tipe as TipeSafetyMeeting)) {
       throw new BadRequestException('Tipe Safety Meeting tidak valid');
@@ -226,6 +305,12 @@ export class EpromSafetyMeetingService {
     await this.akses.wajibAksesMenuProject(aktor, item.projectId, tipe);
     await this.prisma.epromSafetyMeetingFile.delete({ where: { id } });
     this.file.hapus(item.fileUrl);
+    // Foto dokumentasi form (P5M / Fatigue Test) ikut dihapus.
+    const data = (item.formData ?? {}) as Record<string, unknown>;
+    for (const kunci of ['documentationPaths', 'fotoKegiatan', 'fotoAbsensi']) {
+      const daftar = data[kunci];
+      if (Array.isArray(daftar)) daftar.filter((path): path is string => typeof path === 'string').forEach((path) => this.file.hapus(path));
+    }
 
     return { message: 'File berhasil dihapus' };
   }

@@ -14,6 +14,7 @@ import { EpromFileService } from '../common/eprom-file.service';
 import { EpromReportPdfService } from '../reports/eprom-report-pdf.service';
 import { AktorEprom } from '../common/eprom-aktor';
 import { readFileSync } from 'node:fs';
+import { checklistPeralatan } from './katalog-inspeksi-peralatan';
 
 export type StatusDeviasi = 'ON_TRACK' | 'WASPADA' | 'TERLAMBAT';
 
@@ -178,13 +179,14 @@ export class EpromProgressService {
     formDataRaw: string,
     files: Express.Multer.File[] = [],
   ) {
-    if (!['inspeksi-area', 'progress-harian', 'tta', 'kta'].includes(tipe)) {
+    if (!['inspeksi-area', 'inspeksi-peralatan', 'progress-harian', 'tta', 'kta'].includes(tipe)) {
       throw new BadRequestException('Form terstruktur tidak tersedia untuk tipe ini');
     }
     await this.akses.wajibAksesProject(aktor, projectId);
     this.wajibDalamJamUpload(aktor, tipe);
     let formData: any;
     try { formData = JSON.parse(formDataRaw); } catch { throw new BadRequestException('Data form tidak valid'); }
+    if (tipe === 'inspeksi-peralatan') return this.buatInspeksiPeralatan(projectId, formData, files);
     if (tipe === 'progress-harian') {
       const dokumentasi = Array.isArray(formData.dokumentasi) ? formData.dokumentasi : [];
       const timWajib = ['Tim Sipil', 'Tim Baja', 'Tim MEP', 'Tim Arsitektur'];
@@ -256,6 +258,116 @@ export class EpromProgressService {
     } catch (error) {
       fileUrls.forEach((path) => this.file.hapus(path));
       if (fileUrl) this.file.hapus(fileUrl);
+      throw error;
+    }
+  }
+
+  /**
+   * Inspeksi Peralatan digital (pengganti upload PDF vendor): checklist fungsi
+   * & safety sesuai template alat, wajib 1-5 foto, kesimpulan otomatis.
+   * Ada hasil "Tidak Baik" = NOT READY TO USE, temuan berstatus Open sampai
+   * di-closing pengawas vendor. PDF laporan dibuat otomatis.
+   */
+  private async buatInspeksiPeralatan(projectId: number, input: any, files: Express.Multer.File[]) {
+    const teks = (value: unknown) => String(value ?? '').trim();
+    const jenisPeralatan = teks(input?.jenisPeralatan);
+    const template = checklistPeralatan(jenisPeralatan);
+    if (!template) {
+      throw new BadRequestException('Checklist khusus untuk peralatan ini belum tersedia, inspeksi tidak dapat disubmit');
+    }
+    for (const [kunci, label] of [['pengawas', 'Nama pengawas'], ['tanggal', 'Tanggal'], ['nomorUnit', 'Nomor Unit / No. KIP']] as const) {
+      if (!teks(input?.[kunci])) throw new BadRequestException(`${label} wajib diisi`);
+    }
+    const jenisInspeksi = teks(input?.jenisInspeksi);
+    if (!['Awal', 'Berkala', 'Ulang'].includes(jenisInspeksi)) throw new BadRequestException('Jenis inspeksi tidak valid');
+    const masuk: any[] = Array.isArray(input?.checklist) ? input.checklist : [];
+    // Item & aspek selalu dari template server; dari klien hanya hasil & catatan.
+    const checklist = template.map((baris, index) => ({
+      ...baris,
+      hasil: teks(masuk[index]?.hasil),
+      catatan: teks(masuk[index]?.catatan),
+    }));
+    const belumDipilih = checklist.find((baris) => !['Baik', 'Tidak Baik', 'N/A'].includes(baris.hasil));
+    if (belumDipilih) throw new BadRequestException(`Hasil pemeriksaan "${belumDipilih.item}" belum dipilih`);
+    const tanpaCatatan = checklist.find((baris) => baris.hasil !== 'Baik' && !baris.catatan);
+    if (tanpaCatatan) throw new BadRequestException(`Temuan / alasan N/A wajib diisi untuk "${tanpaCatatan.item}"`);
+    if (files.length < 1 || files.length > 5) throw new BadRequestException('Dokumentasi aktual wajib 1 sampai 5 foto');
+
+    const adaTemuan = checklist.some((baris) => baris.hasil === 'Tidak Baik');
+    const formData = {
+      tanggal: teks(input.tanggal),
+      pengawas: teks(input.pengawas),
+      jenisPeralatan,
+      merk: teks(input.merk),
+      nomorUnit: teks(input.nomorUnit),
+      jenisInspeksi,
+      checklist,
+      kesimpulan: adaTemuan
+        ? 'NOT READY TO USE - Temuan OPEN'
+        : 'Checklist lengkap - pengawas memastikan kelayakan dan persyaratan N/A',
+      statusTindakLanjut: adaTemuan ? 'Open' : null,
+    };
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { namaProject: true, kontrak: { select: { vendor: { select: { namaVendor: true } } } } },
+    });
+    if (!project) throw new NotFoundException('Project tidak ditemukan');
+    const folder = `project/${projectId}/progress/inspeksi-peralatan`;
+    const fileUrls = files.map((item) => this.file.simpanDokumen(item, folder));
+    let fileUrl = '';
+    try {
+      const pdf = await this.reportPdf.equipmentInspection(formData, project, files.map((item) => item.buffer));
+      fileUrl = this.file.simpanBuffer(pdf, `inspeksi-peralatan-${formData.tanggal}.pdf`, folder);
+      return await this.prisma.inspeksiPeralatan.create({
+        data: { projectId, fileUrl, uploadedAt: new Date(), formData: { ...formData, fileUrls } },
+      });
+    } catch (error) {
+      fileUrls.forEach((path) => this.file.hapus(path));
+      if (fileUrl) this.file.hapus(fileUrl);
+      throw error;
+    }
+  }
+
+  /** Closing temuan Inspeksi Peralatan: wajib tindakan perbaikan + foto setelah perbaikan. */
+  private async tutupInspeksiPeralatan(aktor: AktorEprom, id: number, catatanRaw: string | undefined, files: Express.Multer.File[]) {
+    const item = await this.prisma.inspeksiPeralatan.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException('Inspeksi Peralatan tidak ditemukan');
+    await this.akses.wajibAksesProject(aktor, item.projectId);
+    const lama = (item.formData && typeof item.formData === 'object' ? item.formData : {}) as Record<string, any>;
+    if (lama.statusTindakLanjut !== 'Open') throw new BadRequestException('Inspeksi ini tidak memiliki temuan yang masih Open');
+    const catatan = String(catatanRaw ?? '').trim();
+    if (!catatan) throw new BadRequestException('Tindakan perbaikan dan hasil inspeksi ulang wajib diisi');
+    if (files.length < 1 || files.length > 5) throw new BadRequestException('Foto setelah perbaikan wajib 1 sampai 5 foto');
+    const project = await this.prisma.project.findUnique({
+      where: { id: item.projectId },
+      select: { namaProject: true, kontrak: { select: { vendor: { select: { namaVendor: true } } } } },
+    });
+    if (!project) throw new NotFoundException('Project tidak ditemukan');
+    const akun = await this.prisma.user.findUnique({ where: { id: aktor.id }, select: { name: true } });
+    const folder = `project/${item.projectId}/progress/inspeksi-peralatan`;
+    const closeFileUrls = files.map((file) => this.file.simpanDokumen(file, `${folder}/closing`));
+    let pdfBaru = '';
+    try {
+      const nextFormData = {
+        ...lama,
+        statusTindakLanjut: 'Closed',
+        catatanClosing: catatan,
+        closeFileUrls,
+        closedAt: new Date().toISOString(),
+        ditutupOleh: akun?.name ?? aktor.username ?? `Akun #${aktor.id}`,
+      };
+      const urlsAwal: string[] = Array.isArray(lama.fileUrls) ? lama.fileUrls.filter((url: unknown): url is string => typeof url === 'string') : [];
+      const fotoAwal: Buffer[] = urlsAwal.flatMap((url) => {
+        try { return [readFileSync(this.file.resolveAbsolut(url))]; } catch { return []; }
+      });
+      const pdf = await this.reportPdf.equipmentInspection(nextFormData, project, fotoAwal, files.map((file) => file.buffer));
+      pdfBaru = this.file.simpanBuffer(pdf, `inspeksi-peralatan-${id}-closed.pdf`, folder);
+      const hasil = await this.prisma.inspeksiPeralatan.update({ where: { id }, data: { fileUrl: pdfBaru, formData: nextFormData } });
+      if (item.fileUrl) this.file.hapus(item.fileUrl);
+      return hasil;
+    } catch (error) {
+      closeFileUrls.forEach((path) => this.file.hapus(path));
+      if (pdfBaru) this.file.hapus(pdfBaru);
       throw error;
     }
   }
@@ -437,7 +549,14 @@ export class EpromProgressService {
     id: number,
     statusRaw: string,
     files: Express.Multer.File[] = [],
+    catatan?: string,
   ) {
+    if (tipe === 'inspeksi-peralatan') {
+      if (String(statusRaw || '').trim().toLowerCase() !== 'closed') {
+        throw new BadRequestException('Temuan Inspeksi Peralatan hanya dapat di-closing');
+      }
+      return this.tutupInspeksiPeralatan(aktor, id, catatan, files);
+    }
     if (tipe !== 'tta' && tipe !== 'kta') {
       throw new BadRequestException('Status tindak lanjut hanya tersedia untuk KTA/TTA');
     }

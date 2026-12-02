@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getStoredUser } from "@/lib/access-control";
 import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { P5mReportEditForm, P5mReportForm } from "@/components/eprom/EpromStructuredReportForm";
+import { FatigueTestForm, FatigueTestSummary } from "@/components/eprom/FatigueTest";
 import {
   epromApi,
   formatWaktuWITA,
@@ -96,6 +97,7 @@ export default function SafetyMeetingDetailPage() {
         tipe={tipe}
         bolehMengelola={bolehMengelola}
         vendorDibatasi={isEpromVendor(user)}
+        project={project}
       />
     </div>
   );
@@ -106,11 +108,13 @@ function SafetyMeetingFileTab({
   tipe,
   bolehMengelola,
   vendorDibatasi,
+  project,
 }: {
   projectId: number;
   tipe: TipeSafetyMeeting;
   bolehMengelola: boolean;
   vendorDibatasi: boolean;
+  project: Project | null;
 }) {
   const [items, setItems] = useState<SafetyMeetingFileItem[]>([]);
   const [files, setFiles] = useState<File[]>([]);
@@ -119,6 +123,9 @@ function SafetyMeetingFileTab({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [p5mDitutup, setP5mDitutup] = useState(false);
+  // Naik setiap laporan Fatigue Test terkirim -> form dikosongkan lagi.
+  const [versiFatigue, setVersiFatigue] = useState(0);
+  const [suksesFatigue, setSuksesFatigue] = useState(false);
 
   useEffect(() => {
     const perbaruiStatusP5m = () => {
@@ -202,7 +209,22 @@ function SafetyMeetingFileTab({
         </EpromCreatePanel>
       )}
 
-      {bolehMengelola && tipe !== "p5m" && !p5mDitutup && (
+      {bolehMengelola && tipe === "fatigue-test" && (
+        <EpromCreatePanel label="Input Fatigue Test" title="Fatigue Test Activity Report">
+          <FatigueTestForm
+            key={versiFatigue}
+            projectId={projectId}
+            projectName={project?.namaProject ?? "Project aktif"}
+            vendorName={project?.kontrak.vendor.namaVendor ?? "Vendor project"}
+            onSaved={() => { muat(); setVersiFatigue((v) => v + 1); setSuksesFatigue(true); }}
+          />
+        </EpromCreatePanel>
+      )}
+      {tipe === "fatigue-test" && suksesFatigue && (
+        <p className={styles.tabHint}>Laporan Fatigue Test tersimpan dan PDF-nya sudah dibuat.</p>
+      )}
+
+      {bolehMengelola && tipe !== "p5m" && tipe !== "fatigue-test" && !p5mDitutup && (
         <EpromCreatePanel label="Tambah Data" title={`Tambah ${LABEL_TIPE_SAFETY_MEETING[tipe]}`}>
         <form
           className={styles.formCard}
@@ -279,6 +301,7 @@ function SafetyMeetingFileTab({
                 </button>
               </div>}
             </div>
+            {tipe === "fatigue-test" && item.formData && <FatigueTestSummary formData={item.formData} />}
             <div className={styles.itemRowMeta}>
               <a
                 href={urlFileEprom(item.fileUrl)}
