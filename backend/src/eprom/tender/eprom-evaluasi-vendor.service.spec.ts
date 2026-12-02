@@ -69,6 +69,27 @@ describe('EpromEvaluasiVendorService - format Revisi 16', () => {
     expect(a).toMatchObject({ eligible: true, score: 100 });
   });
 
+  it('rata-rata desimal dari beberapa penilai tetap dihitung (kasus Kolam Sedimen: C 5 & 10 -> 7,5)', async () => {
+    const bersama = { response: 'ikut', durationDays: 35, sphRounds: [{ value: 428375000, verification: 'yes' }] };
+    const keys = Object.keys(complete.presentation);
+    const dAngga = Object.fromEntries(keys.map((k, i) => [k, [7, 7, 8, 8, 6, 6, 7, 7, 7, 6, 6, 7][i]]));
+    const dRachmat = Object.fromEntries(keys.map((k) => [k, 1]));
+    const hasil = await service({
+      id: 2, namaTender: 'KOLAM SEDIMEN', jenisTender: 'VENDOR', evaluasiConfig: {}, sph: [],
+      undangan: [{ vendorId: 9, vendor: { id: 9, namaVendor: 'PT BUDI ANUGRAH BERSAMA' } }],
+      evaluasiVendor: [{ vendorId: 9, evaluasiData: bersama, dokumenAdminFiles: [], dokumenHseFiles: [] }],
+      evaluasiPenilai: [
+        { vendorId: 9, userId: 1, status: 'FINAL', namaSnapshot: 'Angga', data: { adminScore: 5, hseScore: 7, presentation: dAngga } },
+        { vendorId: 9, userId: 2, status: 'FINAL', namaSnapshot: 'Rachmat', data: { adminScore: 10, hseScore: 10, presentation: dRachmat } },
+      ],
+    }).daftar(2);
+    const budi = hasil.vendors[0];
+    expect(budi.aggregateData).toMatchObject({ adminScore: 7.5, hseScore: 8.5 });
+    expect(budi.components).not.toBeNull();
+    expect(budi.components!.documents).toBeCloseTo((7.5 + 8.5) / 20 * 20, 5);
+    expect(budi.score).not.toBeNull();
+  });
+
   it('menolak evaluasi untuk tender internal', async () => {
     await expect(service({ id: 1, jenisTender: 'INTERNAL' }).daftar(1)).rejects.toBeInstanceOf(BadRequestException);
   });

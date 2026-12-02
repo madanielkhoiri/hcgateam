@@ -57,9 +57,10 @@ function calculate(rows: any[], config: Data) {
     const data = (r.evaluasi?.evaluasiData ?? {}) as Data;
     const ok = eligible.includes(r);
     const presentationValues = QUESTIONS.map((q) => data.presentation?.[q] === true ? 10 : data.presentation?.[q] === false ? 1 : Number(data.presentation?.[q]));
-    const presentation = presentationValues.every((value) => Number.isInteger(value) && value >= 1 && value <= 10) ? presentationValues.reduce((sum, value) => sum + value, 0) / (QUESTIONS.length * 10) : null;
+    // Nilai bisa desimal: rata-rata beberapa penilai (mis. (5 + 10) / 2 = 7,5).
+    const presentation = presentationValues.every((value) => Number.isFinite(value) && value >= 1 && value <= 10) ? presentationValues.reduce((sum, value) => sum + value, 0) / (QUESTIONS.length * 10) : null;
     const documentValues = [Number(data.adminScore), Number(data.hseScore)].map((value) => value > 10 ? value / 10 : value);
-    const documents = documentValues.every((value) => Number.isInteger(value) && value >= 1 && value <= 10) ? documentValues.reduce((sum, value) => sum + value, 0) / 20 : null;
+    const documents = documentValues.every((value) => Number.isFinite(value) && value >= 1 && value <= 10) ? documentValues.reduce((sum, value) => sum + value, 0) / 20 : null;
     const components = ok ? { documents: documents === null ? null : documents * 20, presentation: presentation === null ? null : presentation * 40, price: priceDurationReady ? minPrice / price(data) * 30 : null, duration: priceDurationReady ? minDuration / n(data.durationDays) * 10 : null } : null;
     const score = components && Object.values(components).every((value) => value !== null) ? Object.values(components).reduce<number>((sum, value) => sum + Number(value), 0) : null;
     return { vendorId: r.vendor.id, namaVendor: r.vendor.namaVendor, evaluasi: r.evaluasi, data, eligible: ok, components, score: score === null ? null : Math.round(score * 100) / 100, localPercent: n(data.manpowerOffered) ? Math.round(n(data.localWorkers) / n(data.manpowerOffered) * 10000) / 100 : 0 };

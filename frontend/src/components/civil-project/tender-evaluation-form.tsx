@@ -259,7 +259,7 @@ const gate = (v: any) => {
   const states = gateNames.map(([id]) => {
     const score = n((v.data as any)[`${id}Score`]);
     return score === null ||
-      !Number.isInteger(score) ||
+      !Number.isFinite(score) ||
       score < 1 ||
       score > 10
       ? "pending"
@@ -396,11 +396,12 @@ export function TenderEvaluationForm({
             const raw = (d.presentation as any)?.[k];
             return raw === true ? 10 : raw === false ? 1 : Number(raw);
           }),
-          present = pres.every((x) => Number.isInteger(x) && x >= 1 && x <= 10)
+          // Rata-rata beberapa penilai boleh desimal (mis. 7,5).
+          present = pres.every((x) => Number.isFinite(x) && x >= 1 && x <= 10)
             ? pres.reduce((sum, value) => sum + value, 0) / (questions.length * 10)
             : null,
           cScores = gateNames.map(([id]) => n((d as any)[`${id}Score`])),
-          cScore = cScores.every((x) => x !== null && Number.isInteger(x) && x! >= 1 && x! <= 10)
+          cScore = cScores.every((x) => x !== null && Number.isFinite(x) && x! >= 1 && x! <= 10)
             ? cScores.reduce<number>((sum, value) => sum + Number(value), 0) / (gateNames.length * 10)
             : null;
         const parts: any = {
