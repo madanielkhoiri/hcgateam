@@ -42,6 +42,20 @@ describe('EpromEvaluasiVendorService - format Revisi 16', () => {
     });
   });
 
+  it('rata-rata penilai FINAL ikut menghitung format lama: D Ya/Tidak (true=10) dan C skala 100', async () => {
+    const bersama = { response: 'ikut', durationDays: 10, sphRounds: [{ value: 100, verification: 'yes' }] };
+    const presYa = Object.fromEntries(Object.keys(complete.presentation).map((k) => [k, true]));
+    const hasil = await service({
+      id: 1, namaTender: 'Tender', jenisTender: 'VENDOR', evaluasiConfig: {}, sph: [],
+      undangan: [{ vendorId: 1, vendor: { id: 1, namaVendor: 'PT A' } }],
+      evaluasiVendor: [{ vendorId: 1, evaluasiData: bersama, dokumenAdminFiles: [], dokumenHseFiles: [] }],
+      evaluasiPenilai: [{ vendorId: 1, userId: 7, status: 'FINAL', namaSnapshot: 'Rachmat', data: { adminScore: 80, hseScore: 100, presentation: presYa } }],
+    }).daftar(1);
+    expect(hasil.vendors[0].aggregateData).toMatchObject({ adminScore: 8, hseScore: 10 });
+    expect(Object.values(hasil.vendors[0].aggregateData.presentation as Record<string, number>).every((v) => v === 10)).toBe(true);
+    expect(hasil.vendors[0].score).toBeCloseTo(98, 5);
+  });
+
   it('menolak evaluasi untuk tender internal', async () => {
     await expect(service({ id: 1, jenisTender: 'INTERNAL' }).daftar(1)).rejects.toBeInstanceOf(BadRequestException);
   });

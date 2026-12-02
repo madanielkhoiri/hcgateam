@@ -67,8 +67,15 @@ const KUNCI_PRIBADI = ["adminScore", "hseScore", "presentation", "presentationNo
 const samaPersis = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** Sama dengan syarat finalisasi di server: nilai C (2) dan D (semua pertanyaan) 1..10. */
 const nilaiCdLengkap = (d: TenderEvaluationData) =>
-  [d.adminScore, d.hseScore, ...questions.map(([k]) => (d.presentation as Record<string, unknown> | undefined)?.[k])]
-    .every((v) => Number(v) >= 1 && Number(v) <= 10);
+  [
+    d.adminScore,
+    d.hseScore,
+    // Format lama D: Ya/Tidak (true = 10, false = 1).
+    ...questions.map(([k]) => {
+      const v = (d.presentation as Record<string, unknown> | undefined)?.[k];
+      return v === true ? 10 : v === false ? 1 : v;
+    }),
+  ].every((v) => Number(v) >= 1 && Number(v) <= 10);
 
 const box: React.CSSProperties = {
   background: "#fff",

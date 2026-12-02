@@ -21,17 +21,22 @@ const n = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0;
 const PERSONAL_KEYS = ['adminScore', 'hseScore', 'presentation', 'presentationNotes', 'recommendationStatus', 'decisionNotes'] as const;
 const SHARED_KEYS = ['invitationDate', 'responseDate', 'response', 'sphRounds', 'finalSph', 'durationDays', 'manpowerOffered', 'localWorkers', 'nonLocalWorkers'] as const;
 const pick = (source: Data, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
+/** Nilai C bisa tersimpan skala 1-10 (baru) atau 10-100 (lama) -> selalu 1-10. */
+const skorC = (value: unknown) => { const x = Number(value); return x > 10 && x <= 100 ? x / 10 : x; };
+/** Nilai D bisa tersimpan angka 1-10 (baru) atau Ya/Tidak (lama: true = 10, false = 1). */
+const skorD = (value: unknown) => (value === true ? 10 : value === false ? 1 : Number(value));
+const sah = (value: number) => Number.isFinite(value) && value >= 1 && value <= 10;
 const average = (values: unknown[]) => values.length ? Math.round(values.reduce<number>((sum, value) => sum + Number(value), 0) / values.length * 100) / 100 : undefined;
 function aggregatePersonal(rows: Array<{ data: unknown }>): Data {
   const data = rows.map((row) => (row.data ?? {}) as Data);
   const result: Data = {};
   for (const key of ['adminScore', 'hseScore'] as const) {
-    const values = data.map((item) => item[key]).filter((value) => Number(value) >= 1 && Number(value) <= 10);
+    const values = data.map((item) => skorC(item[key])).filter(sah);
     const value = average(values);
     if (value !== undefined) result[key] = value;
   }
   const presentation = Object.fromEntries(QUESTIONS.map((key) => {
-    const values = data.map((item) => item.presentation?.[key]).filter((value) => Number(value) >= 1 && Number(value) <= 10);
+    const values = data.map((item) => skorD(item.presentation?.[key])).filter(sah);
     return [key, average(values)];
   }).filter(([, value]) => value !== undefined));
   if (Object.keys(presentation).length) result.presentation = presentation;
@@ -106,8 +111,8 @@ export class EpromEvaluasiVendorService {
     const row = (tender.evaluasiPenilai ?? []).find((item) => item.vendorId === vendorId && item.userId === actor.id);
     if (!row) throw new BadRequestException('Simpan draft penilaian terlebih dahulu');
     const data = row.data as Data;
-    const scores = [data.adminScore, data.hseScore, ...QUESTIONS.map((key) => data.presentation?.[key])];
-    if (!scores.every((value) => Number(value) >= 1 && Number(value) <= 10)) throw new BadRequestException('Nilai Bagian C dan D wajib lengkap sebelum finalisasi');
+    const scores = [skorC(data.adminScore), skorC(data.hseScore), ...QUESTIONS.map((key) => skorD(data.presentation?.[key]))];
+    if (!scores.every(sah)) throw new BadRequestException('Nilai Bagian C dan D wajib lengkap sebelum finalisasi');
     await this.prisma.evaluasiVendorPenilai.update({ where: { id: row.id }, data: { status: 'FINAL', finalizedAt: new Date() } });
     return this.daftar(id, actor);
   }
