@@ -2595,6 +2595,9 @@ model EngineerDocumentApproval {
   signatureWidthRatio  Float?               @map("signature_width_ratio")
   signatureHeightRatio Float?               @map("signature_height_ratio")
   signaturePlacements  Json?                @map("signature_placements")
+  /// Coretan & teks saat approval, disimpan agar ikut dimuat lagi saat tanda tangan diedit.
+  annotations          Json?                @map("annotations")
+  textAnnotations      Json?                @map("text_annotations")
   originalFilePath     String               @map("original_file_path")
   sourceFilePath       String               @map("source_file_path")
   signedFilePath       String               @map("signed_file_path")

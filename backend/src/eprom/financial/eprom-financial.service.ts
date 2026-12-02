@@ -7,7 +7,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
-import { EngineerDocumentType, StatusApprovalEprom } from '@prisma/client';
+import { EngineerDocumentType, Prisma, StatusApprovalEprom } from '@prisma/client';
 import { basename, extname } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromAksesService } from '../common/eprom-akses.service';
@@ -229,6 +229,8 @@ export class EpromFinancialService {
           signatureWidthRatio: pertama.signatureWidthRatio,
           signatureHeightRatio: pertama.signatureHeightRatio,
           signaturePlacements: placements,
+          annotations: (dto.annotations ?? []) as unknown as Prisma.InputJsonValue,
+          textAnnotations: (dto.textAnnotations ?? []) as unknown as Prisma.InputJsonValue,
           originalFilePath: item.fileUrl!,
           sourceFilePath,
           signedFilePath,

@@ -567,6 +567,17 @@
 .linkDanger { color: #b42318; }
 .linkButton:disabled { opacity: 0.4; cursor: default; }
 
+/* Pemberitahuan mode edit tanda tangan (dokumen sudah approved) */
+.editNotice {
+  padding: 12px 14px;
+  color: #0a3d80;
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: #eaf2ff;
+  border: 1px solid #b9d3fb;
+  border-radius: 12px;
+}
+
 /* Keputusan */
 .decision {
   display: flex;

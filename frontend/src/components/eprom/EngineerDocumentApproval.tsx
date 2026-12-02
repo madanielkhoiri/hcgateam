@@ -28,6 +28,7 @@ import {
   urlFileEprom,
   type EngineerApprovalDetail,
   type EngineerSignature,
+  type EngineerSignaturePosition,
   type EngineerInkAnnotation,
   type EngineerTextAnnotation,
   type TipeEngineer,
@@ -213,6 +214,8 @@ export function EngineerDocumentApproval({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revisiMode, setRevisiMode] = useState(false);
+  /** Terisi saat membuka ulang dokumen APPROVED bertanda tangan untuk diedit. */
+  const [modeEdit, setModeEdit] = useState<{ hilang: number; tanpaCoretan: boolean } | null>(null);
   const [catatanRevisi, setCatatanRevisi] = useState("");
 
   useEffect(() => {
@@ -230,6 +233,42 @@ export function EngineerDocumentApproval({
         setDetail(detailData);
         setSignatures(signatureData);
         setSignatureFile(signatureData[0]?.filename ?? "");
+        // Edit dokumen yang sudah di-approve: tanda tangan, coretan & teks
+        // sebelumnya dimuat ulang sebagai objek yang bisa digeser/dihapus
+        // (PDF yang ditampilkan adalah file asli sebelum ditandatangani).
+        const lama = detailData.item.status === "APPROVED" ? detailData.item.latestApproval : null;
+        if (lama?.adaTandaTangan) {
+          const tersedia = new Set(signatureData.map((s) => s.filename));
+          const posisi: EngineerSignaturePosition[] = lama.signaturePlacements?.length
+            ? lama.signaturePlacements
+            : lama.signatureFile && lama.signaturePage
+              ? [{
+                  signatureFile: lama.signatureFile,
+                  signaturePage: lama.signaturePage,
+                  signatureXRatio: lama.signatureXRatio ?? 0,
+                  signatureYRatio: lama.signatureYRatio ?? 0,
+                  signatureWidthRatio: lama.signatureWidthRatio ?? DEFAULT_PLACEMENT.width,
+                  signatureHeightRatio: lama.signatureHeightRatio ?? DEFAULT_PLACEMENT.height,
+                }]
+              : [];
+          const dimuat = posisi.filter((p) => tersedia.has(p.signatureFile));
+          setPlacements(dimuat.map((p) => ({
+            id: idPlacement(),
+            signatureFile: p.signatureFile,
+            page: p.signaturePage,
+            x: p.signatureXRatio,
+            y: p.signatureYRatio,
+            width: p.signatureWidthRatio,
+            height: p.signatureHeightRatio,
+          })));
+          if (dimuat[0]) setSignatureFile(dimuat[0].signatureFile);
+          setInkStrokes((lama.annotations ?? []).map((a) => ({ id: idPlacement(), ...a })));
+          setTextAnnotations((lama.textAnnotations ?? []).map((t) => ({ id: idPlacement(), ...t })));
+          setModeEdit({
+            hilang: posisi.length - dimuat.length,
+            tanpaCoretan: lama.annotations == null,
+          });
+        }
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Gagal memuat approval"),
@@ -250,7 +289,11 @@ export function EngineerDocumentApproval({
     return () => { active = false; };
   }, [signatures]);
 
-  const pdfUrl = detail?.item.effectiveFileUrl ?? detail?.item.fileUrl;
+  // Saat mengedit tanda tangan dokumen yang sudah di-approve, tampilkan PDF asli
+  // (sebelum ditandatangani); tanda tangan lama dimuat sebagai kotak yang bisa diedit.
+  const pdfUrl = modeEdit && detail?.item.latestApproval?.sourceFilePath
+    ? detail.item.latestApproval.sourceFilePath
+    : detail?.item.effectiveFileUrl ?? detail?.item.fileUrl;
 
   useEffect(() => {
     if (!detail?.canSign || !pdfUrl) return;
@@ -1198,6 +1241,18 @@ export function EngineerDocumentApproval({
             </div>
           ) : detail.canSign ? (
             <>
+              {modeEdit && (
+                <div className={styles.editNotice}>
+                  <b>Mode edit tanda tangan.</b> Tanda tangan sebelumnya sudah dimuat ulang. Geser, ubah ukuran, atau hapus,
+                  lalu klik <b>Simpan Tanda Tangan</b>. PDF dibuat ulang dari file asli, jadi tanda tangan lama tidak menumpuk.
+                  {modeEdit.hilang > 0 && (
+                    <><br />{modeEdit.hilang} tanda tangan lama tidak dimuat karena file tanda tangannya sudah tidak tersedia.</>
+                  )}
+                  {modeEdit.tanpaCoretan && (
+                    <><br />Coretan/teks dari approval sebelum pembaruan ini tidak tersimpan terpisah, jadi tidak ikut dimuat. Tambahkan lagi bila perlu.</>
+                  )}
+                </div>
+              )}
               <section className={styles.step}>
                 <h2><span className={styles.stepNumber}>1</span> Pilih tanda tangan</h2>
                 {signatures.length === 0 ? (

@@ -376,6 +376,9 @@ export type EngineerDocumentApproval = {
   originalFilePath: string;
   sourceFilePath: string;
   signedFilePath: string;
+  /** Coretan & teks saat approval (null untuk approval lama sebelum fitur ini). */
+  annotations?: EngineerInkAnnotation[] | null;
+  textAnnotations?: EngineerTextAnnotation[] | null;
   approvedBy: { id: number; name: string };
 };
 

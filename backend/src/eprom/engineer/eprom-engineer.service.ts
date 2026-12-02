@@ -25,7 +25,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { EngineerDocumentType, StatusApprovalEprom } from '@prisma/client';
+import { EngineerDocumentType, Prisma, StatusApprovalEprom } from '@prisma/client';
 import { existsSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -576,6 +576,8 @@ export class EpromEngineerService {
             signatureWidthRatio: penempatanPertama.signatureWidthRatio,
             signatureHeightRatio: penempatanPertama.signatureHeightRatio,
             signaturePlacements: penempatanAudit,
+            annotations: (dto.annotations ?? []) as unknown as Prisma.InputJsonValue,
+            textAnnotations: (dto.textAnnotations ?? []) as unknown as Prisma.InputJsonValue,
             originalFilePath: item.fileUrl,
             sourceFilePath,
             signedFilePath,
