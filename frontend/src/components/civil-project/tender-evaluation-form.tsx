@@ -771,7 +771,12 @@ export function TenderEvaluationForm({
             Pindah vendor kapan saja. Isian yang belum disimpan tetap aman dan ditandai oranye.
           </div>
         </aside>
-        <fieldset disabled={locked || myFinal} style={{ minWidth: 0, margin: 0, padding: 0, border: 0 }}>
+        {/* Tab selalu bisa diklik. Penguncian per bagian:
+            A, B, E, Keputusan = terkunci setelah pemenang ditetapkan;
+            C & D (nilai pribadi) = juga terkunci setelah penilaian saya final.
+            Dulu satu kunci untuk semua sehingga menu Keputusan ikut mati
+            begitu penilai memfinalkan nilainya. */}
+        <div style={{ minWidth: 0 }}>
         <main style={{ minWidth: 0 }}>
           <nav style={{ ...box, padding: 8, display: "flex", gap: 6, overflowX: "auto" }}>
             {([
@@ -981,6 +986,7 @@ export function TenderEvaluationForm({
             <div style={{ overflowX: "auto" }}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr><th>Aspek</th><th>Bobot</th><th>Skor / 100</th><th>Kontribusi</th></tr></thead><tbody>{weights.map(([key, weight]) => { const value=current?.parts[key]; return <tr key={key}><td>{key}</td><td>{weight}%</td><td style={{ fontWeight: 800, color: value == null ? undefined : scoreColor100(value*100) }}>{value == null ? "Menunggu" : (value*100).toFixed(2)}</td><td>{value == null ? "—" : `${(value*weight).toFixed(2)} poin`}</td></tr> })}</tbody></table></div>
             <p style={{color:"#62748c",fontSize:12}}>Bobot: C 20%, D 40%, Harga 30%, Durasi 10%. Harga terendah sah dan durasi tercepat memperoleh skor 100. Nilai sementara dihitung hanya dari aspek yang sudah lengkap.</p>
           </section>
+          <fieldset disabled={locked} style={{ minWidth: 0, margin: 0, padding: 0, border: 0 }}>
           <section id="eval-A" hidden={tab !== "A"} style={{ ...box, ...(!canSetWinner ? { pointerEvents: "none", opacity: 0.72 } : {}) }}>
             <h2>A. Identitas Tender & Respons Undangan</h2>
             <div style={grid}>
@@ -1243,6 +1249,8 @@ export function TenderEvaluationForm({
               keselamatan, dan didukung rencana kerja.
             </p>
           </section>
+          </fieldset>
+          <fieldset disabled={locked || myFinal} style={{ minWidth: 0, margin: 0, padding: 0, border: 0 }}>
           <section id="eval-C" hidden={tab !== "C"} style={box}>
             <h2>C. Penilaian Dokumen Pendukung (1–10)</h2>
             <p style={{ color: "#62748c", fontSize: 12 }}>
@@ -1421,6 +1429,8 @@ export function TenderEvaluationForm({
               />
             </label>
           </section>
+          </fieldset>
+          <fieldset disabled={locked} style={{ minWidth: 0, margin: 0, padding: 0, border: 0 }}>
           <section id="eval-E" hidden={tab !== "E"} style={{ ...box, ...(!canSetWinner ? { pointerEvents: "none", opacity: 0.72 } : {}) }}>
             <h2>E. Manpower & Pemberdayaan Lokal</h2>
             <div style={grid}>
@@ -1524,8 +1534,9 @@ export function TenderEvaluationForm({
             <button style={primary} onClick={finalizeTender} disabled={saving}>{saving ? "Memfinalkan..." : "Finalkan & Tetapkan Pemenang"}</button>
             {config.finalDecision && <div style={{padding:12,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:10,fontSize:12,marginTop:14}}><b>Keputusan telah difinalkan dan pemenang telah ditetapkan pada tender</b><br/>Status: {config.finalDecision.mode === "fair" ? "Final – Sesuai Evaluasi" : "Final – Keputusan Manajemen"}<br/>Vendor: <b>{config.finalDecision.vendorName}</b><br/>Skor objektif: {config.finalDecision.score?.toFixed?.(2) ?? config.finalDecision.score ?? "Belum lengkap"}/100<br/>Ranking 1 saat finalisasi: {config.finalDecision.objectiveWinner ? `${config.finalDecision.objectiveWinner} — ${Number(config.finalDecision.objectiveScore).toFixed(2)}/100` : "—"}<br/>Disetujui oleh: {config.finalDecision.approver}<br/>Waktu: {new Date(config.finalDecision.timestamp).toLocaleString("id-ID")}<br/>Alasan: {config.finalDecision.reason || "Mengikuti hasil evaluasi objektif"}<br/>Referensi: {config.finalDecision.reference || "—"}</div>}
           </section>}
+          </fieldset>
         </main>
-        </fieldset>
+        </div>
         <aside className="evaluation-summary" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <section style={{ borderRadius: 22, padding: 22, background: "linear-gradient(160deg,#9a3412 0%,#c2410c 65%,#f97316 100%)", color: "#fff", boxShadow: "0 16px 34px rgba(194,65,12,.28)", display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", fontWeight: 800, opacity: 0.88 }}>Skor {vendor?.namaVendor}</div>
