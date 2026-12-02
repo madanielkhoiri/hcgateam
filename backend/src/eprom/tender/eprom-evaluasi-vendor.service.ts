@@ -83,18 +83,22 @@ export class EpromEvaluasiVendorService {
   async ubah(id: number, vendorId: number, dto: UbahEvaluasiVendorDto, actor: Actor, files: { admin?: Express.Multer.File[]; hse?: Express.Multer.File[] } = {}) {
     const tender = await this.tender(id); this.wajibBelumDikunci(tender); if (!tender.undangan.some((u) => u.vendorId === vendorId)) throw new BadRequestException('Vendor belum diundang');
     const personalOld = tender.evaluasiPenilai.find((row) => row.vendorId === vendorId && row.userId === actor.id);
-    if (personalOld?.status === 'FINAL') throw new BadRequestException('Penilaian Anda sudah difinalisasi dan tidak dapat diubah');
+    const canManageShared = actor.role !== UserRole.KARYAWAN;
+    // Penilaian pribadi yang sudah final terkunci. Pengelola tender tetap boleh
+    // memperbarui data bersama (SPH, durasi, respons) vendor tersebut.
+    const personalFinal = personalOld?.status === 'FINAL';
+    if (personalFinal && !canManageShared) throw new BadRequestException('Penilaian Anda sudah difinalisasi dan tidak dapat diubah');
     const old = await this.prisma.evaluasiVendor.findUnique({ where: { tenderId_vendorId: { tenderId: id, vendorId } } });
     const save = (f: Express.Multer.File) => this.file.simpan(f, `tender/${id}/evaluasi`, this.file.tebakTipe(f.originalname));
     const admin = [...(old?.dokumenAdminFiles ?? []), ...(files.admin ?? []).map(save)], hse = [...(old?.dokumenHseFiles ?? []), ...(files.hse ?? []).map(save)];
     const incoming = (dto.data ?? {}) as Data, existingShared = (old?.evaluasiData ?? {}) as Data;
-    const canManageShared = actor.role !== UserRole.KARYAWAN;
     const shared = canManageShared ? { ...existingShared, ...pick(incoming, SHARED_KEYS) } : existingShared;
     const personal = { ...((personalOld?.data ?? {}) as Data), ...pick(incoming, PERSONAL_KEYS) };
     const nextConfig = canManageShared ? (dto.config ?? tender.evaluasiConfig ?? {}) : (tender.evaluasiConfig ?? {});
     const nextAdmin = canManageShared ? admin : (old?.dokumenAdminFiles ?? []);
     const nextHse = canManageShared ? hse : (old?.dokumenHseFiles ?? []);
-    await this.prisma.$transaction([this.prisma.tenderProcess.update({ where: { id }, data: { evaluasiConfig: nextConfig as Prisma.InputJsonValue } }), this.prisma.evaluasiVendor.upsert({ where: { tenderId_vendorId: { tenderId: id, vendorId } }, create: { tenderId: id, vendorId, evaluasiData: shared as Prisma.InputJsonValue, dokumenAdminFiles: nextAdmin, dokumenHseFiles: nextHse }, update: { evaluasiData: shared as Prisma.InputJsonValue, dokumenAdminFiles: nextAdmin, dokumenHseFiles: nextHse } }), this.prisma.evaluasiVendorPenilai.upsert({ where: { tenderId_vendorId_userId: { tenderId: id, vendorId, userId: actor.id } }, create: { tenderId: id, vendorId, userId: actor.id, data: personal as Prisma.InputJsonValue, namaSnapshot: actor.nama ?? `User ${actor.id}`, jabatanSnapshot: actor.jabatan }, update: { data: personal as Prisma.InputJsonValue, namaSnapshot: actor.nama ?? `User ${actor.id}`, jabatanSnapshot: actor.jabatan } })]);
+    const simpanPribadi = personalFinal ? [] : [this.prisma.evaluasiVendorPenilai.upsert({ where: { tenderId_vendorId_userId: { tenderId: id, vendorId, userId: actor.id } }, create: { tenderId: id, vendorId, userId: actor.id, data: personal as Prisma.InputJsonValue, namaSnapshot: actor.nama ?? `User ${actor.id}`, jabatanSnapshot: actor.jabatan }, update: { data: personal as Prisma.InputJsonValue, namaSnapshot: actor.nama ?? `User ${actor.id}`, jabatanSnapshot: actor.jabatan } })];
+    await this.prisma.$transaction([this.prisma.tenderProcess.update({ where: { id }, data: { evaluasiConfig: nextConfig as Prisma.InputJsonValue } }), this.prisma.evaluasiVendor.upsert({ where: { tenderId_vendorId: { tenderId: id, vendorId } }, create: { tenderId: id, vendorId, evaluasiData: shared as Prisma.InputJsonValue, dokumenAdminFiles: nextAdmin, dokumenHseFiles: nextHse }, update: { evaluasiData: shared as Prisma.InputJsonValue, dokumenAdminFiles: nextAdmin, dokumenHseFiles: nextHse } }), ...simpanPribadi]);
     return this.daftar(id, actor);
   }
   async finalisasi(id: number, vendorId: number, actor: Actor) {

@@ -14,6 +14,34 @@ describe('EpromEvaluasiVendorService - format Revisi 16', () => {
     expect(hasil.vendors[0]).toMatchObject({ eligible: true, score: 100, localPercent: 80 });
   });
 
+  describe('ubah oleh penilai yang penilaiannya sudah FINAL', () => {
+    function siapkan(role: string) {
+      const tender = { id: 1, namaTender: 'Tender', jenisTender: 'VENDOR', evaluasiConfig: {}, sph: [], undangan: [{ vendorId: 1, vendor: { id: 1, namaVendor: 'PT A' } }], evaluasiVendor: [], evaluasiPenilai: [{ id: 9, vendorId: 1, userId: 5, status: 'FINAL', data: { adminScore: 8 } }] };
+      const upsertPenilai = jest.fn();
+      const upsertBersama = jest.fn((args: any) => args);
+      const prisma: any = {
+        tenderProcess: { findUnique: jest.fn().mockResolvedValue(tender), update: jest.fn() },
+        evaluasiVendor: { findUnique: jest.fn().mockResolvedValue({ evaluasiData: { durationDays: 10 }, dokumenAdminFiles: [], dokumenHseFiles: [] }), upsert: upsertBersama },
+        evaluasiVendorPenilai: { upsert: upsertPenilai },
+        $transaction: jest.fn().mockResolvedValue([]),
+      };
+      const svc = new EpromEvaluasiVendorService(prisma, {} as any, {} as any);
+      return { svc, upsertPenilai, upsertBersama };
+    }
+
+    it('pengelola tender tetap bisa memperbarui SPH/durasi, nilai pribadinya tidak diubah', async () => {
+      const { svc, upsertPenilai, upsertBersama } = siapkan('ADMIN');
+      await svc.ubah(1, 1, { data: { durationDays: 20, adminScore: 1 } }, { id: 5, role: 'ADMIN' as any });
+      expect(upsertBersama.mock.calls[0][0].update.evaluasiData).toMatchObject({ durationDays: 20 });
+      expect(upsertPenilai).not.toHaveBeenCalled();
+    });
+
+    it('penilai biasa (Karyawan) tetap ditolak', async () => {
+      const { svc } = siapkan('KARYAWAN');
+      await expect(svc.ubah(1, 1, { data: { adminScore: 1 } }, { id: 5, role: 'KARYAWAN' as any })).rejects.toThrow(/sudah difinalisasi/);
+    });
+  });
+
   it('menolak evaluasi untuk tender internal', async () => {
     await expect(service({ id: 1, jenisTender: 'INTERNAL' }).daftar(1)).rejects.toBeInstanceOf(BadRequestException);
   });

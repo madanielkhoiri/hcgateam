@@ -60,6 +60,16 @@ const normalizeEvaluation = (
   presentation: value?.presentation || {},
   });
 };
+/** Data objektif tender yang dipakai bersama semua penilai (diisi pengelola tender). */
+const KUNCI_BERSAMA = ["invitationDate", "responseDate", "response", "sphRounds", "finalSph", "durationDays", "manpowerOffered", "localWorkers", "nonLocalWorkers"] as const;
+/** Nilai pribadi milik tiap penilai (Bagian C & D, rekomendasi). */
+const KUNCI_PRIBADI = ["adminScore", "hseScore", "presentation", "presentationNotes", "recommendationStatus", "decisionNotes"] as const;
+const samaPersis = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Sama dengan syarat finalisasi di server: nilai C (2) dan D (semua pertanyaan) 1..10. */
+const nilaiCdLengkap = (d: TenderEvaluationData) =>
+  [d.adminScore, d.hseScore, ...questions.map(([k]) => (d.presentation as Record<string, unknown> | undefined)?.[k])]
+    .every((v) => Number(v) >= 1 && Number(v) <= 10);
+
 const box: React.CSSProperties = {
   background: "#fff",
   border: "1px solid #efd9c4",
@@ -306,6 +316,10 @@ export function TenderEvaluationForm({
   }, [tenderId]);
   const vendor = report?.vendors.find((v) => v.vendorId === selected);
   const myFinal = vendor?.myEvaluation?.status === "FINAL";
+  // Tombol "Finalkan Penilaian Saya" mati bila semua vendor peserta sudah saya finalkan.
+  const semuaSayaFinal = Boolean(report?.vendors.length) && (report?.vendors ?? [])
+    .filter((v) => (drafts[v.vendorId] ?? normalizeEvaluation(v.data)).response !== "tidak")
+    .every((v) => v.myEvaluation?.status === "FINAL");
   const admin = selected === null ? [] : adminDrafts[selected] || [];
   const hse = selected === null ? [] : hseDrafts[selected] || [];
   const setAdmin = (updater: File[] | ((current: File[]) => File[])) => {
@@ -415,6 +429,22 @@ export function TenderEvaluationForm({
       })
       .sort((a, b) => (b.score ?? (b.provisionalEligible ? b.provisionalScore! : -1)) - (a.score ?? (a.provisionalEligible ? a.provisionalScore! : -1)));
   }, [report, selected, data, config, drafts]);
+  // Kenapa Nilai Harga & Durasi belum keluar: nilai relatif ini baru dihitung
+  // setelah SEMUA vendor peserta lengkap. Sebutkan vendor & kekurangannya.
+  const penghambatHarga = results
+    .filter((r) => r.data.response !== "tidak")
+    .map((r) => {
+      const d = r.data;
+      const last = (d.sphRounds || []).at(-1);
+      const alasan: Array<{ teks: string; tab: string }> = [];
+      if (d.response !== "ikut") alasan.push({ teks: "respons undangan belum dipilih (Ikut / Tidak ikut)", tab: "A" });
+      if (!last || !(Number(last.value) > 0)) alasan.push({ teks: "nilai SPH belum diisi", tab: "B" });
+      else if (last.verification === "no") alasan.push({ teks: "SPH terakhir ditandai tidak sah (tambah SPH baru yang sah)", tab: "B" });
+      else if (last.verification !== "yes") alasan.push({ teks: "SPH terakhir belum ditandai \"SPH sah\"", tab: "B" });
+      if (!(Number(d.durationDays) > 0)) alasan.push({ teks: "durasi pekerjaan belum diisi", tab: "B" });
+      return { vendorId: r.vendorId, namaVendor: r.namaVendor, alasan };
+    })
+    .filter((x) => x.alasan.length > 0);
   const qualified = results.filter((r) => r.score !== null),
     provisional = results.filter((r) => r.score === null && r.provisionalEligible),
     // Peringkat 1..N untuk semua vendor yang ikut dan sudah punya nilai
@@ -422,46 +452,129 @@ export function TenderEvaluationForm({
     ranked = results.filter((r) => r.score !== null || r.provisionalEligible),
     leader = ranked[0],
     current = results.find((r) => r.vendorId === selected);
+  /** Vendor yang isiannya berubah dari data server terakhir (atau ada file baru). */
+  const vendorBelumDisimpan = (r: TenderEvaluationReport | null = report) =>
+    (r?.vendors ?? [])
+      .filter((v) =>
+        (drafts[v.vendorId] && !samaPersis(drafts[v.vendorId], normalizeEvaluation(v.data))) ||
+        (adminDrafts[v.vendorId]?.length ?? 0) > 0 ||
+        (hseDrafts[v.vendorId]?.length ?? 0) > 0,
+      )
+      .map((v) => v.vendorId);
+  /**
+   * Isi yang dikirim ke server untuk satu vendor. Nilai pribadi selalu ikut.
+   * Data bersama (SPH, durasi, respons) HANYA ikut bila pengelola tender
+   * benar-benar mengubahnya - supaya salinan lama di layar seseorang tidak
+   * menimpa SPH/durasi yang baru diisi orang lain.
+   */
+  const payloadUntuk = (vendorId: number): TenderEvaluationData => {
+    const server = normalizeEvaluation(report?.vendors.find((v) => v.vendorId === vendorId)?.data);
+    const draf = (drafts[vendorId] ?? server) as Record<string, unknown>;
+    const asal = server as Record<string, unknown>;
+    const isi: Record<string, unknown> = {};
+    for (const k of KUNCI_PRIBADI) if (draf[k] !== undefined) isi[k] = draf[k];
+    if (canSetWinner) {
+      for (const k of KUNCI_BERSAMA) if (k !== "finalSph" && !samaPersis(draf[k], asal[k])) isi[k] = draf[k];
+      if (isi.sphRounds !== undefined) isi.finalSph = finalPrice(draf as TenderEvaluationData) ?? undefined;
+    }
+    return isi as TenderEvaluationData;
+  };
+  /**
+   * Simpan SEMUA vendor yang belum disimpan (bukan hanya yang sedang dibuka),
+   * supaya isian vendor lain tidak hilang saat halaman dimuat ulang.
+   * `paksa` = tetap kirim minimal satu kali (mis. untuk menyimpan pengaturan).
+   */
+  const simpanSemua = async (cfg: typeof config = config, paksa = false): Promise<TenderEvaluationReport | null> => {
+    if (!report) return null;
+    const target = vendorBelumDisimpan();
+    const pengaturanBerubah = !samaPersis(cfg, report.config);
+    if (!target.length && (paksa || pengaturanBerubah)) {
+      const cadangan = selected ?? report.vendors[0]?.vendorId;
+      if (cadangan) target.push(cadangan);
+    }
+    let terakhir: TenderEvaluationReport | null = null;
+    for (const vendorId of target) {
+      terakhir = await epromApi.tender.evaluasiVendor.ubah(
+        tenderId,
+        vendorId,
+        payloadUntuk(vendorId),
+        cfg,
+        adminDrafts[vendorId] || [],
+        hseDrafts[vendorId] || [],
+      );
+    }
+    if (terakhir) {
+      const hasil = terakhir;
+      setReport(hasil);
+      setDrafts((all) => {
+        const next = { ...all };
+        for (const id of target) next[id] = normalizeEvaluation(hasil.vendors.find((v) => v.vendorId === id)?.data);
+        return next;
+      });
+      setAdminDrafts((all) => { const next = { ...all }; for (const id of target) next[id] = []; return next; });
+      setHseDrafts((all) => { const next = { ...all }; for (const id of target) next[id] = []; return next; });
+    }
+    return terakhir;
+  };
+  const adaBelumDisimpan = vendorBelumDisimpan().length > 0;
+  useEffect(() => {
+    if (!adaBelumDisimpan) return;
+    // Cegah isian hilang bila tab ditutup / dimuat ulang sebelum disimpan.
+    const cegah = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", cegah);
+    return () => window.removeEventListener("beforeunload", cegah);
+  }, [adaBelumDisimpan]);
   const save = async () => {
-    if (!selected) return;
     setSaving(true);
     setError("");
     try {
-      const adjusted = { ...data, finalSph: finalPrice(data) ?? undefined };
-      const r = await epromApi.tender.evaluasiVendor.ubah(
-        tenderId,
-        selected,
-        adjusted,
-        config,
-        admin,
-        hse,
-      );
-      setReport(r);
-      const saved = normalizeEvaluation(
-        r.vendors.find((v) => v.vendorId === selected)?.data || adjusted,
-      );
-      setDrafts((all) => ({ ...all, [selected]: saved }));
-      setAdminDrafts((all) => ({ ...all, [selected]: [] }));
-      setHseDrafts((all) => ({ ...all, [selected]: [] }));
+      await simpanSemua();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyimpan");
     } finally {
       setSaving(false);
     }
   };
+  /**
+   * Finalkan penilaian saya untuk SEMUA vendor yang nilai C & D-nya sudah
+   * lengkap (sebelumnya hanya vendor yang sedang dibuka). Vendor yang belum
+   * lengkap tetap draft dan disebutkan namanya.
+   */
   const finalizeMyEvaluation = async () => {
-    if (!selected || myFinal) return;
+    if (!report) return;
+    const kandidat = report.vendors.filter((v) => v.myEvaluation?.status !== "FINAL" && (drafts[v.vendorId] ?? normalizeEvaluation(v.data)).response !== "tidak");
+    const lengkap = kandidat.filter((v) => nilaiCdLengkap(drafts[v.vendorId] ?? normalizeEvaluation(v.data)));
+    const belum = kandidat.filter((v) => !lengkap.includes(v));
+    if (!lengkap.length) {
+      setError(belum.length
+        ? `Belum ada vendor dengan nilai Bagian C & D lengkap. Lengkapi dulu: ${belum.map((v) => v.namaVendor).join(", ")}.`
+        : "Semua penilaian Anda sudah final.");
+      return;
+    }
+    const pesan =
+      `Finalkan penilaian Anda untuk ${lengkap.length} vendor?\n` +
+      lengkap.map((v) => `• ${v.namaVendor}`).join("\n") +
+      (belum.length ? `\n\nBelum lengkap (tetap draft, bisa difinalkan nanti):\n${belum.map((v) => `• ${v.namaVendor}`).join("\n")}` : "") +
+      "\n\nSetelah final, nilai Anda tidak dapat diubah lagi.";
+    if (!confirm(pesan)) return;
     setSaving(true);
     setError("");
     try {
-      const adjusted = { ...data, finalSph: finalPrice(data) ?? undefined };
-      await epromApi.tender.evaluasiVendor.ubah(tenderId, selected, adjusted, config, admin, hse);
-      const refreshed = await epromApi.tender.evaluasiVendor.finalisasi(tenderId, selected);
-      setReport(refreshed);
-      const mine = normalizeEvaluation(refreshed.vendors.find((v) => v.vendorId === selected)?.data);
-      setDrafts((all) => ({ ...all, [selected]: mine }));
-      setAdminDrafts((all) => ({ ...all, [selected]: [] }));
-      setHseDrafts((all) => ({ ...all, [selected]: [] }));
+      await simpanSemua();
+      let terakhir: TenderEvaluationReport | null = null;
+      for (const v of lengkap) terakhir = await epromApi.tender.evaluasiVendor.finalisasi(tenderId, v.vendorId);
+      if (terakhir) {
+        const hasil = terakhir;
+        setReport(hasil);
+        setDrafts((all) => {
+          const next = { ...all };
+          for (const v of lengkap) next[v.vendorId] = normalizeEvaluation(hasil.vendors.find((x) => x.vendorId === v.vendorId)?.data);
+          return next;
+        });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal memfinalisasi penilaian");
     } finally {
@@ -486,17 +599,9 @@ export function TenderEvaluationForm({
     const nextConfig = { ...config, decision, finalDecision: { ...decision, vendorName: chosen.namaVendor, score: chosen.score, objectiveWinner: top?.namaVendor ?? null, objectiveScore: top?.score ?? null, timestamp: new Date().toISOString() } };
     setSaving(true); setError("");
     try {
-      for (const row of report.vendors) {
-        const vendorData = drafts[row.vendorId] || row.data;
-        await epromApi.tender.evaluasiVendor.ubah(
-          tenderId,
-          row.vendorId,
-          { ...vendorData, finalSph: finalPrice(vendorData) ?? undefined },
-          nextConfig,
-          adminDrafts[row.vendorId] || [],
-          hseDrafts[row.vendorId] || [],
-        );
-      }
+      // Simpan semua isian yang belum tersimpan + keputusan (config) sekali jalan,
+      // tanpa menimpa data bersama vendor lain dengan salinan lama.
+      await simpanSemua(nextConfig, true);
       await epromApi.tender.tetapkanPemenang(tenderId, chosen.vendorId);
       const refreshed = await epromApi.tender.evaluasiVendor.daftar(tenderId);
       setConfig(refreshed.config || nextConfig);
@@ -577,11 +682,11 @@ export function TenderEvaluationForm({
           <button style={{ ...btn, background: "rgba(255,255,255,.14)", borderColor: "rgba(255,255,255,.55)", color: "#fff" }} onClick={pdf}>
             <Printer size={14} /> Cetak / PDF
           </button>
-          <button style={{ ...btn, background: "#fff", borderColor: "#fff", color: "#9a3412", fontWeight: 800 }} onClick={save} disabled={saving || locked || myFinal}>
-            <Save size={14} /> {saving ? "Menyimpan..." : "Simpan"}
+          <button style={{ ...btn, background: "#fff", borderColor: "#fff", color: "#9a3412", fontWeight: 800 }} onClick={save} disabled={saving || locked}>
+            <Save size={14} /> {saving ? "Menyimpan..." : adaBelumDisimpan ? `Simpan (${vendorBelumDisimpan().length} vendor)` : "Simpan"}
           </button>
-          <button style={{ ...btn, background: "#2a1a0e", borderColor: "#2a1a0e", color: "#fff", fontWeight: 800 }} onClick={finalizeMyEvaluation} disabled={saving || locked || myFinal}>
-            <CheckCircle2 size={14} /> {myFinal ? "Penilaian Sudah Final" : "Finalkan Penilaian Saya"}
+          <button style={{ ...btn, background: "#2a1a0e", borderColor: "#2a1a0e", color: "#fff", fontWeight: 800 }} onClick={finalizeMyEvaluation} disabled={saving || locked || semuaSayaFinal}>
+            <CheckCircle2 size={14} /> {semuaSayaFinal ? "Penilaian Sudah Final" : "Finalkan Penilaian Saya"}
           </button>
         </div>
       </header>
@@ -734,6 +839,27 @@ export function TenderEvaluationForm({
                 </div>
               ))}
             </div>
+            {penghambatHarga.length > 0 && (
+              <div style={{ padding: 14, background: "#fff8e9", border: "1px solid #f3c98b", borderRadius: 12, fontSize: 13, margin: "12px 0", lineHeight: 1.55 }}>
+                <b>Nilai Harga &amp; Durasi belum dihitung.</b> Nilai ini membandingkan semua vendor, jadi baru keluar setelah
+                {" "}<b>seluruh vendor peserta</b> lengkap. Yang masih perlu dilengkapi:
+                <ul style={{ margin: "8px 0 6px", paddingLeft: 18 }}>
+                  {penghambatHarga.map((x) => (
+                    <li key={x.vendorId} style={{ marginBottom: 4 }}>
+                      <button
+                        type="button"
+                        onClick={() => { choose(x.vendorId); setTab(x.alasan[0].tab); }}
+                        style={{ border: 0, background: "transparent", padding: 0, color: "#c2410c", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", fontSize: 13, textDecoration: "underline" }}
+                      >
+                        {x.namaVendor}
+                      </button>
+                      {": "}{x.alasan.map((a) => a.teks).join("; ")}
+                    </li>
+                  ))}
+                </ul>
+                Vendor yang memang tidak ikut tender: pilih <b>&quot;Tidak ikut&quot;</b> di tab A. Vendor itu tidak akan menahan penilaian vendor lain.
+              </div>
+            )}
             <h3>Ranking Otomatis Vendor</h3>
             <p style={{ color: "#62748c", fontSize: 12 }}>
               Deviasi / Margin dibandingkan terhadap Harga Internal: (SPH sah − Harga Internal) / Harga Internal × 100%. Angka positif berarti di atas harga internal, angka negatif berarti di bawah harga internal. Nilai sementara dihitung dari aspek yang sudah lengkap, dengan bobot tersedia dinormalisasi ke 100. Nilai Harga dan Durasi baru masuk ketika seluruh peserta memiliki SPH final sah dan durasi. Ranking sementara dapat berubah.
@@ -982,6 +1108,11 @@ export function TenderEvaluationForm({
                         </span>
                       </label>
                     </div>
+                    {Number(r.value) > 0 && (r.verification || "pending") === "pending" && i === rounds.length - 1 && (
+                      <div style={{ padding: "8px 12px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fdba74", color: "#9a3412", fontSize: 12, fontWeight: 600 }}>
+                        Klik <b>&quot;SPH sah&quot;</b> di bawah setelah SPH diperiksa, supaya harga ini ikut dinilai.
+                      </div>
+                    )}
                     <div style={lbl}>
                       Verifikasi
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
