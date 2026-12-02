@@ -213,15 +213,14 @@ export function EquipmentInspectionForm({ projectId, projectName, vendorName, di
                   <div key={item.item} className={styles.checkRow}>
                     <span className={styles.checkItem}>{item.item}<small>{item.aspek}</small></span>
                     <TombolHasil nilai={isian[index]?.hasil ?? ""} onPilih={(hasil) => ubahBaris(index, { hasil })} />
-                    {(isian[index]?.hasil === "Tidak Baik" || isian[index]?.hasil === "N/A") && (
-                      <input
-                        className={`${styles.input} ${styles.checkNote}`}
-                        value={isian[index].catatan}
-                        onChange={(e) => ubahBaris(index, { catatan: e.target.value })}
-                        placeholder={isian[index].hasil === "N/A" ? "Alasan N/A (wajib)" : "Temuan (wajib)"}
-                        aria-label={`Keterangan ${item.item}`}
-                      />
-                    )}
+                    {/* Sama seperti HTML: kolom keterangan selalu ada; wajib untuk Tidak Baik / N/A. */}
+                    <input
+                      className={`${styles.input} ${styles.checkNote}`}
+                      value={isian[index]?.catatan ?? ""}
+                      onChange={(e) => ubahBaris(index, { catatan: e.target.value })}
+                      placeholder={isian[index]?.hasil === "N/A" ? "Alasan N/A (wajib)" : isian[index]?.hasil === "Tidak Baik" ? "Temuan (wajib)" : "Keterangan (opsional)"}
+                      aria-label={`Keterangan ${item.item}`}
+                    />
                   </div>
                 ))}
               </div>
