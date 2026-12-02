@@ -68,6 +68,26 @@ export class EpromSafetyMeetingController {
     return this.service.buatP5mForm(aktor, dto.projectId, dto.formData ?? '', files);
   }
 
+  @Get('fatigue-test/draft/saya')
+  ambilDraftFatigue(@Aktor() aktor: AktorEprom, @Query('projectId', ParseIntPipe) projectId: number) {
+    return this.service.ambilDraftFatigue(aktor, projectId);
+  }
+
+  @Post('fatigue-test/draft/saya')
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'kegiatan', maxCount: 10 }, { name: 'absensi', maxCount: 10 }], { storage: memoryStorage() }))
+  simpanDraftFatigue(
+    @Aktor() aktor: AktorEprom,
+    @Body() dto: UploadSafetyMeetingDto,
+    @UploadedFiles() files?: { kegiatan?: Express.Multer.File[]; absensi?: Express.Multer.File[] },
+  ) {
+    return this.service.simpanDraftFatigue(aktor, dto.projectId, dto.formData ?? '{}', files?.kegiatan ?? [], files?.absensi ?? []);
+  }
+
+  @Delete('fatigue-test/draft/saya')
+  hapusDraftFatigue(@Aktor() aktor: AktorEprom, @Query('projectId', ParseIntPipe) projectId: number) {
+    return this.service.hapusDraftFatigue(aktor, projectId);
+  }
+
   @Post('fatigue-test/form/create')
   @UseInterceptors(FileFieldsInterceptor([{ name: 'kegiatan', maxCount: 10 }, { name: 'absensi', maxCount: 10 }], { storage: memoryStorage() }))
   buatFatigueForm(

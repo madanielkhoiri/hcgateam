@@ -1302,6 +1302,20 @@ export const epromApi = {
         body: form,
       });
     },
+    /** Draft Fatigue Test milik akun ini di server (termasuk path foto). */
+    ambilDraftFatigue: (projectId: number) =>
+      request<{ draft: { formData: Record<string, unknown>; fotoPaths: { kegiatan?: string[]; absensi?: string[] }; updatedAt: string } | null }>(
+        `/safety-meeting/fatigue-test/draft/saya?projectId=${projectId}`,
+      ),
+    /** Simpan draft Fatigue Test (isian + semua foto yang sedang dipilih). */
+    simpanDraftFatigue: async (projectId: number, data: unknown, kegiatan: File[], absensi: File[]) => {
+      const form = new FormData();
+      form.append('projectId', String(projectId));
+      form.append('formData', JSON.stringify(data));
+      (await siapkanFotoUpload(kegiatan)).forEach((file) => form.append('kegiatan', file));
+      (await siapkanFotoUpload(absensi)).forEach((file) => form.append('absensi', file));
+      return request<{ id: number; updatedAt: string }>('/safety-meeting/fatigue-test/draft/saya', { method: 'POST', body: form });
+    },
     /** Laporan Fatigue Test digital: foto kegiatan & absensi masing-masing 1-10. */
     buatFatigueForm: async (projectId: number, data: unknown, kegiatan: File[], absensi: File[]) => {
       const form = new FormData();

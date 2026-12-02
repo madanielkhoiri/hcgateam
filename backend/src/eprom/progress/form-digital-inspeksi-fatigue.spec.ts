@@ -128,3 +128,40 @@ describe('Fatigue Test digital', () => {
     expect(data.formData.fotoAbsensi).toHaveLength(2);
   });
 });
+
+describe('Draft Fatigue Test di server (termasuk foto)', () => {
+  function siapkanDraft(draftLama: any = null) {
+    const upsert = jest.fn(({ create, update }) => Promise.resolve({ id: 3, ...(draftLama ? update : create) }));
+    const del = jest.fn().mockResolvedValue({});
+    const prisma: any = {
+      epromFormDraft: { findUnique: jest.fn().mockResolvedValue(draftLama), upsert, delete: del },
+      project: { findUnique: jest.fn().mockResolvedValue(project) },
+      epromSafetyMeetingFile: { create: jest.fn(({ data }) => Promise.resolve({ id: 1, ...data })) },
+    };
+    let n = 0;
+    const file: any = { simpanDokumen: jest.fn(() => `draft/foto-${++n}.png`), simpanBuffer: jest.fn(() => 'laporan.pdf'), hapus: jest.fn() };
+    const service = new EpromSafetyMeetingService(prisma, { wajibAksesMenuProject: jest.fn() } as any, file, new EpromReportPdfService());
+    return { service, upsert, del, file };
+  }
+
+  it('menyimpan isian + foto kegiatan & absensi', async () => {
+    const { service, upsert } = siapkanDraft();
+    await service.simpanDraftFatigue(aktor, 1, JSON.stringify({ lokasi: 'Workshop' }), [await foto()], [await foto(), await foto()]);
+    expect(upsert.mock.calls[0][0].create).toMatchObject({ jenis: 'fatigue-test', userId: 7, formData: { lokasi: 'Workshop' }, fotoPaths: { kegiatan: ['draft/foto-1.png'], absensi: ['draft/foto-2.png', 'draft/foto-3.png'] } });
+  });
+
+  it('menyimpan ulang mengganti foto draft lama (file lama dihapus)', async () => {
+    const { service, file } = siapkanDraft({ id: 3, fotoPaths: { kegiatan: ['lama-1.png'], absensi: ['lama-2.png'] } });
+    await service.simpanDraftFatigue(aktor, 1, '{}', [await foto()], []);
+    expect(file.hapus).toHaveBeenCalledWith('lama-1.png');
+    expect(file.hapus).toHaveBeenCalledWith('lama-2.png');
+  });
+
+  it('setelah laporan disubmit, draft & fotonya dihapus', async () => {
+    const { service, del, file } = siapkanDraft({ id: 3, fotoPaths: { kegiatan: ['lama-1.png'] } });
+    const isian = { tanggal: '2026-12-02', jam: '07:00', lokasi: 'W', pengawas: 'A', pemateri: 'B', pemeriksa: 'C', materi: 'M', jumlahDiperiksa: 5, jumlahTemuan: 0, temuan: [] };
+    await service.buatFatigueForm(aktor, 1, JSON.stringify(isian), [await foto()], [await foto()]);
+    expect(del).toHaveBeenCalledWith({ where: { id: 3 } });
+    expect(file.hapus).toHaveBeenCalledWith('lama-1.png');
+  });
+});

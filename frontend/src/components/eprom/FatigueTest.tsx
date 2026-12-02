@@ -5,11 +5,12 @@
 // monitoring PPA). Isi sama dengan EProM_Fatigue_Test_V3.html: informasi
 // kegiatan, rekap hasil pemeriksaan, detail temuan per orang, dokumentasi
 // wajib (foto kegiatan & absensi masing-masing maks. 10). Draft disimpan di
-// browser (tanpa foto). PDF laporan dibuat otomatis oleh server.
+// server per akun (termasuk foto), otomatis dihapus setelah laporan disubmit.
+// PDF laporan dibuat otomatis oleh server.
 // ==================================================
 
-import { useState } from "react";
-import { epromApi } from "@/lib/eprom-api";
+import { useEffect, useState } from "react";
+import { epromApi, formatWaktuWITA, urlFileEprom } from "@/lib/eprom-api";
 import { PemilihFoto } from "./EquipmentInspection";
 import styles from "./eprom-digital-form.module.css";
 
@@ -19,25 +20,40 @@ type Isian = { tanggal: string; jam: string; lokasi: string; pengawas: string; p
 
 const temuanKosong = (): Temuan => ({ nama: "", nrp: "", jabatan: "", temuan: "", tindakan: "", keputusan: "", pemberiKeputusan: "", status: "Open", catatanClosing: "" });
 const isianKosong = (): Isian => ({ tanggal: new Date().toLocaleDateString("en-CA"), jam: "", lokasi: "", pengawas: "", pemateri: "", pemeriksa: "", materi: "", jumlahDiperiksa: "", jumlahTemuan: "0", temuan: [] });
-const kunciDraft = (projectId: number) => `eprom-fatigue-draft-${projectId}`;
-
-function bacaDraft(projectId: number): Isian | null {
-  try {
-    const teks = window.localStorage.getItem(kunciDraft(projectId));
-    return teks ? { ...isianKosong(), ...(JSON.parse(teks) as Isian) } : null;
-  } catch {
-    return null;
-  }
+/** Ambil foto draft dari server sebagai File supaya bisa dihapus/ditambah & dikirim ulang. */
+async function fotoDariServer(paths: string[] = []): Promise<File[]> {
+  return Promise.all(paths.map(async (path, index) => {
+    const blob = await (await fetch(urlFileEprom(path))).blob();
+    return new File([blob], path.split("/").pop() || `foto-${index + 1}.jpg`, { type: blob.type || "image/jpeg" });
+  }));
 }
 
 export function FatigueTestForm({ projectId, projectName, vendorName, onSaved }: { projectId: number; projectName: string; vendorName: string; onSaved: () => void }) {
-  const [awal] = useState(() => bacaDraft(projectId));
-  const [isian, setIsian] = useState<Isian>(() => awal ?? isianKosong());
+  const [isian, setIsian] = useState<Isian>(isianKosong);
   const [fotoKegiatan, setFotoKegiatan] = useState<File[]>([]);
   const [fotoAbsensi, setFotoAbsensi] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
+  const [memuatDraft, setMemuatDraft] = useState(true);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState(awal ? "Draft sebelumnya dimuat (foto perlu dipilih ulang)." : "");
+  const [info, setInfo] = useState("");
+
+  // Lanjutkan draft tersimpan di server (isian + foto) bila ada.
+  useEffect(() => {
+    let aktif = true;
+    epromApi.safetyMeeting.ambilDraftFatigue(projectId)
+      .then(async ({ draft }) => {
+        if (!draft || !aktif) return;
+        setIsian({ ...isianKosong(), ...(draft.formData as Partial<Isian>) });
+        const [kegiatan, absensi] = await Promise.all([fotoDariServer(draft.fotoPaths?.kegiatan), fotoDariServer(draft.fotoPaths?.absensi)]);
+        if (!aktif) return;
+        setFotoKegiatan(kegiatan);
+        setFotoAbsensi(absensi);
+        setInfo(`Draft tersimpan ${formatWaktuWITA(draft.updatedAt)} dimuat, termasuk ${kegiatan.length + absensi.length} foto.`);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (aktif) setMemuatDraft(false); });
+    return () => { aktif = false; };
+  }, [projectId]);
 
   const total = Number(isian.jumlahDiperiksa) || 0;
   const jumlah = Number(isian.jumlahTemuan) || 0;
@@ -54,13 +70,16 @@ export function FatigueTestForm({ projectId, projectName, vendorName, onSaved }:
   const ubahTemuan = (index: number, patch: Partial<Temuan>) =>
     setIsian((v) => ({ ...v, temuan: v.temuan.map((t, i) => (i === index ? { ...t, ...patch } : t)) }));
 
-  function simpanDraft() {
+  async function simpanDraft() {
+    setError(""); setInfo("");
+    setSaving(true);
     try {
-      window.localStorage.setItem(kunciDraft(projectId), JSON.stringify(isian));
-      setInfo("Draft tersimpan di browser ini (tanpa foto).");
-      setError("");
-    } catch {
-      setError("Penyimpanan browser penuh atau tidak tersedia.");
+      await epromApi.safetyMeeting.simpanDraftFatigue(projectId, isian, fotoKegiatan, fotoAbsensi);
+      setInfo(`Draft tersimpan di server, termasuk ${fotoKegiatan.length + fotoAbsensi.length} foto. Bisa dilanjutkan kapan saja, juga dari perangkat lain.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menyimpan draft");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -79,7 +98,6 @@ export function FatigueTestForm({ projectId, projectName, vendorName, onSaved }:
     setSaving(true);
     try {
       await epromApi.safetyMeeting.buatFatigueForm(projectId, { ...isian, jumlahDiperiksa: total, jumlahTemuan: jumlah }, fotoKegiatan, fotoAbsensi);
-      try { window.localStorage.removeItem(kunciDraft(projectId)); } catch { /* abaikan */ }
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim laporan");
@@ -172,7 +190,7 @@ export function FatigueTestForm({ projectId, projectName, vendorName, onSaved }:
       {info && <p className={styles.info}>{info}</p>}
       {error && <p className={styles.error}>{error}</p>}
       <div className={styles.footer}>
-        <button type="button" className={styles.secondary} onClick={simpanDraft} disabled={saving}>Simpan Draft</button>
+        <button type="button" className={styles.secondary} onClick={() => void simpanDraft()} disabled={saving || memuatDraft}>{memuatDraft ? "Memuat draft..." : "Simpan Draft"}</button>
         <button type="button" className={styles.primary} onClick={() => void submit()} disabled={saving}>{saving ? "Mengirim & membuat PDF..." : "Submit Laporan"}</button>
       </div>
     </div>

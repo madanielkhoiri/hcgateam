@@ -2619,6 +2619,22 @@ enum EpromSafetyMeetingType {
   IZIN_KERJA_KHUSUS
 }
 
+/// Draft form digital e-ProM per akun (mis. Fatigue Test), termasuk foto,
+/// supaya isian & foto tidak hilang sebelum laporan di-submit.
+model EpromFormDraft {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  jenis     String
+  userId    Int      @map("user_id")
+  formData  Json     @map("form_data")
+  /// { kategori: [path foto] } - mis. { kegiatan: [...], absensi: [...] }
+  fotoPaths Json     @default("{}") @map("foto_paths")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([projectId, jenis, userId])
+  @@map("eprom_form_draft")
+}
+
 model EpromSafetyMeetingFile {
   id               Int                    @id @default(autoincrement())
   projectId        Int                    @map("project_id")

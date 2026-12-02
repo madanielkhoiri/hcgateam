@@ -209,7 +209,7 @@ export class EpromSafetyMeetingService {
       const pdf = await this.reportPdf.fatigueTest(formData, project, fotoKegiatan.map((f) => f.buffer), fotoAbsensi.map((f) => f.buffer));
       const originalFileName = `Fatigue-Test-${formData.tanggal}.pdf`;
       fileUrl = this.file.simpanBuffer(pdf, originalFileName, folder);
-      return await this.prisma.epromSafetyMeetingFile.create({
+      const laporan = await this.prisma.epromSafetyMeetingFile.create({
         data: {
           projectId,
           tipe: EpromSafetyMeetingType.FATIGUE_TEST,
@@ -220,11 +220,69 @@ export class EpromSafetyMeetingService {
         },
         include: { uploadedBy: { select: { id: true, name: true } } },
       });
+      // Laporan sudah terkirim: draft (beserta fotonya) tidak dibutuhkan lagi.
+      await this.hapusDraftFatigue(aktor, projectId).catch(() => undefined);
+      return laporan;
     } catch (error) {
       [...pathKegiatan, ...pathAbsensi].forEach((path) => this.file.hapus(path));
       if (fileUrl) this.file.hapus(fileUrl);
       throw error;
     }
+  }
+
+  // ==================================================
+  // Draft Fatigue Test di server (per akun & project), termasuk foto.
+  // ==================================================
+
+  private draftWhere(aktor: AktorEprom, projectId: number) {
+    return { projectId_jenis_userId: { projectId, jenis: 'fatigue-test', userId: aktor.id } };
+  }
+
+  private pathFotoDraft(fotoPaths: unknown): string[] {
+    const data = (fotoPaths ?? {}) as Record<string, unknown>;
+    return Object.values(data).flatMap((daftar) => (Array.isArray(daftar) ? daftar.filter((p): p is string => typeof p === 'string') : []));
+  }
+
+  async ambilDraftFatigue(aktor: AktorEprom, projectId: number) {
+    await this.akses.wajibAksesMenuProject(aktor, projectId, 'fatigue-test');
+    // Selalu objek (draft bisa null) supaya respons tidak kosong.
+    return { draft: await this.prisma.epromFormDraft.findUnique({ where: this.draftWhere(aktor, projectId) }) };
+  }
+
+  /**
+   * Simpan draft: isian + SEMUA foto yang sedang dipilih (foto lama diganti
+   * set foto yang dikirim). Validasi lengkap baru dilakukan saat submit.
+   */
+  async simpanDraftFatigue(aktor: AktorEprom, projectId: number, formDataRaw: string, kegiatan: Express.Multer.File[] = [], absensi: Express.Multer.File[] = []) {
+    await this.akses.wajibAksesMenuProject(aktor, projectId, 'fatigue-test');
+    let formData: any;
+    try { formData = JSON.parse(formDataRaw || '{}'); } catch { throw new BadRequestException('Data draft tidak valid'); }
+    if (kegiatan.length > 10 || absensi.length > 10) throw new BadRequestException('Maksimal 10 foto per kategori');
+    const lama = await this.prisma.epromFormDraft.findUnique({ where: this.draftWhere(aktor, projectId) });
+    const folder = `project/${projectId}/safety-meeting/fatigue-test/draft/${aktor.id}`;
+    const baru = { kegiatan: [] as string[], absensi: [] as string[] };
+    try {
+      for (const foto of kegiatan) baru.kegiatan.push(this.file.simpanDokumen(foto, folder));
+      for (const foto of absensi) baru.absensi.push(this.file.simpanDokumen(foto, folder));
+      const hasil = await this.prisma.epromFormDraft.upsert({
+        where: this.draftWhere(aktor, projectId),
+        create: { projectId, jenis: 'fatigue-test', userId: aktor.id, formData, fotoPaths: baru },
+        update: { formData, fotoPaths: baru },
+      });
+      if (lama) this.pathFotoDraft(lama.fotoPaths).forEach((path) => this.file.hapus(path));
+      return hasil;
+    } catch (error) {
+      [...baru.kegiatan, ...baru.absensi].forEach((path) => this.file.hapus(path));
+      throw error;
+    }
+  }
+
+  async hapusDraftFatigue(aktor: AktorEprom, projectId: number) {
+    const lama = await this.prisma.epromFormDraft.findUnique({ where: this.draftWhere(aktor, projectId) });
+    if (!lama) return { message: 'Tidak ada draft' };
+    await this.prisma.epromFormDraft.delete({ where: { id: lama.id } });
+    this.pathFotoDraft(lama.fotoPaths).forEach((path) => this.file.hapus(path));
+    return { message: 'Draft dihapus' };
   }
 
   validasiTipe(tipe: string): TipeSafetyMeeting {
