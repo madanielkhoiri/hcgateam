@@ -56,6 +56,19 @@ describe('EpromEvaluasiVendorService - format Revisi 16', () => {
     expect(hasil.vendors[0].score).toBeCloseTo(98, 5);
   });
 
+  it('vendor yang belum memasukkan SPH tidak menahan nilai harga & durasi vendor lain', async () => {
+    const hasil = await service({
+      id: 1, namaTender: 'Tender', jenisTender: 'VENDOR', evaluasiConfig: {}, sph: [],
+      undangan: [{ vendorId: 1, vendor: { id: 1, namaVendor: 'PT A' } }, { vendorId: 2, vendor: { id: 2, namaVendor: 'PT Tanpa SPH' } }],
+      evaluasiVendor: [
+        { vendorId: 1, evaluasiData: complete, dokumenAdminFiles: [], dokumenHseFiles: [] },
+        { vendorId: 2, evaluasiData: { response: 'ikut', sphRounds: [{ value: undefined, verification: 'pending' }] }, dokumenAdminFiles: [], dokumenHseFiles: [] },
+      ],
+    }).daftar(1);
+    const a = hasil.vendors.find((v: any) => v.vendorId === 1);
+    expect(a).toMatchObject({ eligible: true, score: 100 });
+  });
+
   it('menolak evaluasi untuk tender internal', async () => {
     await expect(service({ id: 1, jenisTender: 'INTERNAL' }).daftar(1)).rejects.toBeInstanceOf(BadRequestException);
   });

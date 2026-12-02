@@ -64,6 +64,13 @@ const normalizeEvaluation = (
 const KUNCI_BERSAMA = ["invitationDate", "responseDate", "response", "sphRounds", "finalSph", "durationDays", "manpowerOffered", "localWorkers", "nonLocalWorkers"] as const;
 /** Nilai pribadi milik tiap penilai (Bagian C & D, rekomendasi). */
 const KUNCI_PRIBADI = ["adminScore", "hseScore", "presentation", "presentationNotes", "recommendationStatus", "decisionNotes"] as const;
+/**
+ * Vendor dianggap MENAWAR bila tidak ditandai "Tidak ikut" dan sudah memasukkan
+ * nilai SPH. Hanya vendor yang menawar yang dibandingkan harga & durasinya;
+ * vendor yang belum memasukkan SPH sama sekali tidak menahan vendor lain.
+ */
+const menawar = (d: TenderEvaluationData) =>
+  d.response !== "tidak" && (d.sphRounds || []).some((r) => Number(r.value) > 0);
 const samaPersis = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** Sama dengan syarat finalisasi di server: nilai C (2) dan D (semua pertanyaan) 1..10. */
 const nilaiCdLengkap = (d: TenderEvaluationData) =>
@@ -365,10 +372,7 @@ export function TenderEvaluationForm({
   };
   const results = useMemo(() => {
     if (!report) return [];
-    const participants = report.vendors.filter((v) => {
-      const draft = mergeDraft(v);
-      return draft.response !== "tidak";
-    });
+    const participants = report.vendors.filter((v) => menawar(mergeDraft(v)));
     const priceDurationReady = participants.length > 0 && participants.every((v) => {
       const draft = mergeDraft(v);
       return finalPrice(draft) !== null && Number(draft.durationDays) > 0;
@@ -438,8 +442,9 @@ export function TenderEvaluationForm({
   }, [report, selected, data, config, drafts]);
   // Kenapa Nilai Harga & Durasi belum keluar: nilai relatif ini baru dihitung
   // setelah SEMUA vendor peserta lengkap. Sebutkan vendor & kekurangannya.
+  const tanpaSph = results.filter((r) => r.data.response !== "tidak" && !menawar(r.data));
   const penghambatHarga = results
-    .filter((r) => r.data.response !== "tidak")
+    .filter((r) => menawar(r.data))
     .map((r) => {
       const d = r.data;
       const last = (d.sphRounds || []).at(-1);
@@ -598,7 +603,8 @@ export function TenderEvaluationForm({
     if (chosen.data.response === "tidak") return setError("Vendor yang tidak mengikuti tender tidak dapat ditetapkan sebagai pemenang.");
     if (finalPrice(chosen.data) === null || Number(chosen.data.durationDays) <= 0) return setError("Vendor terpilih wajib memiliki SPH sah dan durasi pekerjaan.");
     if (!String(decision.approver || "").trim()) return setError("Nama penetap / pemberi persetujuan wajib diisi.");
-    const peserta = results.filter((r) => r.data.response !== "tidak");
+    // Vendor yang tidak menawar (tanpa SPH) tidak wajib punya nilai lengkap.
+    const peserta = results.filter((r) => menawar(r.data));
     if (!peserta.length || !peserta.every((r) => r.score !== null))
       return setError("Finalisasi menunggu seluruh peserta yang ikut tender memiliki nilai lengkap C, D, Harga, dan Durasi. Dokumen upload tidak wajib.");
     const top = results.find((r) => r.score !== null);
@@ -834,7 +840,7 @@ export function TenderEvaluationForm({
                 ],
                 [
                   "Harga & durasi",
-                  results.filter((r) => r.data.response !== "tidak").every((r) => r.price !== null && Number(r.data.durationDays) > 0) ? "Sudah dibandingkan" : "Menunggu semua vendor",
+                  results.filter((r) => menawar(r.data)).length > 0 && penghambatHarga.length === 0 ? "Sudah dibandingkan" : "Menunggu vendor lain",
                 ],
                 ["Ranking lengkap", qualified.length],
               ].map(([l, v]) => (
@@ -865,6 +871,12 @@ export function TenderEvaluationForm({
                   ))}
                 </ul>
                 Vendor yang memang tidak ikut tender: pilih <b>&quot;Tidak ikut&quot;</b> di tab A. Vendor itu tidak akan menahan penilaian vendor lain.
+              </div>
+            )}
+            {tanpaSph.length > 0 && (
+              <div style={{ padding: "10px 14px", background: "#f5f8fd", border: "1px solid #d9e3f0", borderRadius: 12, fontSize: 12.5, margin: "8px 0 12px", color: "#3d5574", lineHeight: 1.5 }}>
+                <b>Tidak ikut dibandingkan (belum memasukkan SPH):</b> {tanpaSph.map((r) => r.namaVendor).join(", ")}.
+                {" "}Vendor ini tidak menahan penilaian harga &amp; durasi vendor lain. Bila nanti SPH-nya diisi, vendor otomatis ikut dibandingkan.
               </div>
             )}
             <h3>Ranking Otomatis Vendor</h3>

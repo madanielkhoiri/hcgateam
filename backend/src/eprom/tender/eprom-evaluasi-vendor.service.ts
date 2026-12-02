@@ -45,7 +45,10 @@ function aggregatePersonal(rows: Array<{ data: unknown }>): Data {
 
 function calculate(rows: any[], config: Data) {
   const price = (d: Data) => { const rounds = Array.isArray(d.sphRounds) ? d.sphRounds : []; const last = rounds.at(-1); return last?.verification === 'yes' && n(last?.value) > 0 ? n(last.value) : 0; };
-  const participants = rows.filter((r) => ((r.evaluasi?.evaluasiData ?? {}) as Data).response !== 'tidak');
+  // Hanya vendor yang MENAWAR (tidak "Tidak ikut" dan sudah memasukkan nilai SPH)
+  // yang dibandingkan; vendor tanpa SPH tidak menahan nilai harga/durasi vendor lain.
+  const menawar = (d: Data) => d.response !== 'tidak' && (Array.isArray(d.sphRounds) ? d.sphRounds : []).some((r: Data) => n(r?.value) > 0);
+  const participants = rows.filter((r) => menawar((r.evaluasi?.evaluasiData ?? {}) as Data));
   const priceDurationReady = participants.length > 0 && participants.every((r) => { const d = (r.evaluasi?.evaluasiData ?? {}) as Data; return price(d) > 0 && n(d.durationDays) > 0; });
   const eligible = participants.filter((r) => { const d = (r.evaluasi?.evaluasiData ?? {}) as Data; return price(d) > 0 && n(d.durationDays) > 0; });
   const minPrice = priceDurationReady ? Math.min(...eligible.map((r) => price(r.evaluasi.evaluasiData as Data)), Infinity) : Infinity;
