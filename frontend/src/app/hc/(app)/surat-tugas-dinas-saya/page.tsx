@@ -3,9 +3,11 @@
 import {
   CalendarDays,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileCheck2,
   MapPin,
+  RefreshCw,
   WalletCards,
   X,
 } from "lucide-react";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/surat-tugas-dinas-karyawan-api";
 
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
+import { Badge, KartuKpi, KepalaHalaman, Panel, Pesan, adminStyles, rentangPendek } from "@/components/deklarasi-ui/admin-ui";
 const formatRupiah = (nilai: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(nilai)}`;
 
@@ -84,123 +87,120 @@ export default function SuratTugasDinasSayaPage() {
     }
   }
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <header className="rounded-3xl bg-gradient-to-br from-[#075fd8] to-[#074bb3] p-6 text-white shadow-xl shadow-blue-200/60 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-blue-100">
-              Deklarasi Dinas Karyawan
-            </p>
-            <h1 className="mt-2 text-2xl font-black sm:text-3xl">
-              Surat Tugas Dinas Saya
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-blue-100">
-              Periksa STD yang sudah disetujui lengkap dan konfirmasikan penerimaan advance Anda.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/20 bg-white/10 px-5 py-4 text-center backdrop-blur">
-            <div className="text-3xl font-black">{jumlahMenunggu}</div>
-            <div className="text-xs font-bold text-blue-100">
-              Menunggu Konfirmasi
-            </div>
-          </div>
-        </div>
-      </header>
+  const s = adminStyles;
+  const totalAdvance = daftar.reduce((total, item) => total + Number(item.nominalAdvance || 0), 0);
 
-      {galat ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-          {galat}
-        </div>
-      ) : null}
+  return (
+    <div className={s.halaman}>
+      <KepalaHalaman
+        crumb="Deklarasi Dinas / Surat Tugas Dinas"
+        judul="Surat Tugas Dinas Saya"
+        sub="Periksa STD yang sudah disetujui lengkap dan konfirmasikan penerimaan advance Anda."
+      />
+
+      {galat ? <Pesan jenis="galat">{galat}</Pesan> : null}
+
+      <div className={s.barisKpi}>
+        <KartuKpi
+          label="Total STD"
+          nilai={daftar.length}
+          ket="Sudah disetujui SH & PJO"
+          ikon={<FileCheck2 aria-hidden="true" />}
+          nada="abu"
+        />
+        <KartuKpi
+          label="Menunggu konfirmasi"
+          nilai={jumlahMenunggu}
+          ket="Perlu Anda setujui"
+          ikon={<Clock aria-hidden="true" />}
+          nada={jumlahMenunggu > 0 ? "kuning" : "hijau"}
+        />
+        <KartuKpi
+          label="Total advance"
+          nilai={formatRupiah(totalAdvance)}
+          ket="Dari semua STD"
+          ikon={<WalletCards aria-hidden="true" />}
+          nada="biru"
+        />
+      </div>
 
       {memuat ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center font-semibold text-slate-500">
+        <div className={s.kosong}>
+          <RefreshCw className={s.putar} aria-hidden="true" />
           Memuat Surat Tugas Dinas...
         </div>
       ) : daftar.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <FileCheck2 className="mx-auto h-12 w-12 text-slate-300" />
-          <h2 className="mt-4 text-lg font-black text-slate-800">
-            Belum ada Surat Tugas Dinas
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
+        <Panel>
+          <div className={s.kosong}>
+            <FileCheck2 aria-hidden="true" />
+            <strong>Belum ada Surat Tugas Dinas</strong>
             Surat Tugas Dinas yang sudah disetujui SH dan PJO akan muncul di sini.
-          </p>
-        </div>
+          </div>
+        </Panel>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {daftar.map((item) => {
             const sudahKonfirmasi = Boolean(item.advanceDikonfirmasiPada);
+            const fileStd = item.surat.suratTugasAsal?.filePdf ?? item.surat.filePdf;
             return (
               <article
                 key={item.id}
-                className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                className="flex flex-col gap-4 rounded-2xl border border-[#d3dce7] bg-[#f3f6fa] p-4 text-[#172235] md:p-5"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-wider text-blue-600">
-                      {item.surat.nomor}
-                    </p>
-                    <h2 className="mt-1 text-lg font-black text-slate-900">
-                      {item.surat.keteranganTugas}
-                    </h2>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-black tracking-wide text-[#2457a8]">{item.surat.nomor}</p>
+                    <h2 className="mt-1 text-base font-black leading-snug md:text-lg">{item.surat.keteranganTugas}</h2>
                   </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-black ${
-                      sudahKonfirmasi
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-amber-100 text-amber-700"
-                    }`}
-                  >
-                    {sudahKonfirmasi ? "Sudah Disetujui" : "Perlu Disetujui"}
-                  </span>
+                  <Badge nada={sudahKonfirmasi ? "hijau" : "kuning"}>
+                    {sudahKonfirmasi ? "Sudah disetujui" : "Perlu disetujui"}
+                  </Badge>
                 </div>
 
-                <div className="mt-5 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
-                  <div className="flex gap-2 rounded-xl bg-slate-50 p-3">
-                    <MapPin className="h-5 w-5 shrink-0 text-blue-600" />
-                    <span>{item.surat.tujuanLokasi}</span>
+                <div className="grid gap-2 text-sm text-[#2a3a52] sm:grid-cols-2">
+                  <div className="flex items-start gap-2 rounded-xl bg-[#edf1f6] p-3">
+                    <MapPin className="h-4 w-4 shrink-0 text-[#2457a8]" />
+                    <span className="font-semibold">{item.surat.tujuanLokasi}</span>
                   </div>
-                  <div className="flex gap-2 rounded-xl bg-slate-50 p-3">
-                    <CalendarDays className="h-5 w-5 shrink-0 text-blue-600" />
-                    <span>
-                      {formatTanggal(item.surat.tanggalMulai)} -{" "}
-                      {formatTanggal(item.surat.tanggalSelesai)}
+                  <div className="flex items-start gap-2 rounded-xl bg-[#edf1f6] p-3">
+                    <CalendarDays className="h-4 w-4 shrink-0 text-[#2457a8]" />
+                    <span className="font-semibold">
+                      {rentangPendek(item.surat.tanggalMulai, item.surat.tanggalSelesai)}
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between rounded-2xl bg-blue-50 p-4">
-                  <div className="flex items-center gap-3">
-                    <WalletCards className="h-6 w-6 text-blue-600" />
-                    <div>
-                      <div className="text-xs font-bold text-blue-600">Total Advance Anda</div>
-                      <div className="text-xl font-black text-blue-950">{formatRupiah(item.nominalAdvance)}</div>
-                    </div>
+                <div className="flex items-center gap-3 rounded-xl bg-[#1d3456] p-4 text-[#eef3fa]">
+                  <WalletCards className="h-6 w-6 shrink-0 text-[#a9bad3]" />
+                  <div>
+                    <div className="text-xs font-bold text-[#a9bad3]">Total advance Anda</div>
+                    <div className="text-xl font-black">{formatRupiah(item.nominalAdvance)}</div>
                   </div>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {(item.surat.suratTugasAsal?.filePdf || item.surat.filePdf) ? (
+                <div className="flex flex-wrap gap-2">
+                  {fileStd ? (
                     <a
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
-                      href={suratTugasKaryawanApi.urlPdf(
-                        item.surat.suratTugasAsal?.filePdf ?? item.surat.filePdf!,
-                      )}
+                      className={s.tombolSekunder}
+                      href={suratTugasKaryawanApi.urlPdf(fileStd)}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <ExternalLink size={15} /> STD
+                      <ExternalLink aria-hidden="true" /> Lihat STD
                     </a>
                   ) : null}
                   {item.advanceFilePdf ? (
-                    <a className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700" href={suratTugasKaryawanApi.urlPdf(item.advanceFilePdf)} target="_blank" rel="noreferrer">
-                      <ExternalLink size={15} /> Berita Acara Advance
+                    <a
+                      className={s.tombol}
+                      href={suratTugasKaryawanApi.urlPdf(item.advanceFilePdf)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink aria-hidden="true" /> Berita Acara Advance
                     </a>
                   ) : (
-                    <button type="button" onClick={() => setPopup(item)} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-white hover:bg-amber-600">
-                      Periksa &amp; Setujui
+                    <button type="button" onClick={() => setPopup(item)} className={s.tombol}>
+                      <CheckCircle2 aria-hidden="true" /> Periksa &amp; setujui
                     </button>
                   )}
                 </div>
@@ -211,66 +211,48 @@ export default function SuratTugasDinasSayaPage() {
       )}
 
       {popup ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <div className="sticky top-0 flex items-start justify-between border-b border-slate-200 bg-white px-6 py-5">
+        <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-[#0f1a2b]/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[#f3f6fa] text-[#172235] shadow-2xl sm:rounded-3xl">
+            <div className="sticky top-0 flex items-start justify-between gap-3 border-b border-[#d3dce7] bg-[#f3f6fa] px-5 py-4 md:px-6">
               <div>
-                <p className="text-xs font-black uppercase tracking-wider text-blue-600">
-                  Konfirmasi Karyawan
-                </p>
-                <h2 className="mt-1 text-xl font-black text-slate-900">
-                  Berita Acara Pengambilan Advance
-                </h2>
+                <p className="text-xs font-black text-[#2457a8]">Konfirmasi karyawan</p>
+                <h2 className="mt-1 text-lg font-black md:text-xl">Berita Acara Pengambilan Advance</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setPopup(null)}
                 disabled={detikPemberitahuan > 0 || memproses}
-                className="rounded-full p-2 text-slate-500 hover:bg-slate-100"
+                className="rounded-full p-2 text-[#4b5b72] hover:bg-[#dde5ee] disabled:opacity-40"
                 aria-label="Tutup"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div className="space-y-5 p-6">
-              <div className="grid gap-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+            <div className="space-y-4 p-5 md:p-6">
+              <div className="grid gap-3 rounded-xl bg-[#edf1f6] p-4 text-sm sm:grid-cols-2">
                 <div>
-                  <div className="text-xs font-bold text-slate-500">
-                    Kegiatan
-                  </div>
-                  <div className="mt-1 font-black text-slate-900">
-                    {popup.surat.keteranganTugas}
-                  </div>
+                  <div className="text-xs font-bold text-[#4b5b72]">Kegiatan</div>
+                  <div className="mt-1 font-black">{popup.surat.keteranganTugas}</div>
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-500">
-                    Nomor STD
-                  </div>
-                  <div className="mt-1 font-black text-slate-900">
-                    {popup.surat.nomor}
-                  </div>
+                  <div className="text-xs font-bold text-[#4b5b72]">Nomor STD</div>
+                  <div className="mt-1 font-black">{popup.surat.nomor}</div>
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-500">
-                    Nominal Advance
-                  </div>
-                  <div className="mt-1 text-lg font-black text-blue-700">
-                    {formatRupiah(popup.nominalAdvance)}
-                  </div>
+                  <div className="text-xs font-bold text-[#4b5b72]">Nominal advance</div>
+                  <div className="mt-1 text-lg font-black text-[#2457a8]">{formatRupiah(popup.nominalAdvance)}</div>
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-500">
-                    Tanggal Berakhir
-                  </div>
-                  <div className="mt-1 font-black text-slate-900">
-                    {formatTanggal(popup.surat.tanggalSelesai)}
-                  </div>
+                  <div className="text-xs font-bold text-[#4b5b72]">Tanggal berakhir</div>
+                  <div className="mt-1 font-black">{formatTanggal(popup.surat.tanggalSelesai)}</div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-                <p className="font-black">Dengan menyetujui, saya menyatakan akan melakukan deklarasi advance (Uang Muka) yang saya terima dengan ketentuan:</p>
+              <div className="rounded-xl border border-[#dccb9c] bg-[#ecdfbf] p-4 text-sm leading-6 text-[#4a3200]">
+                <p className="font-black">
+                  Dengan menyetujui, saya menyatakan akan melakukan deklarasi advance (Uang Muka) yang saya terima dengan ketentuan:
+                </p>
                 <ol className="mt-2 list-decimal space-y-1 pl-5">
                   <li>Melampirkan bukti transaksi asli atau jika tidak ada wajib membuat nota yang ditandatangani oleh pimpinan departemen.</li>
                   <li>Deklarasi diajukan maksimal 7 hari setelah tanggal berakhir kegiatan.</li>
@@ -282,7 +264,7 @@ export default function SuratTugasDinasSayaPage() {
                 type="button"
                 disabled={memproses}
                 onClick={() => void konfirmasi()}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3.5 font-black text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2457a8] px-5 py-3.5 font-black text-[#eef3fa] hover:bg-[#1d4a91] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <CheckCircle2 size={20} />
                 {memproses

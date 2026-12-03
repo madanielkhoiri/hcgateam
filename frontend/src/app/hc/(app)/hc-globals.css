@@ -59,9 +59,11 @@ body {
  font-family: var(--font-nunito), Arial, Helvetica, sans-serif;
 }
 
-button,
-input {
- font: inherit;
+@layer base {
+ button,
+ input {
+  font: inherit;
+ }
 }
 /* <--- end ---> */
 
