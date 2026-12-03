@@ -1,144 +1,118 @@
 "use client";
 import "../(app)/hc-globals.css";
 
-
 import {
  BarChart3,
  ClipboardList,
+ Database,
  FileText,
  Home,
  LayoutDashboard,
 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { ModuleShell, type ModuleShellMenuItem } from "@/components/module-shell/module-shell";
+import { adminStyles } from "./_ui/admin-ui";
 
-const MENU_ADMIN_DEKLARASI: ModuleShellMenuItem[] = [
- { label: "Dashboard", href: "/hc/admin/dashboard", initial: "DB" },
- { label: "Beranda", href: "/hc/admin", initial: "BR", exact: true },
- { label: "Pengajuan", href: "/hc/admin/pengajuan", initial: "PJ" },
- { label: "Data Deklarasi", href: "/hc/admin/deklarasi", initial: "DD" },
- { label: "Laporan", href: "/hc/admin/laporan", initial: "LP" },
- { label: "Database Settlement", href: "/hc/admin/database-settlement", initial: "DS" },
-];
-
-/* <--- layout admin dengan menu input saldo diganti pengajuan ---> */
+/* <--- layout admin deklarasi dinas: tema navy, menu berkelompok, dan
+ angka tugas di menu (deklarasi menunggu verifikasi & pengajuan yang
+ perlu ditindaklanjuti FA) ---> */
 
 type LayoutAdminProps = {
  children: ReactNode;
 };
 
-export default function LayoutAdmin({ children }: LayoutAdminProps) {
- const router = useRouter();
- const pathname = usePathname();
+const ambilToken = () =>
+ localStorage.getItem("hcga_access_token") ||
+ sessionStorage.getItem("hcga_access_token") ||
+ localStorage.getItem("token") ||
+ localStorage.getItem("access_token") ||
+ "";
 
- const apakahAktif = (path: string) => {
- if (path === "/hc/admin") {
- return pathname === "/hc/admin";
+const ambilRole = () => {
+ try {
+  const data = localStorage.getItem("hcga_user") || sessionStorage.getItem("hcga_user");
+  return data ? String(JSON.parse(data)?.role || "") : "";
+ } catch {
+  return "";
  }
+};
 
- return pathname.startsWith(path);
- };
+export default function LayoutAdmin({ children }: LayoutAdminProps) {
+ const pathname = usePathname();
+ const [jumlah, setJumlah] = useState({ deklarasi: 0, pengajuan: 0 });
 
- const menuBawahAdmin = [
- {
- judul: "Dashboard",
- path: "/hc/admin/dashboard",
- icon: <LayoutDashboard className="h-5 w-5" />,
- aktif: apakahAktif("/hc/admin/dashboard"),
- aksi: () => router.push("/hc/admin/dashboard"),
- },
- {
- judul: "Beranda",
- path: "/hc/admin",
- icon: <Home className="h-5 w-5" />,
- aktif: pathname === "/hc/admin",
- aksi: () => router.push("/hc/admin"),
- },
- {
- judul: "Pengajuan",
- path: "/hc/admin/pengajuan",
- icon: <FileText className="h-5 w-5" />,
- aktif: apakahAktif("/hc/admin/pengajuan") || apakahAktif("/hc/admin/saldo"),
- aksi: () => router.push("/hc/admin/pengajuan"),
- },
- {
- judul: "Data",
- path: "/hc/admin/deklarasi",
- icon: <ClipboardList className="h-5 w-5" />,
- aktif: apakahAktif("/hc/admin/deklarasi"),
- aksi: () => router.push("/hc/admin/deklarasi"),
- },
- {
- judul: "Laporan",
- path: "/hc/admin/laporan",
- icon: <BarChart3 className="h-5 w-5" />,
- aktif: apakahAktif("/hc/admin/laporan"),
- aksi: () => router.push("/hc/admin/laporan"),
- },
+ useEffect(() => {
+  const token = ambilToken();
+  if (!token) return;
+  const apiUrl = process.env.NEXT_PUBLIC_DEKLARASI_API_URL || "http://localhost:3001/api";
+  const headers = { Authorization: `Bearer ${token}` };
+  const apakahFa = ambilRole() === "FA";
+  let batal = false;
+
+  void (async () => {
+   const [ringkasan, pengajuan] = await Promise.all([
+    fetch(`${apiUrl}/deklarasi/admin/ringkasan`, { headers })
+     .then((r) => (r.ok ? r.json() : null))
+     .catch(() => null),
+    apakahFa
+     ? fetch(`${apiUrl}/pengajuan`, { headers })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+     : Promise.resolve(null),
+   ]);
+   if (batal) return;
+   setJumlah({
+    deklarasi: Number(ringkasan?.total_diajukan) || 0,
+    pengajuan: Array.isArray(pengajuan)
+     ? pengajuan.filter(
+        (p: { status_pengajuan?: string }) =>
+         p.status_pengajuan === "DIAJUKAN" || p.status_pengajuan === "MENUNGGU_TRANSFER",
+       ).length
+     : 0,
+   });
+  })();
+
+  return () => {
+   batal = true;
+  };
+ }, [pathname]);
+
+ const menu: ModuleShellMenuItem[] = [
+  { label: "Dashboard", href: "/hc/admin/dashboard", initial: "DB", icon: <LayoutDashboard />, group: "Utama" },
+  { label: "Beranda", href: "/hc/admin", initial: "BR", exact: true, icon: <Home />, group: "Utama" },
+  { label: "Pengajuan", href: "/hc/admin/pengajuan", initial: "PJ", icon: <FileText />, group: "Transaksi", count: jumlah.pengajuan },
+  { label: "Data Deklarasi", href: "/hc/admin/deklarasi", initial: "DD", icon: <ClipboardList />, group: "Transaksi", count: jumlah.deklarasi },
+  { label: "Laporan", href: "/hc/admin/laporan", initial: "LP", icon: <BarChart3 />, group: "Laporan" },
+  { label: "Database Settlement", href: "/hc/admin/database-settlement", initial: "DS", icon: <Database />, group: "Laporan" },
  ];
 
  return (
- <>
- <ModuleShell
-  title="Deklarasi Dinas"
-  subtitle="Admin / HC"
-  deptBadge={{ text: "HC", color: "#0868f6", soft: "#eaf2ff" }}
-  menuItems={MENU_ADMIN_DEKLARASI}
-  backHref="/hc"
-  backLabel="Kembali ke HC"
-  hideMobileNav
- >
-  {children}
- </ModuleShell>
+  <>
+   <ModuleShell
+    title="Deklarasi Dinas"
+    subtitle="Panel Admin"
+    deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
+    menuItems={menu}
+    backHref="/hc"
+    backLabel="Kembali ke HC"
+    tone="navy"
+   >
+    <div className={adminStyles.latarAdmin}>{children}</div>
+   </ModuleShell>
 
- <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[#d8e4f2] bg-white/95 px-3 pb-3 pt-2 shadow-[0_-10px_40px_rgba(15,23,42,0.12)] backdrop-blur md:hidden">
- <div className="mx-auto grid max-w-md grid-cols-5 items-end gap-1 rounded-[28px] bg-white">
- {menuBawahAdmin.map((menu) => (
- <button
- key={menu.judul}
- type="button"
- onClick={menu.aksi}
- className={`flex min-w-0 flex-col items-center justify-center rounded-2xl px-2 py-2 text-center transition ${
- menu.aktif
- ? "text-[#0868f6]"
- : "text-slate-500 hover:bg-[#eaf2ff] hover:text-[#0868f6]"
- }`}
- >
- <div
- className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
- menu.aktif
- ? "bg-[#0868f6] text-white shadow-lg shadow-[#cfe0fb]"
- : "bg-slate-50 text-slate-500"
- }`}
- >
- {menu.icon}
- </div>
+   <style jsx global>{`
+    @media (max-width: 767px) {
+     body {
+      overflow-x: hidden;
+     }
 
- <div
- className={`mt-1 truncate text-[11px] font-black ${
- menu.aktif ? "text-[#0868f6]" : "text-slate-500"
- }`}
- >
- {menu.judul}
- </div>
- </button>
- ))}
- </div>
- </nav>
-
- <style jsx global>{`
- @media (max-width: 767px) {
- body {
- overflow-x: hidden;
- }
-
- main {
- padding-bottom: 7.5rem !important;
- }
- }
- `}</style>
- </>
+     main {
+      padding-bottom: 7.5rem !important;
+     }
+    }
+   `}</style>
+  </>
  );
 }
 

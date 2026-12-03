@@ -1,26 +1,43 @@
 "use client";
 
 import {
- CalendarDays,
  CheckCircle2,
  ClipboardList,
+ Eye,
  FileText,
  Loader2,
+ Plus,
  RefreshCw,
  Search,
  Send,
  Trash2,
  UploadCloud,
  WalletCards,
- X,
  XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { compressImage } from "@/lib/compress-image";
 import { urlFileApi } from "@/lib/uploads-url";
 
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
+import {
+ Badge,
+ KartuKpi,
+ KepalaHalaman,
+ KepalaUrut,
+ Laci,
+ Medan,
+ Paginasi,
+ Panel,
+ Pesan,
+ adminStyles as s,
+ inisial,
+ rentangPendek,
+ tanggalPendek,
+ type Nada,
+ type Urutan,
+} from "../_ui/admin-ui";
 /* <--- halaman admin pengajuan STD/RAB dan approval FA ---> */
 
 type RolePengguna =
@@ -143,6 +160,24 @@ const formAwal: FormPengajuan = {
  file_rab: null,
 };
 
+const NADA_STATUS: Record<StatusPengajuan, Nada> = {
+ DIAJUKAN: "kuning",
+ DISETUJUI: "biru",
+ MENUNGGU_TRANSFER: "ungu",
+ SELESAI: "hijau",
+ DITOLAK: "merah",
+};
+
+const URUTAN_STATUS: Record<StatusPengajuan, number> = {
+ DIAJUKAN: 0,
+ MENUNGGU_TRANSFER: 1,
+ DISETUJUI: 2,
+ DITOLAK: 3,
+ SELESAI: 4,
+};
+
+type KunciUrut = "nama" | "tanggal" | "periode" | "nominal" | "status";
+
 const formBuktiTransferAwal: FormBuktiTransfer = {
  nominal_transfer: "",
  tanggal_transfer: new Date().toISOString().slice(0, 10),
@@ -198,7 +233,20 @@ export default function HalamanPengajuanAdmin() {
  );
  const [filterBulan, setFilterBulan] = useState("");
  const [filterTahun, setFilterTahun] = useState("");
- const [tampilkanForm, setTampilkanForm] = useState(true);
+ const [tampilkanForm, setTampilkanForm] = useState(false);
+ const [pengajuanDetail, setPengajuanDetail] = useState<DataPengajuan | null>(null);
+ const [urutan, setUrutan] = useState<Urutan<KunciUrut>>({ kunci: "tanggal", arah: "turun" });
+ const [halaman, setHalaman] = useState(1);
+ const [perHalaman, setPerHalaman] = useState(10);
+ const tutupDetail = useCallback(() => setPengajuanDetail(null), []);
+
+ // Tombol "Buat Pengajuan" di Beranda membuka halaman ini dengan ?buat=1.
+ useEffect(() => {
+  if (new URLSearchParams(window.location.search).get("buat") === "1") {
+   setTampilkanForm(true);
+   window.history.replaceState(null, "", window.location.pathname);
+  }
+ }, []);
 
  const apakahAdmin =
  roleLogin === "SUPER_ADMIN" ||
@@ -334,30 +382,6 @@ export default function HalamanPengajuanAdmin() {
  if (status === "MENUNGGU_TRANSFER") return "Menunggu Transfer";
  if (status === "SELESAI") return "Selesai";
  return status;
- };
-
- const warnaStatus = (status: string) => {
- if (status === "DIAJUKAN") {
- return "border-amber-100 bg-amber-50 text-amber-700";
- }
-
- if (status === "DISETUJUI") {
- return "border-blue-100 bg-blue-50 text-blue-700";
- }
-
- if (status === "MENUNGGU_TRANSFER") {
- return "border-purple-100 bg-purple-50 text-purple-700";
- }
-
- if (status === "SELESAI") {
- return "border-emerald-100 bg-emerald-50 text-emerald-700";
- }
-
- if (status === "DITOLAK") {
- return "border-red-100 bg-red-50 text-red-700";
- }
-
- return "border-slate-100 bg-slate-50 text-slate-700";
  };
 
  const ambilNamaFile = (pathFile: string | null | undefined) => {
@@ -893,6 +917,7 @@ export default function HalamanPengajuanAdmin() {
  );
 
  resetForm();
+ setTampilkanForm(false);
  await ambilData("refresh");
  } catch (error) {
  const pesan =
@@ -1180,907 +1205,783 @@ export default function HalamanPengajuanAdmin() {
  }
  };
 
+ const pengajuanDiurutkan = useMemo(() => {
+  const arah = urutan.arah === "naik" ? 1 : -1;
+  const nilai = (p: DataPengajuan): number | string => {
+   if (urutan.kunci === "nama") return p.nama_pengguna.toLocaleLowerCase("id-ID");
+   if (urutan.kunci === "nominal") return normalisasiAngka(p.nominal_transfer);
+   if (urutan.kunci === "status") return URUTAN_STATUS[p.status_pengajuan] ?? 9;
+   if (urutan.kunci === "periode") return new Date(p.tanggal_mulai || p.tanggal_pengajuan).getTime() || 0;
+   return new Date(p.tanggal_pengajuan).getTime() || 0;
+  };
+  return [...daftarPengajuanTersaring].sort((a, b) => {
+   const x = nilai(a);
+   const y = nilai(b);
+   return (x < y ? -1 : x > y ? 1 : 0) * arah || b.id - a.id;
+  });
+ }, [daftarPengajuanTersaring, urutan]);
+
+ const halamanAktif = Math.min(halaman, Math.max(1, Math.ceil(pengajuanDiurutkan.length / perHalaman)));
+ const pengajuanHalamanIni = pengajuanDiurutkan.slice((halamanAktif - 1) * perHalaman, halamanAktif * perHalaman);
+
+ const jumlahPerStatus = useMemo(() => {
+  const hasil: Record<string, number> = { SEMUA: daftarPengajuan.length };
+  daftarPengajuan.forEach((p) => {
+   hasil[p.status_pengajuan] = (hasil[p.status_pengajuan] || 0) + 1;
+  });
+  return hasil;
+ }, [daftarPengajuan]);
+
+ const keteranganStatus = (p: DataPengajuan) => {
+  switch (p.status_pengajuan) {
+   case "DIAJUKAN":
+    return apakahFa ? "Perlu direview" : "Menunggu review FA";
+   case "DISETUJUI":
+    return "Diteruskan ke FA";
+   case "MENUNGGU_TRANSFER":
+    return apakahFa ? "Upload bukti transfer" : "FA belum upload bukti";
+   case "SELESAI":
+    return `Ditransfer ${tanggalPendek(p.tanggal_transfer)}`;
+   case "DITOLAK":
+    return p.catatan_admin ? `Alasan: ${p.catatan_admin}` : "Ditolak FA";
+   default:
+    return "";
+  }
+ };
+
+ const formatPeriode = (p: DataPengajuan) => {
+  if (p.tanggal_mulai && p.tanggal_selesai) return rentangPendek(p.tanggal_mulai, p.tanggal_selesai);
+  return tanggalPendek(p.tanggal_pengajuan);
+ };
+
+ const pilihStatus = (status: "SEMUA" | StatusPengajuan) => {
+  setFilterStatus(status);
+  setHalaman(1);
+ };
+
+ const tutupFormPengajuan = () => {
+  if (sedangSimpan) return;
+  setTampilkanForm(false);
+ };
+
+ const pesanDiLaci = tampilkanForm || pengajuanDipilih || pengajuanDitolak || pengajuanDetail;
+
  return (
- <main className="min-h-screen bg-[#f8fafc] px-4 py-5 text-slate-950 sm:px-6 lg:px-8">
- <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
- <section className="overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0757d1] via-[#0868f6] to-[#4f9cf9] p-5 text-white shadow-xl shadow-[#cfe0fb] sm:p-7">
- <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
- <div>
- <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-black uppercase tracking-[0.2em]">
- <ClipboardList className="h-3.5 w-3.5" />
- {apakahFa ? "Approval FA" : "Pengajuan"}
- </div>
-
- <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
- {apakahFa
- ? "Review Pengajuan dan Transfer"
- : "Pengajuan STD dan RAB"}
- </h1>
-
- <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-white/85">
- {apakahFa
- ? "FA melakukan review STD/RAB, menyetujui atau menolak pengajuan, lalu upload bukti transfer jika disetujui."
- : "Admin / Admin HC membuat pengajuan dengan file STD dan RAB. Notifikasi akan dikirim ke FA untuk proses review."}
- </p>
-
- {namaLogin && (
- <p className="mt-2 text-xs font-bold text-white/70">
- Login sebagai: {namaLogin}
- </p>
- )}
- </div>
-
- <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:min-w-[520px]">
- <div className="rounded-3xl bg-white/15 p-4 backdrop-blur">
- <p className="text-xs font-bold text-white/70">Total</p>
- <p className="mt-1 text-2xl font-black">{totalPengajuan}</p>
- </div>
-
- <div className="rounded-3xl bg-white/15 p-4 backdrop-blur">
- <p className="text-xs font-bold text-white/70">Diajukan</p>
- <p className="mt-1 text-2xl font-black">{totalDiajukan}</p>
- </div>
-
- <div className="rounded-3xl bg-white/15 p-4 backdrop-blur">
- <p className="text-xs font-bold text-white/70">Transfer</p>
- <p className="mt-1 text-2xl font-black">
- {totalMenungguTransfer}
- </p>
- </div>
-
- <div className="rounded-3xl bg-white/15 p-4 backdrop-blur">
- <p className="text-xs font-bold text-white/70">Selesai</p>
- <p className="mt-1 text-2xl font-black">{totalSelesai}</p>
- </div>
- </div>
- </div>
- </section>
-
- {pesanError && (
- <div className="rounded-3xl border border-[#f3c2c2] bg-[#fff0f0] px-5 py-4 text-sm font-bold text-[#b02031]">
- {pesanError}
- </div>
- )}
-
- {pesanSukses && (
- <div className="rounded-3xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-bold text-emerald-700">
- {pesanSukses}
- </div>
- )}
-
- {apakahAdmin && (
- <section className="rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-sm sm:p-6">
- <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
- <div>
- <h2 className="text-lg font-black text-slate-950">
- Buat Pengajuan
- </h2>
- <p className="mt-1 text-sm font-semibold text-slate-500">
- Pilih karyawan dan tanggal perjalanan. File STD akan diambil
- otomatis dari Surat Tugas Dinas yang sudah disetujui; file RAB tetap diupload.
- </p>
- </div>
-
- <button
- type="button"
- onClick={() => setTampilkanForm((nilai) => !nilai)}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0868f6] px-5 py-3 text-sm font-black !text-white shadow-lg shadow-[#cfe0fb] transition hover:bg-[#0757d1]"
- >
- <UploadCloud className="h-4 w-4" />
- {tampilkanForm ? "Sembunyikan Form" : "Tampilkan Form"}
- </button>
- </div>
-
- {tampilkanForm && (
- <form
- onSubmit={simpanPengajuan}
- className="mt-5 grid gap-4 lg:grid-cols-2"
- >
- <div className="lg:col-span-2">
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Karyawan
- </label>
-
- <div className="relative">
- <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
- <input
- type="search"
- value={cariKaryawan}
- onFocus={() => setDropdownKaryawanTerbuka(true)}
- onChange={(event) => {
- setCariKaryawan(event.target.value);
- setDropdownKaryawanTerbuka(true);
- setFormPengajuan((sebelumnya) => ({ ...sebelumnya, id_pengguna: "" }));
- }}
- placeholder="Ketik nama atau NRP karyawan..."
- autoComplete="off"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- aria-expanded={dropdownKaryawanTerbuka}
- aria-controls="hasil-cari-karyawan-pengajuan"
- />
- {dropdownKaryawanTerbuka && (
- <div id="hasil-cari-karyawan-pengajuan" className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
- {hasilCariKaryawan.length ? hasilCariKaryawan.map((pengguna) => (
- <button
- key={pengguna.id}
- type="button"
- onClick={() => {
- ubahForm("id_pengguna", String(pengguna.id));
- setCariKaryawan(`${pengguna.nama} / ${pengguna.nrp}`);
- setDropdownKaryawanTerbuka(false);
- }}
- className="flex w-full flex-col rounded-xl px-3 py-2 text-left hover:bg-[#eaf2ff]"
- >
- <span className="text-sm font-bold text-slate-900">{pengguna.nama}</span>
- <span className="text-xs font-semibold text-slate-500">NRP {pengguna.nrp || "-"}</span>
- </button>
- )) : (
- <p className="px-3 py-4 text-sm text-slate-500">Karyawan dengan nama atau NRP tersebut tidak ditemukan.</p>
- )}
- </div>
- )}
- </div>
- {karyawanTerpilih && !dropdownKaryawanTerbuka && (
- <p className="mt-2 text-xs font-semibold text-emerald-700">Terpilih: {karyawanTerpilih.nama} / {karyawanTerpilih.nrp}</p>
- )}
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Jenis Pengajuan
- </label>
-
- <select
- value={formPengajuan.jenis_pengajuan}
- onChange={(event) =>
- ubahForm(
- "jenis_pengajuan",
- event.target.value as JenisPengajuan
- )
- }
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- >
- <option value="PERJALANAN_DINAS">Perjalanan Dinas</option>
- <option value="UANG_OPERASIONAL">Uang Operasional</option>
- </select>
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Tanggal Pengajuan
- </label>
-
- <div className="relative">
- <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
- <input
- type="date"
- value={formPengajuan.tanggal_pengajuan}
- onChange={(event) =>
- ubahForm("tanggal_pengajuan", event.target.value)
- }
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pl-11 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- />
- </div>
- </div>
-
- {formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS" && (
- <>
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">Tanggal Mulai Dinas</label>
- <input type="date" required value={formPengajuan.tanggal_mulai} onChange={(event) => ubahForm("tanggal_mulai", event.target.value)} className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]" />
- </div>
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">Tanggal Selesai Dinas</label>
- <input type="date" required min={formPengajuan.tanggal_mulai || undefined} value={formPengajuan.tanggal_selesai} onChange={(event) => ubahForm("tanggal_selesai", event.target.value)} className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]" />
- </div>
- </>
- )}
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Lokasi
- </label>
-
- <input
- type="text"
- value={formPengajuan.lokasi}
- onChange={(event) => ubahForm("lokasi", event.target.value)}
- placeholder="Contoh: Bali"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- />
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Keterangan
- </label>
-
- <input
- type="text"
- value={formPengajuan.keterangan}
- onChange={(event) =>
- ubahForm("keterangan", event.target.value)
- }
- placeholder="Contoh: Pengajuan perjalanan dinas Bali"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- />
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- File STD
- </label>
-
- {stdOtomatis && !formPengajuan.file_std && (
- <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
- <div className="flex items-start justify-between gap-3">
- <div>
- <p className="flex items-center gap-2 text-sm font-black text-emerald-800">
- <CheckCircle2 className="h-4 w-4" />
- Terisi otomatis dari Surat Tugas Dinas
- </p>
- <p className="mt-1 text-xs font-semibold text-emerald-700">
- {stdOtomatis.nomor} · {stdOtomatis.nama_file_std}
- </p>
- </div>
- <button
- type="button"
- onClick={() => bukaFile(stdOtomatis.path_file_std)}
- className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 hover:bg-emerald-100"
- >
- Lihat STD
- </button>
- </div>
- </div>
- )}
-
- <input
- id="file_std"
- type="file"
- accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
- onChange={(event) => ubahFile(event, "file_std")}
- className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 outline-none file:mr-4 file:border-0 file:bg-[#0868f6] file:px-4 file:py-3 file:text-sm file:font-black file:text-white hover:file:bg-[#0757d1]"
- />
-
- <p className="mt-2 text-xs font-semibold text-slate-500">
- {sedangCariStd
- ? "Mencari STD yang sesuai..."
- : formPengajuan.file_std
- ? formPengajuan.file_std.name
- : stdOtomatis
- ? "STD otomatis siap digunakan. Upload manual di atas hanya jika ingin mengganti file."
- : formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS"
- ? formPengajuan.id_pengguna
- ? "Belum ditemukan STD disetujui untuk karyawan dan tanggal tersebut. Silakan upload manual."
- : "Pilih karyawan agar sistem mencari STD otomatis."
- : "File STD tidak wajib untuk Uang Operasional."}
- </p>
-
- {formPengajuan.nomor_std && (
- <p className="mt-1 text-xs font-black text-[#0868f6]">
- Nomor STD: {formPengajuan.nomor_std}
- </p>
- )}
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- File RAB
- </label>
-
- <input
- id="file_rab"
- type="file"
- accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
- onChange={(event) => ubahFile(event, "file_rab")}
- className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 outline-none file:mr-4 file:border-0 file:bg-[#0868f6] file:px-4 file:py-3 file:text-sm file:font-black file:text-white hover:file:bg-[#0757d1]"
- />
-
- <p className="mt-2 text-xs font-semibold text-slate-500">
- {formPengajuan.file_rab
- ? formPengajuan.file_rab.name
- : "Belum ada file RAB."}
- </p>
- </div>
-
- <div className="flex flex-col gap-3 sm:flex-row lg:col-span-2">
- <button
- type="submit"
- disabled={sedangSimpan}
- className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#0868f6] px-5 py-3 text-sm font-black !text-white shadow-lg shadow-[#cfe0fb] transition hover:bg-[#0757d1] disabled:cursor-not-allowed disabled:opacity-60"
- >
- {sedangSimpan ? (
- <Loader2 className="h-4 w-4 animate-spin" />
- ) : (
- <Send className="h-4 w-4" />
- )}
- Simpan Pengajuan
- </button>
-
- <button
- type="button"
- onClick={resetForm}
- disabled={sedangSimpan}
- className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
- >
- Reset Form
- </button>
- </div>
- </form>
- )}
- </section>
- )}
-
- {apakahFa && (
- <section className="rounded-[28px] border border-purple-100 bg-purple-50 p-5">
- <p className="text-sm font-black text-purple-700">
- Mode FA: review pengajuan dari Admin, pilih Setuju/Tolak, lalu
- upload bukti transfer jika pengajuan sudah disetujui.
- </p>
- </section>
- )}
-
- <section className="rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-sm sm:p-6">
- <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
- <div>
- <h2 className="text-lg font-black text-slate-950">
- Daftar Pengajuan
- </h2>
- <p className="mt-1 text-sm font-semibold text-slate-500">
- {apakahFa
- ? "FA melakukan review STD/RAB, lalu upload bukti transfer jika sudah disetujui."
- : "Data pengajuan STD/RAB yang dibuat Admin / Admin HC."}
- </p>
- </div>
-
- <button
- type="button"
- onClick={() => ambilData("refresh")}
- disabled={sedangRefresh}
- className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#d8e4f2] bg-[#eaf2ff] px-5 py-3 text-sm font-black text-[#0868f6] transition hover:bg-[#d9e9ff] disabled:cursor-not-allowed disabled:opacity-60"
- >
- <RefreshCw
- className={`h-4 w-4 ${sedangRefresh ? "animate-spin" : ""}`}
- />
- Refresh
- </button>
- </div>
-
- <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_180px_180px_160px_140px]">
- <div className="relative">
- <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
- <input
- type="text"
- value={kataKunci}
- onChange={(event) => setKataKunci(event.target.value)}
- placeholder="Cari nama, NRP, lokasi, atau keterangan"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pl-11 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- />
- </div>
-
- <select
- value={filterJenis}
- onChange={(event) =>
- setFilterJenis(event.target.value as "SEMUA" | JenisPengajuan)
- }
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- >
- <option value="SEMUA">Semua Jenis</option>
- <option value="PERJALANAN_DINAS">Perjalanan Dinas</option>
- <option value="UANG_OPERASIONAL">Uang Operasional</option>
- </select>
-
- <select
- value={filterStatus}
- onChange={(event) =>
- setFilterStatus(event.target.value as "SEMUA" | StatusPengajuan)
- }
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- >
- <option value="SEMUA">Semua Status</option>
- <option value="DIAJUKAN">Diajukan</option>
- <option value="MENUNGGU_TRANSFER">Menunggu Transfer</option>
- <option value="SELESAI">Selesai</option>
- <option value="DITOLAK">Ditolak</option>
- </select>
-
- <select
- value={filterBulan}
- onChange={(event) => setFilterBulan(event.target.value)}
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- >
- <option value="">Semua Bulan</option>
- {Array.from({ length: 12 }, (_, index) => (
- <option key={index + 1} value={index + 1}>
- {new Intl.DateTimeFormat("id-ID", { month: "long" }).format(
- new Date(2026, index, 1)
- )}
- </option>
- ))}
- </select>
-
- <select
- value={filterTahun}
- onChange={(event) => setFilterTahun(event.target.value)}
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- >
- <option value="">Semua Tahun</option>
- {tahunTersedia.map((tahun) => (
- <option key={tahun} value={tahun}>
- {tahun}
- </option>
- ))}
- </select>
- </div>
-
- <div className="mt-5">
- {sedangMemuat ? (
- <div className="flex min-h-[260px] flex-col items-center justify-center rounded-3xl border border-slate-100 bg-slate-50 text-slate-500">
- <Loader2 className="mb-3 h-8 w-8 animate-spin text-[#0868f6]" />
- <p className="text-sm font-black">Memuat data pengajuan...</p>
- </div>
- ) : daftarPengajuanTersaring.length === 0 ? (
- <div className="flex min-h-[260px] flex-col items-center justify-center rounded-3xl border border-slate-100 bg-slate-50 text-center">
- <FileText className="mb-3 h-10 w-10 text-slate-300" />
- <p className="text-sm font-black text-slate-700">
- Belum ada data pengajuan.
- </p>
- </div>
- ) : (
- <div className="grid gap-4">
- {daftarPengajuanTersaring.map((pengajuan) => (
- <div
- key={pengajuan.id}
- className="rounded-[28px] border border-slate-100 bg-slate-50 p-4 transition hover:border-[#a9c6ee] hover:bg-white hover:shadow-sm"
- >
- <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
- <div className="min-w-0 flex-1">
- <div className="flex flex-wrap items-center gap-2">
- <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-slate-500">
- #{pengajuan.id}
- </span>
-
- <span
- className={`rounded-full border px-3 py-1 text-xs font-black ${warnaStatus(
- pengajuan.status_pengajuan
- )}`}
- >
- {formatStatus(pengajuan.status_pengajuan)}
- </span>
-
- <span className="rounded-full border border-slate-100 bg-white px-3 py-1 text-xs font-black text-slate-600">
- {formatJenis(pengajuan.jenis_pengajuan)}
- </span>
- </div>
-
- <h3 className="mt-3 text-lg font-black text-slate-950">
- {pengajuan.nama_pengguna}
- </h3>
-
- <p className="mt-1 text-sm font-bold text-slate-500">
- NRP: {pengajuan.nrp || "-"} • Tanggal:{" "}
- {formatTanggal(pengajuan.tanggal_pengajuan)}
- </p>
-
- <div className="mt-4 grid gap-3 md:grid-cols-2">
- <div className="rounded-2xl bg-white p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- Lokasi
- </p>
- <p className="mt-1 text-sm font-black text-slate-800">
- {pengajuan.lokasi || "-"}
- </p>
- </div>
-
- <div className="rounded-2xl bg-white p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- Keterangan
- </p>
- <p className="mt-1 text-sm font-black text-slate-800">
- {pengajuan.keterangan || "-"}
- </p>
- </div>
- </div>
-
- <div className="mt-3 grid gap-3 md:grid-cols-2">
- <button
- type="button"
- onClick={() => bukaFile(pengajuan.path_file_std)}
- className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-left transition hover:border-[#a9c6ee] hover:bg-[#eaf2ff]"
- >
- <FileText className="h-5 w-5 shrink-0 text-[#0868f6]" />
- <div className="min-w-0">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- File STD
- </p>
- <p className="truncate text-sm font-black text-slate-800">
- {ambilNamaFile(pengajuan.path_file_std)}
- </p>
- </div>
- </button>
-
- <button
- type="button"
- onClick={() => bukaFile(pengajuan.path_file_rab)}
- className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-left transition hover:border-[#a9c6ee] hover:bg-[#eaf2ff]"
- >
- <FileText className="h-5 w-5 shrink-0 text-[#0868f6]" />
- <div className="min-w-0">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- File RAB
- </p>
- <p className="truncate text-sm font-black text-slate-800">
- {ambilNamaFile(pengajuan.path_file_rab)}
- </p>
- </div>
- </button>
- </div>
-
- {pengajuan.status_pengajuan === "DITOLAK" && (
- <div className="mt-3 rounded-2xl border border-red-100 bg-red-50 p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-red-600">
- Alasan Ditolak
- </p>
- <p className="mt-1 text-sm font-bold text-red-800">
- {pengajuan.catatan_admin || "-"}
- </p>
- </div>
- )}
-
- {pengajuan.status_pengajuan === "SELESAI" && (
- <div className="mt-3 grid gap-3 md:grid-cols-3">
- <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-600">
- Nominal Transfer
- </p>
- <p className="mt-1 text-sm font-black text-emerald-800">
- {formatRupiah(pengajuan.nominal_transfer)}
- </p>
- </div>
-
- <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-600">
- Tanggal Transfer
- </p>
- <p className="mt-1 text-sm font-black text-emerald-800">
- {formatTanggal(pengajuan.tanggal_transfer)}
- </p>
- </div>
-
- <button
- type="button"
- onClick={() =>
- bukaFile(pengajuan.path_file_bukti_transfer)
- }
- className="rounded-2xl border border-emerald-100 bg-white p-4 text-left transition hover:bg-emerald-50"
- >
- <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-600">
- Bukti Transfer
- </p>
- <p className="mt-1 truncate text-sm font-black text-emerald-800">
- {ambilNamaFile(
- pengajuan.path_file_bukti_transfer
- )}
- </p>
- </button>
- </div>
- )}
- </div>
-
- <div className="grid gap-2 sm:grid-cols-2 xl:w-[280px] xl:grid-cols-1">
- {apakahFa && pengajuan.status_pengajuan === "DIAJUKAN" && (
- <>
- <button
- type="button"
- disabled={idProses === pengajuan.id}
- onClick={() => setujuiPengajuanFa(pengajuan.id)}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-black text-white !text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
- >
- {idProses === pengajuan.id ? (
- <Loader2 className="h-4 w-4 animate-spin" />
- ) : (
- <CheckCircle2 className="h-4 w-4" />
- )}
- Setuju
- </button>
-
- <button
- type="button"
- disabled={idProses === pengajuan.id}
- onClick={() => bukaModalTolak(pengajuan)}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 py-3 text-sm font-black text-white !text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
- >
- <XCircle className="h-4 w-4" />
- Tolak
- </button>
- </>
- )}
-
- {apakahAdmin &&
- pengajuan.status_pengajuan !== "MENUNGGU_TRANSFER" &&
- pengajuan.status_pengajuan !== "SELESAI" && (
- <button
- type="button"
- disabled={idProses === pengajuan.id}
- onClick={() => hapusPengajuan(pengajuan.id)}
- className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-100 bg-white px-4 py-3 text-sm font-black text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
- >
- <Trash2 className="h-4 w-4" />
- Hapus
- </button>
- )}
-
- {apakahAdmin &&
- pengajuan.status_pengajuan === "DIAJUKAN" && (
- <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm font-bold text-amber-700">
- Menunggu review dari FA.
- </div>
- )}
-
- {apakahFa &&
- pengajuan.status_pengajuan ===
- "MENUNGGU_TRANSFER" && (
- <>
- <button
- type="button"
- onClick={() =>
- bukaModalBuktiTransfer(pengajuan)
- }
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-purple-600 px-4 py-3 text-sm font-black text-white !text-white transition hover:bg-purple-700"
- >
- <WalletCards className="h-4 w-4" />
- Upload Bukti Transfer
- </button>
-
- <div className="rounded-2xl border border-purple-100 bg-purple-50 p-4 text-sm font-bold text-purple-700">
- Pengajuan disetujui. Silakan upload bukti
- transfer.
- </div>
- </>
- )}
-
- {apakahAdmin &&
- pengajuan.status_pengajuan ===
- "MENUNGGU_TRANSFER" && (
- <div className="rounded-2xl border border-purple-100 bg-purple-50 p-4 text-sm font-bold text-purple-700">
- Menunggu FA upload bukti transfer.
- </div>
- )}
-
- {pengajuan.status_pengajuan === "SELESAI" && (
- <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">
- Transfer selesai. Saldo sudah masuk ke karyawan.
- </div>
- )}
-
- {pengajuan.status_pengajuan === "DITOLAK" && (
- <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">
- Pengajuan ditolak.
- </div>
- )}
- </div>
- </div>
- </div>
- ))}
- </div>
- )}
- </div>
- </section>
- </div>
-
- {pengajuanDipilih && (
- <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
- <div className="w-full max-w-2xl rounded-[32px] bg-white p-5 shadow-2xl sm:p-6">
- <div className="flex items-start justify-between gap-4">
- <div>
- <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-purple-50 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-purple-600">
- <WalletCards className="h-3.5 w-3.5" />
- Bukti Transfer
- </div>
-
- <h2 className="text-xl font-black text-slate-950">
- Upload Bukti Transfer
- </h2>
-
- <p className="mt-1 text-sm font-semibold text-slate-500">
- Pengajuan #{pengajuanDipilih.id} •{" "}
- {pengajuanDipilih.nama_pengguna} / {pengajuanDipilih.nrp}
- </p>
- </div>
-
- <button
- type="button"
- onClick={tutupModalBuktiTransfer}
- disabled={sedangUploadBukti}
- className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-[#eaf2ff] hover:text-[#0868f6] disabled:cursor-not-allowed disabled:opacity-60"
- >
- <X className="h-5 w-5" />
- </button>
- </div>
-
- <form onSubmit={uploadBuktiTransfer} className="mt-5 grid gap-4">
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Nominal Transfer
- </label>
-
- <input
- type="text"
- value={formBuktiTransfer.nominal_transfer}
- onChange={(event) =>
- setFormBuktiTransfer((sebelumnya) => ({
- ...sebelumnya,
- nominal_transfer: event.target.value,
- }))
- }
- placeholder="Contoh: 3000000"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-purple-300 focus:bg-white focus:ring-4 focus:ring-purple-50"
- />
-
- <p className="mt-2 text-xs font-semibold text-slate-500">
- Terbaca: {formatRupiah(formBuktiTransfer.nominal_transfer)}
- </p>
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Tanggal Transfer
- </label>
-
- <input
- type="date"
- value={formBuktiTransfer.tanggal_transfer}
- onChange={(event) =>
- setFormBuktiTransfer((sebelumnya) => ({
- ...sebelumnya,
- tanggal_transfer: event.target.value,
- }))
- }
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-purple-300 focus:bg-white focus:ring-4 focus:ring-purple-50"
- />
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Keterangan Transfer
- </label>
-
- <input
- type="text"
- value={formBuktiTransfer.keterangan}
- onChange={(event) =>
- setFormBuktiTransfer((sebelumnya) => ({
- ...sebelumnya,
- keterangan: event.target.value,
- }))
- }
- placeholder="Contoh: Transfer saldo perjalanan dinas"
- className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-purple-300 focus:bg-white focus:ring-4 focus:ring-purple-50"
- />
- </div>
-
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- File Bukti Transfer
- </label>
-
- <input
- id="bukti_transfer"
- type="file"
- accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
- onChange={ubahFileBuktiTransfer}
- className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 outline-none file:mr-4 file:border-0 file:bg-purple-600 file:px-4 file:py-3 file:text-sm file:font-black file:text-white hover:file:bg-purple-700"
- />
-
- <p className="mt-2 text-xs font-semibold text-slate-500">
- {formBuktiTransfer.bukti_transfer
- ? formBuktiTransfer.bukti_transfer.name
- : "Belum ada file bukti transfer."}
- </p>
- </div>
-
- <div className="flex flex-col gap-3 sm:flex-row">
- <button
- type="submit"
- disabled={sedangUploadBukti}
- className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-purple-600 px-5 py-3 text-sm font-black text-white !text-white shadow-lg shadow-purple-100 transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
- >
- {sedangUploadBukti ? (
- <Loader2 className="h-4 w-4 animate-spin" />
- ) : (
- <UploadCloud className="h-4 w-4" />
- )}
- Simpan Bukti Transfer
- </button>
-
- <button
- type="button"
- onClick={tutupModalBuktiTransfer}
- disabled={sedangUploadBukti}
- className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
- >
- Batal
- </button>
- </div>
- </form>
- </div>
- </div>
- )}
-
- {pengajuanDitolak && (
- <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
- <div className="w-full max-w-xl rounded-[32px] bg-white p-5 shadow-2xl sm:p-6">
- <div className="flex items-start justify-between gap-4">
- <div>
- <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-red-600">
- <XCircle className="h-3.5 w-3.5" />
- Tolak Pengajuan
- </div>
-
- <h2 className="text-xl font-black text-slate-950">
- Alasan Penolakan
- </h2>
-
- <p className="mt-1 text-sm font-semibold text-slate-500">
- Pengajuan #{pengajuanDitolak.id} •{" "}
- {pengajuanDitolak.nama_pengguna} / {pengajuanDitolak.nrp}
- </p>
- </div>
-
- <button
- type="button"
- onClick={tutupModalTolak}
- disabled={sedangTolak}
- className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-[#eaf2ff] hover:text-[#0868f6] disabled:cursor-not-allowed disabled:opacity-60"
- >
- <X className="h-5 w-5" />
- </button>
- </div>
-
- <form onSubmit={tolakPengajuanFa} className="mt-5 grid gap-4">
- <div>
- <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- Alasan
- </label>
-
- <textarea
- value={alasanPenolakan}
- onChange={(event) => setAlasanPenolakan(event.target.value)}
- placeholder="Contoh: File RAB belum sesuai nominal atau dokumen STD belum lengkap."
- rows={5}
- className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-slate-400 focus:border-[#0868f6] focus:bg-white focus:ring-4 focus:ring-[#eaf2ff]"
- />
- </div>
-
- <div className="flex flex-col gap-3 sm:flex-row">
- <button
- type="submit"
- disabled={sedangTolak}
- className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-sm font-black text-white !text-white shadow-lg shadow-red-100 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
- >
- {sedangTolak ? (
- <Loader2 className="h-4 w-4 animate-spin" />
- ) : (
- <XCircle className="h-4 w-4" />
- )}
- Tolak Pengajuan
- </button>
-
- <button
- type="button"
- onClick={tutupModalTolak}
- disabled={sedangTolak}
- className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
- >
- Batal
- </button>
- </div>
- </form>
- </div>
- </div>
- )}
- </main>
+  <div className={s.halaman}>
+   <KepalaHalaman
+    crumb={`Deklarasi Dinas / Pengajuan${namaLogin ? ` · ${namaLogin}` : ""}`}
+    judul={apakahFa ? "Review Pengajuan & Transfer" : "Pengajuan STD & RAB"}
+    sub={
+     apakahFa
+      ? "Review STD/RAB, setujui atau tolak, lalu upload bukti transfer jika disetujui."
+      : "Buat pengajuan dana untuk karyawan. Notifikasi otomatis dikirim ke FA."
+    }
+    aksi={
+     <>
+      <button
+       type="button"
+       className={s.tombolSekunder}
+       onClick={() => ambilData("refresh")}
+       disabled={sedangRefresh}
+       aria-label="Muat ulang data"
+       title="Muat ulang"
+      >
+       <RefreshCw className={sedangRefresh ? s.putar : undefined} aria-hidden="true" />
+      </button>
+      {apakahAdmin && (
+       <button
+        type="button"
+        className={s.tombol}
+        onClick={() => {
+         setPesanError("");
+         setTampilkanForm(true);
+        }}
+       >
+        <Plus aria-hidden="true" />
+        Buat Pengajuan
+       </button>
+      )}
+     </>
+    }
+   />
+
+   {pesanError && !pesanDiLaci && (
+    <Pesan jenis="galat" onTutup={() => setPesanError("")}>
+     {pesanError}
+    </Pesan>
+   )}
+   {pesanSukses && (
+    <Pesan jenis="sukses" onTutup={() => setPesanSukses("")}>
+     {pesanSukses}
+    </Pesan>
+   )}
+
+   <div className={s.barisKpi}>
+    <KartuKpi label="Total pengajuan" nilai={totalPengajuan} ket="Semua periode" ikon={<ClipboardList />} nada="abu" />
+    <KartuKpi
+     label={apakahFa ? "Perlu direview" : "Menunggu review FA"}
+     nilai={totalDiajukan}
+     ket="Status diajukan"
+     ikon={<Send />}
+     nada="kuning"
+     tautan="Lihat"
+     onClick={() => pilihStatus("DIAJUKAN")}
+    />
+    <KartuKpi
+     label="Menunggu transfer"
+     nilai={totalMenungguTransfer}
+     ket={apakahFa ? "Upload bukti transfer" : "Menunggu FA"}
+     ikon={<WalletCards />}
+     nada="ungu"
+     tautan="Lihat"
+     onClick={() => pilihStatus("MENUNGGU_TRANSFER")}
+    />
+    <KartuKpi
+     label="Selesai"
+     nilai={totalSelesai}
+     ket="Saldo masuk ke karyawan"
+     ikon={<CheckCircle2 />}
+     nada="hijau"
+     tautan="Lihat"
+     onClick={() => pilihStatus("SELESAI")}
+    />
+   </div>
+
+   <div className={s.tabs} role="tablist" aria-label="Status pengajuan">
+    {(["SEMUA", "DIAJUKAN", "DISETUJUI", "MENUNGGU_TRANSFER", "SELESAI", "DITOLAK"] as const).map((status) => (
+     <button
+      key={status}
+      type="button"
+      role="tab"
+      aria-selected={filterStatus === status}
+      className={filterStatus === status ? s.tabAktif : s.tab}
+      onClick={() => pilihStatus(status)}
+     >
+      {status === "SEMUA" ? "Semua" : formatStatus(status)}
+      <span className={s.tabJumlah}>{jumlahPerStatus[status] || 0}</span>
+     </button>
+    ))}
+   </div>
+
+   <div className={s.barisFilter}>
+    <label className={s.cari}>
+     <Search aria-hidden="true" />
+     <span className="sr-only">Cari pengajuan</span>
+     <input
+      type="search"
+      value={kataKunci}
+      onChange={(event) => { setKataKunci(event.target.value); setHalaman(1); }}
+      placeholder="Cari nama, NRP, lokasi, atau keterangan"
+     />
+    </label>
+    <label>
+     <span className="sr-only">Jenis</span>
+     <select
+      className={s.pilih}
+      value={filterJenis}
+      onChange={(event) => { setFilterJenis(event.target.value as "SEMUA" | JenisPengajuan); setHalaman(1); }}
+     >
+      <option value="SEMUA">Semua jenis</option>
+      <option value="PERJALANAN_DINAS">Perjalanan Dinas</option>
+      <option value="UANG_OPERASIONAL">Uang Operasional</option>
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Bulan</span>
+     <select className={s.pilih} value={filterBulan} onChange={(event) => { setFilterBulan(event.target.value); setHalaman(1); }}>
+      <option value="">Semua bulan</option>
+      {Array.from({ length: 12 }, (_, index) => (
+       <option key={index + 1} value={index + 1}>
+        {new Intl.DateTimeFormat("id-ID", { month: "long" }).format(new Date(2026, index, 1))}
+       </option>
+      ))}
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Tahun</span>
+     <select className={s.pilih} value={filterTahun} onChange={(event) => { setFilterTahun(event.target.value); setHalaman(1); }}>
+      <option value="">Semua tahun</option>
+      {tahunTersedia.map((tahun) => (
+       <option key={tahun} value={tahun}>
+        {tahun}
+       </option>
+      ))}
+     </select>
+    </label>
+   </div>
+
+   <Panel>
+    {sedangMemuat ? (
+     <div className={s.kosong}>
+      <Loader2 className={s.putar} aria-hidden="true" />
+      Memuat data pengajuan...
+     </div>
+    ) : pengajuanDiurutkan.length === 0 ? (
+     <div className={s.kosong}>
+      <FileText aria-hidden="true" />
+      {daftarPengajuan.length === 0 ? "Belum ada data pengajuan." : "Tidak ada pengajuan yang cocok dengan filter."}
+     </div>
+    ) : (
+     <>
+      <div className={s.tabelBungkus}>
+       <table className={`${s.tabel} ${s.tabelKartu}`}>
+        <thead>
+         <tr>
+          <KepalaUrut label="Karyawan" kunci="nama" urutan={urutan} onUrut={setUrutan} />
+          <th>Pengajuan</th>
+          <KepalaUrut label="Periode / tanggal" kunci="periode" urutan={urutan} onUrut={setUrutan} />
+          <th>Dokumen</th>
+          <KepalaUrut label="Nominal" kunci="nominal" urutan={urutan} onUrut={setUrutan} />
+          <KepalaUrut label="Status" kunci="status" urutan={urutan} onUrut={setUrutan} />
+          <th className={s.kananSel}>Aksi</th>
+         </tr>
+        </thead>
+        <tbody>
+         {pengajuanHalamanIni.map((pengajuan) => {
+          const sibuk = idProses === pengajuan.id;
+          return (
+           <tr key={pengajuan.id}>
+            <td className={s.selPenuh}>
+             <div className={s.identitas}>
+              <span className={s.avatar}>{inisial(pengajuan.nama_pengguna)}</span>
+              <div className={s.duaBaris}>
+               <strong>{pengajuan.nama_pengguna}</strong>
+               <span className={s.kecil}>NRP {pengajuan.nrp || "-"}</span>
+              </div>
+             </div>
+            </td>
+            <td data-label="Pengajuan">
+             <div className={s.duaBaris}>
+              <strong>{formatJenis(pengajuan.jenis_pengajuan)}</strong>
+              <span className={s.kecil}>
+               {[pengajuan.lokasi, pengajuan.nomor_std || pengajuan.nomor_rab].filter(Boolean).join(" · ") || "-"}
+              </span>
+             </div>
+            </td>
+            <td data-label="Periode" className={s.tidakPutus}>
+             {formatPeriode(pengajuan)}
+            </td>
+            <td data-label="Dokumen">
+             <div className={s.aksiSel} style={{ justifyContent: "flex-start" }}>
+              {pengajuan.path_file_std && (
+               <button type="button" className={s.chipFile} onClick={() => bukaFile(pengajuan.path_file_std)} title={ambilNamaFile(pengajuan.path_file_std)}>
+                <FileText aria-hidden="true" />
+                STD
+               </button>
+              )}
+              {pengajuan.path_file_rab && (
+               <button type="button" className={s.chipFile} onClick={() => bukaFile(pengajuan.path_file_rab)} title={ambilNamaFile(pengajuan.path_file_rab)}>
+                <FileText aria-hidden="true" />
+                RAB
+               </button>
+              )}
+              {pengajuan.path_file_bukti_transfer && (
+               <button
+                type="button"
+                className={s.chipFile}
+                onClick={() => bukaFile(pengajuan.path_file_bukti_transfer)}
+                title={ambilNamaFile(pengajuan.path_file_bukti_transfer)}
+               >
+                <WalletCards aria-hidden="true" />
+                Bukti
+               </button>
+              )}
+             </div>
+            </td>
+            <td data-label="Nominal" className={s.tidakPutus}>
+             {normalisasiAngka(pengajuan.nominal_transfer) > 0 ? (
+              <strong>{formatRupiah(pengajuan.nominal_transfer)}</strong>
+             ) : (
+              <span className={s.kecil}>Diisi FA saat transfer</span>
+             )}
+            </td>
+            <td data-label="Status">
+             <div className={s.duaBaris} style={{ alignItems: "flex-start", maxWidth: 220 }}>
+              <Badge nada={NADA_STATUS[pengajuan.status_pengajuan] || "abu"}>{formatStatus(pengajuan.status_pengajuan)}</Badge>
+              <span className={s.kecil}>{keteranganStatus(pengajuan)}</span>
+             </div>
+            </td>
+            <td className={s.selPenuh}>
+             <div className={s.aksiSel}>
+              {apakahFa && pengajuan.status_pengajuan === "DIAJUKAN" && (
+               <>
+                <button
+                 type="button"
+                 className={`${s.tombol} ${s.tombolKecil}`}
+                 style={{ background: "#2f6b45" }}
+                 disabled={sibuk}
+                 onClick={() => setujuiPengajuanFa(pengajuan.id)}
+                >
+                 {sibuk ? <Loader2 className={s.putar} aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+                 Setuju
+                </button>
+                <button
+                 type="button"
+                 className={`${s.tombolBahaya} ${s.tombolKecil}`}
+                 disabled={sibuk}
+                 onClick={() => bukaModalTolak(pengajuan)}
+                >
+                 <XCircle aria-hidden="true" />
+                 Tolak
+                </button>
+               </>
+              )}
+              {apakahFa && pengajuan.status_pengajuan === "MENUNGGU_TRANSFER" && (
+               <button
+                type="button"
+                className={`${s.tombol} ${s.tombolKecil}`}
+                style={{ background: "#4b2a86" }}
+                onClick={() => bukaModalBuktiTransfer(pengajuan)}
+               >
+                <UploadCloud aria-hidden="true" />
+                Upload bukti
+               </button>
+              )}
+              <button
+               type="button"
+               className={s.tombolIkon}
+               onClick={() => setPengajuanDetail(pengajuan)}
+               aria-label={`Detail pengajuan ${pengajuan.nama_pengguna}`}
+               title="Detail"
+              >
+               <Eye aria-hidden="true" />
+              </button>
+              {apakahAdmin &&
+               pengajuan.status_pengajuan !== "MENUNGGU_TRANSFER" &&
+               pengajuan.status_pengajuan !== "SELESAI" && (
+                <button
+                 type="button"
+                 className={s.tombolIkonBahaya}
+                 disabled={sibuk}
+                 onClick={() => hapusPengajuan(pengajuan.id)}
+                 aria-label={`Hapus pengajuan ${pengajuan.nama_pengguna}`}
+                 title="Hapus"
+                >
+                 {sibuk ? <Loader2 className={s.putar} aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+                </button>
+               )}
+             </div>
+            </td>
+           </tr>
+          );
+         })}
+        </tbody>
+       </table>
+      </div>
+      <Paginasi
+       halaman={halamanAktif}
+       total={pengajuanDiurutkan.length}
+       perHalaman={perHalaman}
+       satuan="pengajuan"
+       onHalaman={setHalaman}
+       onPerHalaman={setPerHalaman}
+      />
+     </>
+    )}
+   </Panel>
+
+   {/* ---------- Laci: buat pengajuan ---------- */}
+   <Laci
+    terbuka={apakahAdmin && tampilkanForm}
+    judul="Buat pengajuan"
+    sub={
+     <>
+      Kolom bertanda <span className={s.wajib}>*</span> wajib diisi
+     </>
+    }
+    onTutup={tutupFormPengajuan}
+    kunci={sedangSimpan}
+    kaki={
+     <>
+      <button type="button" className={s.tombolSekunder} onClick={tutupFormPengajuan} disabled={sedangSimpan}>
+       Batal
+      </button>
+      <button type="submit" form="form-pengajuan" className={s.tombol} disabled={sedangSimpan} style={{ flex: 2 }}>
+       {sedangSimpan ? <Loader2 className={s.putar} aria-hidden="true" /> : <Send aria-hidden="true" />}
+       Simpan &amp; kirim ke FA
+      </button>
+     </>
+    }
+   >
+    <form id="form-pengajuan" onSubmit={simpanPengajuan} style={{ display: "contents" }}>
+     {pesanError && <Pesan jenis="galat">{pesanError}</Pesan>}
+
+     <span className={s.medanLabel} style={{ color: "#4b5b72", letterSpacing: 0.6 }}>1 · DATA DINAS</span>
+
+     <Medan
+      label="Karyawan"
+      wajib
+      htmlFor="cari-karyawan-pengajuan"
+      bantuan={karyawanTerpilih && !dropdownKaryawanTerbuka ? `Terpilih: ${karyawanTerpilih.nama} / NRP ${karyawanTerpilih.nrp || "-"}` : undefined}
+     >
+      <div style={{ position: "relative" }}>
+       <label className={s.cari} style={{ width: "100%" }}>
+        <Search aria-hidden="true" />
+        <input
+         id="cari-karyawan-pengajuan"
+         type="search"
+         value={cariKaryawan}
+         onFocus={() => setDropdownKaryawanTerbuka(true)}
+         onChange={(event) => {
+          setCariKaryawan(event.target.value);
+          setDropdownKaryawanTerbuka(true);
+          setFormPengajuan((sebelumnya) => ({ ...sebelumnya, id_pengguna: "" }));
+         }}
+         placeholder="Ketik nama atau NRP karyawan"
+         autoComplete="off"
+         aria-expanded={dropdownKaryawanTerbuka}
+         aria-controls="hasil-cari-karyawan-pengajuan"
+        />
+       </label>
+       {dropdownKaryawanTerbuka && (
+        <div id="hasil-cari-karyawan-pengajuan" className={s.dropdownCari}>
+         {hasilCariKaryawan.length ? (
+          hasilCariKaryawan.map((pengguna) => (
+           <button
+            key={pengguna.id}
+            type="button"
+            className={s.dropdownItem}
+            onClick={() => {
+             ubahForm("id_pengguna", String(pengguna.id));
+             setCariKaryawan(`${pengguna.nama} / ${pengguna.nrp}`);
+             setDropdownKaryawanTerbuka(false);
+            }}
+           >
+            <strong>{pengguna.nama}</strong>
+            <span className={s.kecil}>NRP {pengguna.nrp || "-"}</span>
+           </button>
+          ))
+         ) : (
+          <p className={s.kecil} style={{ padding: "10px 12px", margin: 0 }}>
+           Karyawan dengan nama atau NRP tersebut tidak ditemukan.
+          </p>
+         )}
+        </div>
+       )}
+      </div>
+     </Medan>
+
+     <div className={s.duaKolom}>
+      <Medan label="Jenis" wajib htmlFor="jenis-pengajuan">
+       <select
+        id="jenis-pengajuan"
+        className={s.masukan}
+        value={formPengajuan.jenis_pengajuan}
+        onChange={(event) => ubahForm("jenis_pengajuan", event.target.value as JenisPengajuan)}
+       >
+        <option value="PERJALANAN_DINAS">Perjalanan Dinas</option>
+        <option value="UANG_OPERASIONAL">Uang Operasional</option>
+       </select>
+      </Medan>
+      <Medan label="Tanggal pengajuan" htmlFor="tanggal-pengajuan">
+       <input
+        id="tanggal-pengajuan"
+        type="date"
+        className={s.masukan}
+        value={formPengajuan.tanggal_pengajuan}
+        onChange={(event) => ubahForm("tanggal_pengajuan", event.target.value)}
+       />
+      </Medan>
+     </div>
+
+     {formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS" && (
+      <div className={s.duaKolom}>
+       <Medan label="Mulai dinas" wajib htmlFor="tanggal-mulai">
+        <input
+         id="tanggal-mulai"
+         type="date"
+         required
+         className={s.masukan}
+         value={formPengajuan.tanggal_mulai}
+         onChange={(event) => ubahForm("tanggal_mulai", event.target.value)}
+        />
+       </Medan>
+       <Medan label="Selesai dinas" wajib htmlFor="tanggal-selesai">
+        <input
+         id="tanggal-selesai"
+         type="date"
+         required
+         min={formPengajuan.tanggal_mulai || undefined}
+         className={s.masukan}
+         value={formPengajuan.tanggal_selesai}
+         onChange={(event) => ubahForm("tanggal_selesai", event.target.value)}
+        />
+       </Medan>
+      </div>
+     )}
+
+     <Medan label="Lokasi" htmlFor="lokasi-pengajuan">
+      <input
+       id="lokasi-pengajuan"
+       className={s.masukan}
+       value={formPengajuan.lokasi}
+       onChange={(event) => ubahForm("lokasi", event.target.value)}
+       placeholder="Contoh: Site Adaro"
+      />
+     </Medan>
+     <Medan label="Keterangan" htmlFor="keterangan-pengajuan">
+      <input
+       id="keterangan-pengajuan"
+       className={s.masukan}
+       value={formPengajuan.keterangan}
+       onChange={(event) => ubahForm("keterangan", event.target.value)}
+       placeholder="Contoh: Perjalanan dinas audit site"
+      />
+     </Medan>
+
+     <span className={s.medanLabel} style={{ color: "#4b5b72", letterSpacing: 0.6, marginTop: 6 }}>2 · DOKUMEN</span>
+
+     <Medan
+      label="File STD"
+      wajib={formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS" && !stdOtomatis}
+      bantuan={
+       sedangCariStd
+        ? "Mencari STD yang sesuai..."
+        : formPengajuan.file_std
+         ? `Dipilih: ${formPengajuan.file_std.name}`
+         : stdOtomatis
+          ? "Unggah manual hanya jika ingin mengganti STD otomatis."
+          : formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS"
+           ? formPengajuan.id_pengguna
+             ? "Belum ada STD disetujui untuk karyawan & tanggal ini. Silakan unggah manual."
+             : "Pilih karyawan & tanggal agar STD dicari otomatis."
+           : "Tidak wajib untuk Uang Operasional."
+      }
+     >
+      {stdOtomatis && !formPengajuan.file_std && (
+       <div className={s.kotakInfo} style={{ background: "#d3e6da", color: "#1d5e3a" }}>
+        <CheckCircle2 aria-hidden="true" />
+        <span style={{ flex: 1 }}>
+         STD otomatis dari Surat Tugas yang disetujui
+         <br />
+         <span style={{ fontWeight: 600 }}>
+          {stdOtomatis.nomor} · {stdOtomatis.nama_file_std}
+         </span>
+        </span>
+        <button type="button" className={s.chipFile} onClick={() => bukaFile(stdOtomatis.path_file_std)}>
+         Lihat
+        </button>
+       </div>
+      )}
+      <label className={s.unggah}>
+       <UploadCloud aria-hidden="true" />
+       {formPengajuan.file_std ? formPengajuan.file_std.name : stdOtomatis ? "Ganti file STD (opsional)" : "Pilih file STD"}
+       <input
+        id="file_std"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+        onChange={(event) => ubahFile(event, "file_std")}
+       />
+      </label>
+     </Medan>
+
+     {formPengajuan.jenis_pengajuan === "PERJALANAN_DINAS" && !stdOtomatis && (
+      <Medan label="Nomor STD" wajib htmlFor="nomor-std">
+       <input
+        id="nomor-std"
+        className={s.masukan}
+        value={formPengajuan.nomor_std}
+        onChange={(event) => ubahForm("nomor_std", event.target.value)}
+        placeholder="Nomor Surat Tugas Dinas"
+       />
+      </Medan>
+     )}
+
+     <Medan
+      label="File RAB"
+      wajib
+      bantuan={formPengajuan.file_rab ? `Dipilih: ${formPengajuan.file_rab.name}` : "PDF, gambar, Word, atau Excel."}
+     >
+      <label className={s.unggah}>
+       <UploadCloud aria-hidden="true" />
+       {formPengajuan.file_rab ? formPengajuan.file_rab.name : "Pilih file RAB"}
+       <input
+        id="file_rab"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+        onChange={(event) => ubahFile(event, "file_rab")}
+       />
+      </label>
+     </Medan>
+
+     {formPengajuan.jenis_pengajuan === "UANG_OPERASIONAL" && (
+      <Medan label="Nomor RAB" wajib htmlFor="nomor-rab">
+       <input
+        id="nomor-rab"
+        className={s.masukan}
+        value={formPengajuan.nomor_rab}
+        onChange={(event) => ubahForm("nomor_rab", event.target.value)}
+        placeholder="Nomor RAB"
+       />
+      </Medan>
+     )}
+
+     <button type="button" className={`${s.tombolSekunder} ${s.tombolKecil}`} onClick={resetForm} disabled={sedangSimpan} style={{ alignSelf: "flex-start" }}>
+      Kosongkan form
+     </button>
+    </form>
+   </Laci>
+
+   {/* ---------- Laci: detail pengajuan ---------- */}
+   <Laci
+    terbuka={Boolean(pengajuanDetail)}
+    judul="Detail pengajuan"
+    sub={pengajuanDetail ? `#${pengajuanDetail.id} · ${pengajuanDetail.nama_pengguna} / NRP ${pengajuanDetail.nrp || "-"}` : undefined}
+    onTutup={tutupDetail}
+    kaki={
+     <button type="button" className={s.tombolSekunder} onClick={tutupDetail}>
+      Tutup
+     </button>
+    }
+   >
+    {pengajuanDetail && (
+     <>
+      <div>
+       <Badge nada={NADA_STATUS[pengajuanDetail.status_pengajuan] || "abu"}>{formatStatus(pengajuanDetail.status_pengajuan)}</Badge>
+      </div>
+      {[
+       ["Jenis", formatJenis(pengajuanDetail.jenis_pengajuan)],
+       ["Tanggal pengajuan", formatTanggal(pengajuanDetail.tanggal_pengajuan)],
+       ["Periode dinas", pengajuanDetail.tanggal_mulai ? formatPeriode(pengajuanDetail) : "-"],
+       ["Lokasi", pengajuanDetail.lokasi || "-"],
+       ["Keterangan", pengajuanDetail.keterangan || "-"],
+       ["Nomor STD", pengajuanDetail.nomor_std || "-"],
+       ["Nomor RAB", pengajuanDetail.nomor_rab || "-"],
+       ...(pengajuanDetail.status_pengajuan === "SELESAI"
+        ? [
+           ["Nominal transfer", formatRupiah(pengajuanDetail.nominal_transfer)],
+           ["Tanggal transfer", formatTanggal(pengajuanDetail.tanggal_transfer)],
+          ]
+        : []),
+      ].map(([label, nilai]) => (
+       <div key={label} className={s.duaBaris}>
+        <span className={s.kecil}>{label}</span>
+        <strong style={{ fontSize: 14 }}>{nilai}</strong>
+       </div>
+      ))}
+      {pengajuanDetail.status_pengajuan === "DITOLAK" && (
+       <div className={s.kotakInfo} style={{ background: "#f1dcd9", color: "#7a1d16" }}>
+        <XCircle aria-hidden="true" />
+        <span>Alasan ditolak: {pengajuanDetail.catatan_admin || "-"}</span>
+       </div>
+      )}
+      <div className={s.aksiSel} style={{ justifyContent: "flex-start" }}>
+       {pengajuanDetail.path_file_std && (
+        <button type="button" className={s.tombolSekunder} onClick={() => bukaFile(pengajuanDetail.path_file_std)}>
+         <FileText aria-hidden="true" />
+         File STD
+        </button>
+       )}
+       {pengajuanDetail.path_file_rab && (
+        <button type="button" className={s.tombolSekunder} onClick={() => bukaFile(pengajuanDetail.path_file_rab)}>
+         <FileText aria-hidden="true" />
+         File RAB
+        </button>
+       )}
+       {pengajuanDetail.path_file_bukti_transfer && (
+        <button type="button" className={s.tombolSekunder} onClick={() => bukaFile(pengajuanDetail.path_file_bukti_transfer)}>
+         <WalletCards aria-hidden="true" />
+         Bukti transfer
+        </button>
+       )}
+      </div>
+     </>
+    )}
+   </Laci>
+
+   {/* ---------- Laci: upload bukti transfer (FA) ---------- */}
+   <Laci
+    terbuka={Boolean(pengajuanDipilih)}
+    judul="Upload bukti transfer"
+    sub={pengajuanDipilih ? `#${pengajuanDipilih.id} · ${pengajuanDipilih.nama_pengguna} / NRP ${pengajuanDipilih.nrp || "-"}` : undefined}
+    onTutup={tutupModalBuktiTransfer}
+    kunci={sedangUploadBukti}
+    kaki={
+     <>
+      <button type="button" className={s.tombolSekunder} onClick={tutupModalBuktiTransfer} disabled={sedangUploadBukti}>
+       Batal
+      </button>
+      <button type="submit" form="form-bukti-transfer" className={s.tombol} disabled={sedangUploadBukti} style={{ flex: 2 }}>
+       {sedangUploadBukti ? <Loader2 className={s.putar} aria-hidden="true" /> : <UploadCloud aria-hidden="true" />}
+       Simpan bukti transfer
+      </button>
+     </>
+    }
+   >
+    <form id="form-bukti-transfer" onSubmit={uploadBuktiTransfer} style={{ display: "contents" }}>
+     {pesanError && <Pesan jenis="galat">{pesanError}</Pesan>}
+     <Medan label="Nominal transfer" wajib htmlFor="nominal-transfer" bantuan={`Terbaca: ${formatRupiah(formBuktiTransfer.nominal_transfer)}`}>
+      <input
+       id="nominal-transfer"
+       inputMode="numeric"
+       className={s.masukan}
+       value={formBuktiTransfer.nominal_transfer}
+       onChange={(event) => setFormBuktiTransfer((sebelumnya) => ({ ...sebelumnya, nominal_transfer: event.target.value }))}
+       placeholder="Contoh: 3000000"
+      />
+     </Medan>
+     <Medan label="Tanggal transfer" wajib htmlFor="tanggal-transfer">
+      <input
+       id="tanggal-transfer"
+       type="date"
+       className={s.masukan}
+       value={formBuktiTransfer.tanggal_transfer}
+       onChange={(event) => setFormBuktiTransfer((sebelumnya) => ({ ...sebelumnya, tanggal_transfer: event.target.value }))}
+      />
+     </Medan>
+     <Medan label="Keterangan transfer" htmlFor="keterangan-transfer">
+      <input
+       id="keterangan-transfer"
+       className={s.masukan}
+       value={formBuktiTransfer.keterangan}
+       onChange={(event) => setFormBuktiTransfer((sebelumnya) => ({ ...sebelumnya, keterangan: event.target.value }))}
+       placeholder="Contoh: Transfer saldo perjalanan dinas"
+      />
+     </Medan>
+     <Medan label="File bukti transfer" wajib>
+      <label className={s.unggah}>
+       <UploadCloud aria-hidden="true" />
+       {formBuktiTransfer.bukti_transfer ? formBuktiTransfer.bukti_transfer.name : "Pilih file bukti transfer"}
+       <input id="bukti_transfer" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" onChange={ubahFileBuktiTransfer} />
+      </label>
+     </Medan>
+    </form>
+   </Laci>
+
+   {/* ---------- Laci: tolak pengajuan (FA) ---------- */}
+   <Laci
+    terbuka={Boolean(pengajuanDitolak)}
+    judul="Tolak pengajuan"
+    sub={pengajuanDitolak ? `#${pengajuanDitolak.id} · ${pengajuanDitolak.nama_pengguna} / NRP ${pengajuanDitolak.nrp || "-"}` : undefined}
+    onTutup={tutupModalTolak}
+    kunci={sedangTolak}
+    kaki={
+     <>
+      <button type="button" className={s.tombolSekunder} onClick={tutupModalTolak} disabled={sedangTolak}>
+       Batal
+      </button>
+      <button type="submit" form="form-tolak-pengajuan" className={s.tombolBahaya} disabled={sedangTolak} style={{ flex: 2 }}>
+       {sedangTolak ? <Loader2 className={s.putar} aria-hidden="true" /> : <XCircle aria-hidden="true" />}
+       Tolak pengajuan
+      </button>
+     </>
+    }
+   >
+    <form id="form-tolak-pengajuan" onSubmit={tolakPengajuanFa} style={{ display: "contents" }}>
+     {pesanError && <Pesan jenis="galat">{pesanError}</Pesan>}
+     <Medan label="Alasan penolakan" wajib htmlFor="alasan-tolak" bantuan="Alasan ini terlihat oleh Admin HC.">
+      <textarea
+       id="alasan-tolak"
+       rows={5}
+       className={s.masukan}
+       value={alasanPenolakan}
+       onChange={(event) => setAlasanPenolakan(event.target.value)}
+       placeholder="Contoh: File RAB belum sesuai nominal atau dokumen STD belum lengkap."
+      />
+     </Medan>
+    </form>
+   </Laci>
+  </div>
  );
 }
 

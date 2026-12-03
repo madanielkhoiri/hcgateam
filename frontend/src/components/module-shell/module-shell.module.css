@@ -545,9 +545,10 @@
   height: 18px;
 }
 
-/* ================= TEMA SLATE DUSTY (anti silau) =================
-   Dipakai lewat <ModuleShell tone="slate">. Tidak ada permukaan putih:
-   sidebar slate gelap, header & latar slate pudar. */
+/* ================= TEMA GELAP (slate / navy) =================
+   Dipakai lewat <ModuleShell tone="slate" | "navy">. Tidak ada permukaan
+   putih: sidebar gelap, header & latar pudar. Kedua tema memakai aturan
+   yang sama (.toneGelap); yang beda hanya nilai variabel warnanya. */
 
 .toneSlate {
   --primary: #2c3a4b;
@@ -556,168 +557,274 @@
   --surface-card: #e3e8ef;
   --surface-border: #c5cfda;
   --surface-muted: #dae1e9;
-  color: #1d2734;
-  background: #d5dce5;
+  --tg-latar: #d5dce5;
+  --tg-teks: #1d2734;
+  --tg-teks-redup: #4a5768;
+  --tg-tombol: #cdd6e0;
+  --tg-tombol-hover: #c3cdd8;
+  --tg-header: rgba(221, 227, 234, 0.97);
+  --tg-header-hp: #dde3ea;
+  --tg-sidebar: #263140;
+  --tg-garis: #33404f;
+  --tg-garis-2: #3d4a5b;
+  --tg-scroll: #45566b;
+  --tg-judul: #e5eaf0;
+  --tg-label: #94a3b5;
+  --tg-menu: #c0cad6;
+  --tg-menu-terang: #f1f4f8;
+  --tg-hover: #303c4c;
+  --tg-aktif: #3a4859;
+  --tg-aksen: #9fb3c8;
+}
+
+.toneNavy {
+  --primary: #2457a8;
+  --primary-soft: #dbe6f5;
+  --surface-card: #f3f6fa;
+  --surface-border: #d3dce7;
+  --surface-muted: #e8edf3;
+  --tg-latar: #e8edf3;
+  --tg-teks: #172235;
+  --tg-teks-redup: #4b5b72;
+  --tg-tombol: #dde5ee;
+  --tg-tombol-hover: #d3dce7;
+  --tg-header: rgba(223, 230, 238, 0.97);
+  --tg-header-hp: #dfe6ee;
+  --tg-sidebar: #1b2b44;
+  --tg-garis: #283a56;
+  --tg-garis-2: #2f4466;
+  --tg-scroll: #34496a;
+  --tg-judul: #eef3fa;
+  --tg-label: #6f829e;
+  --tg-menu: #bcc8da;
+  --tg-menu-terang: #f2f6fc;
+  --tg-hover: #24364f;
+  --tg-aktif: #2a3f60;
+  --tg-aksen: #7fa8ea;
+}
+
+.toneGelap {
+  color: var(--tg-teks);
+  background: var(--tg-latar);
 }
 
 /* Tombol & dropdown profil (komponen ProfileMenu) ikut tema. */
-.toneSlate .topHeader > div > button,
-.toneSlate .mobileProfile > div > button {
-  background: #cdd6e0;
+.toneGelap .topHeader > div > button,
+.toneGelap .mobileProfile > div > button {
+  background: var(--tg-tombol);
 }
 
-.toneSlate .topHeader > div > button:hover,
-.toneSlate .mobileProfile > div > button:hover {
-  background: #c3cdd8;
+.toneGelap .topHeader > div > button:hover,
+.toneGelap .mobileProfile > div > button:hover {
+  background: var(--tg-tombol-hover);
 }
 
-.toneSlate .topHeader > div > [role='menu'],
-.toneSlate .mobileProfile > div > [role='menu'] {
-  background: #e3e8ef;
-  border-color: #c5cfda;
+.toneGelap .topHeader > div > [role='menu'],
+.toneGelap .mobileProfile > div > [role='menu'] {
+  background: var(--surface-card);
+  border-color: var(--surface-border);
 }
 
-.toneSlate .sidebar,
-.toneSlate .drawerPanel {
-  background: #263140;
-  border-right-color: #33404f;
+.toneGelap .sidebar,
+.toneGelap .drawerPanel {
+  background: var(--tg-sidebar);
+  border-right-color: var(--tg-garis);
   box-shadow: 8px 0 30px rgba(15, 22, 32, 0.18);
 }
 
-.toneSlate .sidebarHeader {
-  border-bottom-color: #33404f;
+.toneGelap .sidebarHeader {
+  border-bottom-color: var(--tg-garis);
 }
 
-.toneSlate .brandLogo {
+.toneGelap .brandLogo {
   box-shadow: none;
 }
 
-.toneSlate .brandText strong {
-  color: #e5eaf0;
+.toneGelap .brandText strong {
+  color: var(--tg-judul);
 }
 
-.toneSlate .brandText span,
-.toneSlate .navigationLabel {
-  color: #94a3b5;
+.toneGelap .brandText span {
+  color: var(--tg-menu);
+  opacity: 0.8;
 }
 
-.toneSlate .navigation {
-  scrollbar-color: #45566b transparent;
+.toneGelap .navigationLabel {
+  color: var(--tg-label);
 }
 
-.toneSlate .navigation::-webkit-scrollbar-thumb {
-  background: #45566b;
+.toneGelap .navigation {
+  scrollbar-color: var(--tg-scroll) transparent;
 }
 
-.toneSlate .navItem {
-  color: #c0cad6;
+.toneGelap .navigation::-webkit-scrollbar-thumb {
+  background: var(--tg-scroll);
 }
 
-.toneSlate .navItem:hover {
-  color: #f1f4f8;
-  background: #303c4c;
+.toneGelap .navItem {
+  color: var(--tg-menu);
 }
 
-.toneSlate .navItemActive,
-.toneSlate .navItemActive:hover {
-  color: #f1f4f8;
-  background: #3a4859;
-  box-shadow: inset 3px 0 0 #9fb3c8;
+.toneGelap .navItem:hover {
+  color: var(--tg-menu-terang);
+  background: var(--tg-hover);
+}
+
+.toneGelap .navItemActive,
+.toneGelap .navItemActive:hover {
+  color: var(--tg-menu-terang);
+  background: var(--tg-aktif);
+  box-shadow: inset 3px 0 0 var(--tg-aksen);
   font-weight: 800;
 }
 
-.toneSlate .navBadge {
-  color: #c0cad6;
-  background: #33404f;
+.toneGelap .navBadge {
+  color: var(--tg-menu);
+  background: var(--tg-garis);
 }
 
-.toneSlate .navItemActive .navBadge {
-  color: #263140;
-  background: #9fb3c8;
+.toneGelap .navItemActive .navBadge {
+  color: var(--tg-sidebar);
+  background: var(--tg-aksen);
 }
 
-.toneSlate .sidebarFooter {
-  border-top-color: #33404f;
+.toneGelap .sidebarFooter {
+  border-top-color: var(--tg-garis);
 }
 
-.toneSlate .backLink {
-  color: #c0cad6;
+.toneGelap .backLink {
+  color: var(--tg-menu);
 }
 
-.toneSlate .backLink:hover {
-  background: #303c4c;
+.toneGelap .backLink:hover {
+  background: var(--tg-hover);
 }
 
-.toneSlate .collapseButton {
-  color: #c0cad6;
-  background: #303c4c;
-  border-color: #3d4a5b;
+.toneGelap .collapseButton {
+  color: var(--tg-menu);
+  background: var(--tg-hover);
+  border-color: var(--tg-garis-2);
 }
 
-.toneSlate .collapseButton:hover {
-  color: #f1f4f8;
-  background: #3a4859;
+.toneGelap .collapseButton:hover {
+  color: var(--tg-menu-terang);
+  background: var(--tg-aktif);
 }
 
-.toneSlate .topHeader {
-  background: rgba(221, 227, 234, 0.97);
-  border-bottom-color: #c5cfda;
+.toneGelap .topHeader {
+  background: var(--tg-header);
+  border-bottom-color: var(--surface-border);
   box-shadow: 0 4px 18px rgba(29, 39, 52, 0.06);
 }
 
-.toneSlate .topHeaderTitle span {
-  color: #4a5768;
+.toneGelap .topHeaderTitle span {
+  color: var(--tg-teks-redup);
 }
 
-.toneSlate .topHeaderTitle strong {
-  color: #1d2734;
+.toneGelap .topHeaderTitle strong {
+  color: var(--tg-teks);
+}
+
+/* Label kelompok menu (mis. UTAMA / TRANSAKSI) dan angka tugas di menu. */
+.navGroupLabel {
+  margin-top: 10px;
+}
+
+.navGroupLabel:first-child {
+  margin-top: 0;
+}
+
+.navCount {
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #1b2b44;
+  background: #c9a24a;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.sidebarCollapsed .navItem {
+  position: relative;
+}
+
+.sidebarCollapsed .navCount {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.mobileBottomNavCount {
+  position: absolute;
+  top: 2px;
+  right: 50%;
+  margin-right: -20px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #1b2b44;
+  background: #c9a24a;
+  font-size: 10px;
+  font-weight: 900;
 }
 
 @media (max-width: 767px) {
-  .toneSlate .mobileTopBar {
-    background: #dde3ea;
-    border-bottom-color: #c5cfda;
+  .toneGelap .mobileTopBar {
+    background: var(--tg-header-hp);
+    border-bottom-color: var(--surface-border);
   }
 
-  .toneSlate .mobileMenuButton {
-    color: #1d2734;
-    background: #cdd6e0;
+  .toneGelap .mobileMenuButton {
+    color: var(--tg-teks);
+    background: var(--tg-tombol);
   }
 
-  .toneSlate .drawerCloseButton {
-    color: #e5eaf0;
-    background: #33404f;
+  .toneGelap .drawerCloseButton {
+    color: var(--tg-judul);
+    background: var(--tg-garis);
   }
 
-  .toneSlate .mobileBrandText strong {
-    color: #1d2734;
+  .toneGelap .mobileBrandText strong {
+    color: var(--tg-teks);
   }
 
-  .toneSlate .mobileBrandText span {
-    color: #4a5768;
+  .toneGelap .mobileBrandText span {
+    color: var(--tg-teks-redup);
   }
 
-  .toneSlate .mobileBottomNav {
-    background: #263140;
-    border-top-color: #33404f;
+  .toneGelap .mobileBottomNav {
+    background: var(--tg-sidebar);
+    border-top-color: var(--tg-garis);
   }
 
-  .toneSlate .mobileBottomNavItem {
-    color: #c0cad6;
+  .toneGelap .mobileBottomNavItem {
+    color: var(--tg-menu);
   }
 
-  .toneSlate .mobileBottomNavItemActive {
-    color: #f1f4f8;
-    background: #3a4859;
+  .toneGelap .mobileBottomNavItemActive {
+    color: var(--tg-menu-terang);
+    background: var(--tg-aktif);
   }
 
-  .toneSlate .mobileBottomNavBadge {
-    color: #c0cad6;
-    background: #33404f;
+  .toneGelap .mobileBottomNavBadge {
+    color: var(--tg-menu);
+    background: var(--tg-garis);
   }
 
-  .toneSlate .mobileBottomNavItemActive .mobileBottomNavBadge {
-    color: #263140;
-    background: #9fb3c8;
+  .toneGelap .mobileBottomNavItemActive .mobileBottomNavBadge {
+    color: var(--tg-sidebar);
+    background: var(--tg-aksen);
   }
 }

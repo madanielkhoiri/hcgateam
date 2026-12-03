@@ -41,6 +41,11 @@ export type ModuleShellMenuItem = {
    * yang sama (mis. "Beranda" di /modul dan sub-halaman lain juga di
    * /modul/*) - tanpa ini, item tsb akan ikut aktif di semua sub-halaman. */
   exact?: boolean;
+  /** Nama kelompok menu (mis. "Utama", "Transaksi"). Label kelompok
+   * ditampilkan setiap kali nilainya berganti dari item sebelumnya. */
+  group?: string;
+  /** Angka tugas/pending yang ditampilkan di samping label menu. */
+  count?: number;
 };
 
 export type ModuleShellDeptBadge = {
@@ -61,8 +66,9 @@ type ModuleShellProps = {
    * menumpuk. Top bar + hamburger + drawer tetap tampil. */
   hideMobileNav?: boolean;
   /** Tema warna shell. 'slate' = sidebar slate gelap + latar slate dusty
-   * (anti silau). Default: tema terang bawaan. */
-  tone?: 'default' | 'slate';
+   * (anti silau); 'navy' = sidebar navy + latar abu kebiruan. Default:
+   * tema terang bawaan. */
+  tone?: 'default' | 'slate' | 'navy';
   children: ReactNode;
 };
 
@@ -105,15 +111,30 @@ export function ModuleShell({
       : pathname === item.href || pathname?.startsWith(`${item.href}/`);
   }
 
-  const bertema = tone === 'slate';
+  const bertema = tone === 'slate' || tone === 'navy';
+  const kelasTema = bertema
+    ? `${styles.toneGelap} ${tone === 'navy' ? styles.toneNavy : styles.toneSlate}`
+    : '';
+  const adaKelompok = menuItems.some((item) => item.group);
   const BOTTOM_NAV_MAX = 5;
   const bottomNavItems = menuItems.slice(0, BOTTOM_NAV_MAX);
 
-  function renderNavItems(onNavigate?: () => void) {
-    return menuItems.map((item) => {
+  function renderNavItems(onNavigate?: () => void, ciut = collapsed) {
+    return menuItems.map((item, index) => {
       const active = isActive(item);
+      const labelKelompok =
+        item.group && item.group !== menuItems[index - 1]?.group && !ciut ? (
+          <span key={`grup-${item.group}`} className={`${styles.navigationLabel} ${styles.navGroupLabel}`}>
+            {item.group}
+          </span>
+        ) : null;
+      const jumlah = item.count && item.count > 0 ? (
+        <span className={styles.navCount} aria-label={`${item.count} perlu ditindaklanjuti`}>
+          {item.count > 99 ? '99+' : item.count}
+        </span>
+      ) : null;
 
-      return (
+      const tautan = (
         <Link
           key={item.href}
           href={item.href}
@@ -125,7 +146,7 @@ export function ModuleShell({
               : undefined
           }
           aria-current={active ? 'page' : undefined}
-          title={collapsed ? item.label : undefined}
+          title={ciut ? item.label : undefined}
         >
           {item.icon ? (
             <span className={styles.navIcon} aria-hidden="true">
@@ -143,15 +164,18 @@ export function ModuleShell({
               {item.initial}
             </span>
           )}
-          {!collapsed && <span>{item.label}</span>}
+          {!ciut && <span>{item.label}</span>}
+          {jumlah}
         </Link>
       );
+
+      return labelKelompok ? [labelKelompok, tautan] : tautan;
     });
   }
 
   return (
     <div
-      className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''} ${bertema ? styles.toneSlate : ''}`}
+      className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''} ${kelasTema}`}
     >
       <aside className={`${styles.sidebar} ${collapsed ? styles.sidebarCollapsed : ''}`}>
         <div className={styles.sidebarHeader}>
@@ -170,7 +194,7 @@ export function ModuleShell({
         </div>
 
         <nav className={styles.navigation}>
-          {!collapsed && <span className={styles.navigationLabel}>Menu</span>}
+          {!collapsed && !adaKelompok && <span className={styles.navigationLabel}>Menu</span>}
           {renderNavItems()}
         </nav>
 
@@ -252,8 +276,13 @@ export function ModuleShell({
                 key={item.href}
                 href={item.href}
                 className={`${styles.mobileBottomNavItem} ${active ? styles.mobileBottomNavItemActive : ''}`}
-                style={active && !bertema ? { background: deptBadge.soft } : undefined}
+                style={{ position: 'relative', ...(active && !bertema ? { background: deptBadge.soft } : {}) }}
               >
+                {item.count && item.count > 0 ? (
+                  <span className={styles.mobileBottomNavCount} aria-hidden="true">
+                    {item.count > 99 ? '99+' : item.count}
+                  </span>
+                ) : null}
                 {item.icon ? (
                   <span className={styles.mobileBottomNavIcon} aria-hidden="true">
                     {item.icon}
@@ -314,8 +343,8 @@ export function ModuleShell({
             </div>
 
             <nav className={styles.navigation}>
-              <span className={styles.navigationLabel}>Menu</span>
-              {renderNavItems(() => setDrawerOpen(false))}
+              {!adaKelompok && <span className={styles.navigationLabel}>Menu</span>}
+              {renderNavItems(() => setDrawerOpen(false), false)}
             </nav>
 
             <div className={styles.sidebarFooter}>
