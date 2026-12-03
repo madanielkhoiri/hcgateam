@@ -168,8 +168,11 @@ export class McuJadwalService {
       aktor.role === UserRole.KARYAWAN
         ? (await this.akses.karyawanDariAkun(aktor))?.id ?? -1
         : filter.karyawanId;
+    // Akun Klinik hanya melihat karyawan yang dijadwalkan di kliniknya.
+    const klinikId = await this.akses.klinikLingkup(aktor);
 
     const where = {
+      ...(klinikId !== null ? { klinikId } : {}),
       ...(filter.status ? { statusPendaftaran: filter.status } : {}),
       ...(filter.jenisMcu ? { jenisMcu: filter.jenisMcu } : {}),
       ...(filter.departemenId ? { departemenId: filter.departemenId } : {}),
@@ -233,6 +236,12 @@ export class McuJadwalService {
       if (!karyawan || jadwal.karyawanId !== karyawan.id) {
         throw new NotFoundException('Jadwal MCU tidak ditemukan');
       }
+    }
+
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
+    if (klinikId !== null && jadwal.klinikId !== klinikId) {
+      throw new NotFoundException('Jadwal MCU tidak ditemukan');
     }
 
     return this.lengkapiStatusLock(jadwal);

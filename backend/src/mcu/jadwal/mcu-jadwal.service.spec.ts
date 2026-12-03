@@ -83,6 +83,7 @@ function buatService(overrides: {
     },
     klinik: {
       findUnique: jest.fn().mockResolvedValue('klinik' in overrides ? overrides.klinik : { id: 1, statusAktif: true }),
+      findFirst: jest.fn().mockResolvedValue({ id: 5 }),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
     departemen: { findMany: overrides.departemenFindMany ?? jest.fn().mockResolvedValue([{ id: 3 }]) },
@@ -560,5 +561,29 @@ describe('McuJadwalService.daftar — pencarian nama/NIK karyawan', () => {
         }),
       }),
     );
+  });
+});
+
+describe('McuJadwalService — akun Klinik hanya melihat jadwal di kliniknya', () => {
+  it('daftar() difilter ke klinik milik akun', async () => {
+    const { service, findMany } = buatService();
+
+    await service.daftar({}, aktor(UserRole.KLINIK, 50));
+
+    expect(findMany.mock.calls[0][0].where).toEqual(expect.objectContaining({ klinikId: 5 }));
+  });
+
+  it('detail() jadwal klinik lain -> tidak ditemukan', async () => {
+    const { service } = buatService({ jadwalFindUnique: { ...jadwalFixture(), klinikId: 9 } });
+
+    await expect(service.detail(1, aktor(UserRole.KLINIK, 50))).rejects.toThrow(NotFoundException);
+  });
+
+  it('HC tidak dibatasi per klinik', async () => {
+    const { service, findMany } = buatService();
+
+    await service.daftar({}, aktor(UserRole.HC));
+
+    expect(findMany.mock.calls[0][0].where.klinikId).toBeUndefined();
   });
 });

@@ -311,3 +311,27 @@ describe('McuHasilService.daftar — pencarian nama/NIK karyawan', () => {
     );
   });
 });
+
+describe('McuHasilService — akun Klinik hanya melihat karyawan yang dijadwalkan di kliniknya', () => {
+  it('daftar() difilter ke klinik milik akun', async () => {
+    const { service, hasilFindMany } = buatService({ klinikDariAkun: { id: 5 } });
+
+    await service.daftar({}, aktor(UserRole.KLINIK, 50));
+
+    expect(hasilFindMany.mock.calls[0][0].where.jadwalMcu).toEqual({ klinikId: 5 });
+  });
+
+  it('detailAdmin() hasil klinik lain -> tidak ditemukan', async () => {
+    const { service } = buatService({ klinikDariAkun: { id: 999 } });
+
+    await expect(service.detailAdmin(1, aktor(UserRole.KLINIK, 50))).rejects.toThrow(NotFoundException);
+  });
+
+  it('HC melihat semua klinik', async () => {
+    const { service, hasilFindMany } = buatService();
+
+    await service.daftar({}, aktor(UserRole.HC));
+
+    expect(hasilFindMany.mock.calls[0][0].where.jadwalMcu).toBeUndefined();
+  });
+});

@@ -103,6 +103,19 @@ export class McuAksesService {
   }
 
   /**
+   * Lingkup data akun Klinik: id klinik miliknya (-1 bila akun belum
+   * tertaut ke klinik aktif, sehingga tidak melihat data apa pun).
+   * Akun selain Klinik -> null (tidak dibatasi per klinik).
+   */
+  async klinikLingkup(aktor: AktorMcu): Promise<number | null> {
+    if (aktor.role !== UserRole.KLINIK) {
+      return null;
+    }
+
+    return (await this.klinikDariAkun(aktor))?.id ?? -1;
+  }
+
+  /**
    * Departemen yang di-handle akun Admin Dept: diambil dari kolom
    * Departemen pada akun (Manajemen Akun), dicocokkan ke master Departemen.
    */

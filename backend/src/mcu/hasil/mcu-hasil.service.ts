@@ -95,11 +95,15 @@ export class McuHasilService {
         }
       : undefined;
 
+    // Akun Klinik hanya melihat hasil karyawan yang dijadwalkan di kliniknya.
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
     const where = {
       ...(filter.statusReview ? { statusReview: filter.statusReview } : {}),
-      ...(filter.karyawanId || filter.cari
+      ...(filter.karyawanId || filter.cari || klinikId !== null
         ? {
             jadwalMcu: {
+              ...(klinikId !== null ? { klinikId } : {}),
               ...(filter.karyawanId ? { karyawanId: filter.karyawanId } : {}),
               ...(filter.cari
                 ? {
@@ -136,8 +140,11 @@ export class McuHasilService {
   async jadwalMenungguHasil(aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.ADMIN_DEPT, UserRole.KLINIK);
 
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
     return this.prisma.jadwalMcu.findMany({
       where: {
+        ...(klinikId !== null ? { klinikId } : {}),
         hasilMcu: null,
         statusPendaftaran: {
           in: [StatusPendaftaran.DRAFT, StatusPendaftaran.TERKUNCI],
@@ -171,7 +178,14 @@ export class McuHasilService {
   async detailAdmin(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.ADMIN_DEPT, UserRole.KLINIK);
 
-    return this.detail(id);
+    const hasil = await this.detail(id);
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
+    if (klinikId !== null && hasil.jadwalMcu.klinikId !== klinikId) {
+      throw new NotFoundException('Hasil MCU tidak ditemukan');
+    }
+
+    return hasil;
   }
 
   /**

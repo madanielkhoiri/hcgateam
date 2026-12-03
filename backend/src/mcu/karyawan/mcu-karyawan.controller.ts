@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { StatusKerja, UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
+import { TolakAkunKlinikGuard } from '../common/tolak-akun-klinik.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { Aktor } from '../common/mcu-aktor';
@@ -81,6 +82,7 @@ export class McuKaryawanController {
   // ==================================================
 
   @Get('karyawan')
+  @UseGuards(TolakAkunKlinikGuard)
   daftarKaryawan(
     @Query('departemenId') departemenId?: string,
     @Query('statusKerja') statusKerja?: StatusKerja,
@@ -94,6 +96,7 @@ export class McuKaryawanController {
   }
 
   @Get('karyawan/jatuh-tempo')
+  @UseGuards(TolakAkunKlinikGuard)
   karyawanJatuhTempo(@Query('hariKeDepan') hariKeDepan?: string) {
     return this.service.karyawanJatuhTempo(
       hariKeDepan ? Number(hariKeDepan) : 0,
@@ -107,6 +110,7 @@ export class McuKaryawanController {
   }
 
   @Get('karyawan/:id')
+  @UseGuards(TolakAkunKlinikGuard)
   detailKaryawan(@Param('id', ParseIntPipe) id: number) {
     return this.service.detailKaryawan(id);
   }

@@ -170,7 +170,12 @@ export class McuFollowUpService {
         }
       : undefined;
 
+    // Akun Klinik hanya melihat FU yang dilaksanakan di kliniknya, atau
+    // (bila klinik FU belum ditentukan) yang MCU asalnya di klinik itu.
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
     const where = {
+      ...(klinikId !== null ? this.filterKlinik(klinikId) : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(karyawanIdEfektif ? { karyawanId: karyawanIdEfektif } : {}),
       ...(filter.terlambat
@@ -243,7 +248,31 @@ export class McuFollowUpService {
       }
     }
 
+    const klinikId = await this.akses.klinikLingkup(aktor);
+
+    if (klinikId !== null) {
+      const milikKlinik = await this.prisma.followUp.count({
+        where: { id, ...this.filterKlinik(klinikId) },
+      });
+
+      if (!milikKlinik) {
+        throw new NotFoundException('Data Follow Up tidak ditemukan');
+      }
+    }
+
     return this.lengkapiStatusBatas(followUp);
+  }
+
+  private filterKlinik(klinikId: number): Prisma.FollowUpWhereInput {
+    return {
+      OR: [
+        { klinikId },
+        {
+          klinikId: null,
+          rekomendasi: { hasilMcu: { jadwalMcu: { klinikId } } },
+        },
+      ],
+    };
   }
 
   /** Follow Up milik akun karyawan yang sedang login. */

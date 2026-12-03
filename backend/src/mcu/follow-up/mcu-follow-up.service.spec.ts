@@ -42,6 +42,7 @@ function buatService(overrides: {
   followUp?: unknown;
   update?: jest.Mock;
   karyawanDariAkun?: unknown;
+  klinikDariAkun?: unknown;
   hasilFollowUpCreate?: jest.Mock;
   findMany?: jest.Mock;
   count?: jest.Mock;
@@ -61,6 +62,9 @@ function buatService(overrides: {
     },
     karyawan: {
       findUnique: jest.fn().mockResolvedValue(overrides.karyawanDariAkun ?? null),
+    },
+    klinik: {
+      findFirst: jest.fn().mockResolvedValue('klinikDariAkun' in overrides ? overrides.klinikDariAkun : { id: 5 }),
     },
     $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
       callback({
@@ -358,5 +362,41 @@ describe('McuFollowUpService.antreanReviewUlang', () => {
     const { service } = buatService();
 
     await expect(service.antreanReviewUlang(aktor(UserRole.KARYAWAN))).rejects.toThrow(ForbiddenException);
+  });
+});
+
+describe('McuFollowUpService — akun Klinik hanya melihat FU kliniknya', () => {
+  it('daftar() difilter ke klinik milik akun', async () => {
+    const { service, findMany } = buatService({ klinikDariAkun: { id: 5 } });
+
+    await service.daftar({}, aktor(UserRole.KLINIK, 50));
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.OR).toEqual([
+      { klinikId: 5 },
+      { klinikId: null, rekomendasi: { hasilMcu: { jadwalMcu: { klinikId: 5 } } } },
+    ]);
+  });
+
+  it('akun Klinik yang belum tertaut ke klinik tidak melihat data apa pun', async () => {
+    const { service, findMany } = buatService({ klinikDariAkun: null });
+
+    await service.daftar({}, aktor(UserRole.KLINIK, 50));
+
+    expect(findMany.mock.calls[0][0].where.OR[0]).toEqual({ klinikId: -1 });
+  });
+
+  it('detail() FU klinik lain -> tidak ditemukan', async () => {
+    const { service } = buatService({ count: jest.fn().mockResolvedValue(0) });
+
+    await expect(service.detail(1, aktor(UserRole.KLINIK, 50))).rejects.toThrow(NotFoundException);
+  });
+
+  it('HC tidak dibatasi per klinik', async () => {
+    const { service, findMany } = buatService();
+
+    await service.daftar({}, aktor(UserRole.HC));
+
+    expect(findMany.mock.calls[0][0].where.OR).toBeUndefined();
   });
 });
