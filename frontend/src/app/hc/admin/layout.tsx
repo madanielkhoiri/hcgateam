@@ -14,7 +14,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ModuleShell, type ModuleShellMenuItem } from "@/components/module-shell/module-shell";
 import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
 import { ambilJson, apiDeklarasi, notifikasiAdmin, tokenDanPengguna } from "@/lib/deklarasi-notifikasi";
-import { adminStyles } from "./_ui/admin-ui";
+import { adminStyles } from "@/components/deklarasi-ui/admin-ui";
 
 /* <--- layout admin deklarasi dinas: tema navy, menu berkelompok, dan
  angka tugas di menu (deklarasi menunggu verifikasi & pengajuan yang

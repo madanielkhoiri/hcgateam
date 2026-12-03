@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AnimatedLineChart from "@/components/dashboard-charts/animated-line-chart";
 import SimplePieChart from "@/components/dashboard-charts/simple-pie-chart";
-import { KartuKpi, KepalaHalaman, Pesan, adminStyles as s } from "../_ui/admin-ui";
+import { KartuKpi, KepalaHalaman, Pesan, adminStyles as s } from "@/components/deklarasi-ui/admin-ui";
 
 /* <--- dashboard grafik admin deklarasi dinas (terpisah dari Beranda) ---> */
 

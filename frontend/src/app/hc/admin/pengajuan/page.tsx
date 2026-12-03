@@ -37,7 +37,7 @@ import {
  tanggalPendek,
  type Nada,
  type Urutan,
-} from "../_ui/admin-ui";
+} from "@/components/deklarasi-ui/admin-ui";
 /* <--- halaman admin pengajuan STD/RAB dan approval FA ---> */
 
 type RolePengguna =

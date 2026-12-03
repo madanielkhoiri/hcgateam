@@ -2,9 +2,14 @@
 import {
  ArrowRight,
  CheckCircle2,
+ ChevronRight,
+ FileText,
+ History,
  LogOut,
  ReceiptText,
  RefreshCw,
+ RotateCcw,
+ Send,
  ShieldCheck,
  UploadCloud,
  Wallet,
@@ -15,6 +20,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { compressImage } from "@/lib/compress-image";
 import { urlFileApi } from "@/lib/uploads-url";
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
+import { Badge, KartuKpi, Panel, WARNA_NADA, rentangPendek, tanggalPendek, type Nada } from "@/components/deklarasi-ui/admin-ui";
 /* <--- dashboard karyawan upload nota + revisi nota + bukti pengembalian saldo ---> */
 type DataPenggunaTersimpan = {
  id: number;
@@ -306,8 +312,6 @@ function headerAuth(): Record<string, string> {
  const [sedangUpload, setSedangUpload] = useState(false);
  const [sedangUploadBukti, setSedangUploadBukti] = useState(false);
  const [sedangSelesai, setSedangSelesai] = useState<number | null>(null);
- const [halamanRiwayat, setHalamanRiwayat] = useState(1);
- const jumlahDataRiwayatPerHalaman = 5;
  const [nominalOcrManualDashboard, setNominalOcrManualDashboard] = useState<
  Record<number, string>
  >({});
@@ -468,37 +472,37 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  return "Belum Upload";
  };
  const warnaStatusDeklarasi = (status: string) => {
- if (status === "DRAFT") return "bg-slate-100 text-slate-700";
- if (status === "DIAJUKAN") return "bg-blue-50 text-blue-700";
- if (status === "DIVERIFIKASI") return "bg-amber-50 text-amber-700";
- if (status === "DISETUJUI") return "bg-emerald-50 text-emerald-700";
- if (status === "DITOLAK") return "bg-red-50 text-red-700";
- return "bg-slate-100 text-slate-700";
+ if (status === "DRAFT") return "bg-[#d6dfea] text-[#2a3a52]";
+ if (status === "DIAJUKAN") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "DIVERIFIKASI") return "bg-[#ecdfbf] text-[#6e4a00]";
+ if (status === "DISETUJUI") return "bg-[#d3e6da] text-[#1d5e3a]";
+ if (status === "DITOLAK") return "bg-[#f1dcd9] text-[#7a1d16]";
+ return "bg-[#d6dfea] text-[#2a3a52]";
  };
  const warnaStatusSaldo = (status: string) => {
- if (status === "AKTIF") return "bg-emerald-50 text-emerald-700";
- if (status === "ADA_SISA") return "bg-blue-50 text-blue-700";
- if (status === "PAS") return "bg-amber-50 text-amber-700";
- if (status === "MELEBIHI_NOMINAL") return "bg-red-50 text-red-700";
+ if (status === "AKTIF") return "bg-[#d3e6da] text-[#1d5e3a]";
+ if (status === "ADA_SISA") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "PAS") return "bg-[#ecdfbf] text-[#6e4a00]";
+ if (status === "MELEBIHI_NOMINAL") return "bg-[#f1dcd9] text-[#7a1d16]";
  if (status === "MENUNGGU_PENGEMBALIAN")
- return "bg-purple-50 text-purple-700";
- if (status === "SELESAI") return "bg-slate-100 text-slate-700";
- return "bg-slate-100 text-slate-700";
+ return "bg-[#e3dcf1] text-[#4b2a86]";
+ if (status === "SELESAI") return "bg-[#d6dfea] text-[#2a3a52]";
+ return "bg-[#d6dfea] text-[#2a3a52]";
  };
  const warnaStatusNota = (status: string) => {
- if (status === "OCR_SELESAI") return "bg-emerald-50 text-emerald-700";
- if (status === "BELUM_OCR") return "bg-amber-50 text-amber-700";
- if (status === "DIVERIFIKASI") return "bg-blue-50 text-blue-700";
- if (status === "DITOLAK") return "bg-red-50 text-red-700";
- return "bg-slate-100 text-slate-700";
+ if (status === "OCR_SELESAI") return "bg-[#d3e6da] text-[#1d5e3a]";
+ if (status === "BELUM_OCR") return "bg-[#ecdfbf] text-[#6e4a00]";
+ if (status === "DIVERIFIKASI") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "DITOLAK") return "bg-[#f1dcd9] text-[#7a1d16]";
+ return "bg-[#d6dfea] text-[#2a3a52]";
  };
  const warnaStatusBuktiPengembalian = (
  status: StatusBuktiPengembalian | undefined
  ) => {
- if (status === "DIAJUKAN") return "bg-blue-50 text-blue-700";
- if (status === "DISETUJUI") return "bg-emerald-50 text-emerald-700";
- if (status === "DITOLAK") return "bg-red-50 text-red-700";
- return "bg-slate-100 text-slate-700";
+ if (status === "DIAJUKAN") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "DISETUJUI") return "bg-[#d3e6da] text-[#1d5e3a]";
+ if (status === "DITOLAK") return "bg-[#f1dcd9] text-[#7a1d16]";
+ return "bg-[#d6dfea] text-[#2a3a52]";
  };
  const ambilNamaFile = (pathFile: string | null | undefined) => {
  if (!pathFile) return "-";
@@ -735,23 +739,6 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  new Date(a.diperbarui_pada).getTime()
  );
  }, [daftarDeklarasi]);
- const totalHalamanRiwayat = useMemo(() => {
- return Math.max(
- 1,
- Math.ceil(riwayatDeklarasiUrut.length / jumlahDataRiwayatPerHalaman)
- );
- }, [riwayatDeklarasiUrut.length]);
- const deklarasiTerbaru = useMemo(() => {
- const halamanAman = Math.min(halamanRiwayat, totalHalamanRiwayat);
- const indexAwal = (halamanAman - 1) * jumlahDataRiwayatPerHalaman;
- const indexAkhir = indexAwal + jumlahDataRiwayatPerHalaman;
- return riwayatDeklarasiUrut.slice(indexAwal, indexAkhir);
- }, [halamanRiwayat, riwayatDeklarasiUrut, totalHalamanRiwayat]);
- useEffect(() => {
- if (halamanRiwayat > totalHalamanRiwayat) {
- setHalamanRiwayat(totalHalamanRiwayat);
- }
- }, [halamanRiwayat, totalHalamanRiwayat]);
  const totalPerluRevisi = useMemo(() => {
  return daftarDeklarasi.filter(
  (deklarasi) => deklarasi.status === "DITOLAK"
@@ -783,6 +770,78 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  localStorage.removeItem("hcga_user");
  router.replace("/");
  };
+
+ const NADA_DEKLARASI: Record<string, Nada> = { DRAFT: "abu", DIAJUKAN: "kuning", DIVERIFIKASI: "biru", DISETUJUI: "hijau", DITOLAK: "merah" };
+ const LABEL_DEKLARASI: Record<string, string> = { DRAFT: "Draft", DIAJUKAN: "Diajukan", DIVERIFIKASI: "Diverifikasi", DISETUJUI: "Disetujui", DITOLAK: "Ditolak" };
+ const infoSaldo = (saldo: DataSaldo) => {
+  const idDeklarasi = Number(saldo.id_deklarasi_aktif || 0);
+  const daftarNota = daftarNotaPerDeklarasi[idDeklarasi] || [];
+  const jumlahDitolak = daftarNota.filter((nota) => nota.status_verifikasi === "DITOLAK").length;
+  const nominal = normalisasiAngka(saldo.nominal_transfer);
+  const terpakai = normalisasiAngka(saldo.total_penggunaan);
+  const sisaMentah = normalisasiAngka(saldo.sisa_saldo);
+  const minus = saldo.status_saldo === "MELEBIHI_NOMINAL" ? Math.max(0, terpakai - nominal, -sisaMentah) : 0;
+  const menungguPengembalian =
+   saldo.status_saldo === "MENUNGGU_PENGEMBALIAN" || (saldo.status_deklarasi_aktif === "DISETUJUI" && sisaMentah > 0);
+  const bolehLanjut =
+   saldo.status_saldo !== "SELESAI" && !menungguPengembalian && saldo.status_deklarasi_aktif !== "DISETUJUI" && idDeklarasi > 0;
+  const bisaUpload = bolehLanjut && statusDeklarasiBolehUpload(saldo.status_deklarasi_aktif);
+  const bisaAjukan =
+   bolehLanjut && daftarNota.length > 0 && (!saldo.status_deklarasi_aktif || ["DRAFT", "DITOLAK"].includes(saldo.status_deklarasi_aktif));
+  const bisaBukti = menungguPengembalian && sisaMentah > 0 && saldo.status_bukti_pengembalian !== "DIAJUKAN";
+  let label = "Aktif";
+  let nada: Nada = "biru";
+  if (saldo.status_saldo === "SELESAI") { label = "Selesai"; nada = "abu"; }
+  else if (menungguPengembalian) { label = saldo.status_bukti_pengembalian === "DIAJUKAN" ? "Bukti dicek FA" : "Kembalikan sisa"; nada = "ungu"; }
+  else if (saldo.status_deklarasi_aktif && saldo.status_deklarasi_aktif !== "DRAFT") {
+   label = LABEL_DEKLARASI[saldo.status_deklarasi_aktif] || saldo.status_deklarasi_aktif;
+   nada = NADA_DEKLARASI[saldo.status_deklarasi_aktif] || "abu";
+  } else if (minus > 0) { label = "Melebihi nominal"; nada = "merah"; }
+  return {
+   daftarNota,
+   jumlahNota: daftarNota.length,
+   jumlahDitolak,
+   nominal,
+   terpakai,
+   sisa: Math.max(0, sisaMentah),
+   minus,
+   persen: nominal > 0 ? Math.min(100, Math.round((terpakai / nominal) * 100)) : 0,
+   bisaUpload,
+   bisaAjukan,
+   bisaBukti,
+   label,
+   nada,
+  };
+ };
+ const ringkasDompet = (() => {
+  const berjalan = daftarSaldoAktif.filter((saldo) => saldo.status_saldo !== "SELESAI");
+  const ditransfer = berjalan.reduce((t, saldo) => t + normalisasiAngka(saldo.nominal_transfer), 0);
+  const terpakai = berjalan.reduce((t, saldo) => t + normalisasiAngka(saldo.total_penggunaan), 0);
+  return {
+   berjalan: berjalan.length,
+   ditransfer,
+   terpakai,
+   persen: ditransfer > 0 ? Math.min(100, Math.round((terpakai / ditransfer) * 100)) : 0,
+  };
+ })();
+ const daftarTindakan: { id: string; judul: string; isi: string; nada: Nada; aksi: () => void }[] = [];
+ daftarSaldoAktif.forEach((saldo) => {
+  const info = infoSaldo(saldo);
+  const kode = saldo.kode_deklarasi_aktif || `Saldo #${saldo.id}`;
+  if (info.jumlahDitolak > 0 || saldo.status_deklarasi_aktif === "DITOLAK") {
+   daftarTindakan.push({ id: `tolak-${saldo.id}`, judul: "Revisi nota ditolak", isi: `${kode} · ${info.jumlahDitolak} nota ditolak`, nada: "merah", aksi: () => router.push("/hc/upload-nota") });
+  }
+  if (saldo.status_bukti_pengembalian === "DITOLAK" && info.bisaBukti) {
+   daftarTindakan.push({ id: `bukti-${saldo.id}`, judul: "Upload ulang bukti pengembalian", isi: saldo.alasan_bukti_pengembalian_ditolak || kode, nada: "merah", aksi: () => bukaModalBuktiPengembalian(saldo) });
+  } else if (info.bisaBukti) {
+   daftarTindakan.push({ id: `kembali-${saldo.id}`, judul: "Kembalikan sisa saldo", isi: `${kode} · ${formatRupiah(info.sisa)}`, nada: "ungu", aksi: () => bukaModalBuktiPengembalian(saldo) });
+  }
+  if (info.bisaAjukan && saldo.status_deklarasi_aktif !== "DITOLAK") {
+   daftarTindakan.push({ id: `ajukan-${saldo.id}`, judul: "Ajukan deklarasi", isi: `${kode} · ${info.jumlahNota} nota siap diajukan`, nada: "hijau", aksi: () => void ajukanDeklarasi(saldo) });
+  } else if (info.bisaUpload && info.jumlahNota === 0) {
+   daftarTindakan.push({ id: `upload-${saldo.id}`, judul: "Upload nota pertama", isi: `${kode} · belum ada nota`, nada: "kuning", aksi: () => bukaModalUploadNota(saldo) });
+  }
+ });
  const handleInputOcrManualDashboard = (idNota: number, value: string) => {
  const angkaSaja = value.replace(/[^\d]/g, "");
  setNominalOcrManualDashboard((nilaiLama) => ({
@@ -1626,205 +1685,278 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  );
  }
  return (
- <main className="min-h-screen overflow-x-hidden bg-slate-50 pb-28 md:pb-10">
- <section className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6">
- <div className="relative overflow-hidden rounded-[34px] bg-gradient-to-br from-[#0d315c] via-[#0868f6] to-[#3b82f6] px-5 py-7 text-white shadow-[0_18px_60px_rgba(8,104,246,0.22)] md:px-8 md:py-8">
- <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
- <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-white/10" />
- <div className="relative flex items-start justify-between gap-3">
- <div className="flex min-w-0 items-center gap-3 md:gap-4">
- <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-white/30 bg-white text-lg font-black text-[#0868f6] shadow-xl md:h-16 md:w-16 md:text-xl">
- {inisialNama}
- </div>
- <div className="min-w-0">
- <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/75 md:text-xs">
- Selamat datang
- </div>
- <h1 className="mt-1 truncate text-2xl font-black md:text-4xl">
- {pengguna?.nama || "Karyawan"}
- </h1>
- <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-white/85 md:text-sm">
- <span>NRP {pengguna?.nrp || "-"}</span>
- <span className="text-white/50">•</span>
- <span>Jabatan: {pengguna?.jabatan || "-"}</span>
- </div>
- </div>
- </div>
- <div className="flex shrink-0 items-center gap-2">
- <button
- type="button"
- onClick={handleRefresh}
- disabled={sedangRefresh}
- className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-white backdrop-blur transition hover:bg-white/25 disabled:cursor-not-allowed md:h-11 md:w-11"
- title="Refresh"
- >
- <RefreshCw
- className={`h-5 w-5 ${sedangRefresh ? "animate-spin" : ""}`}
- />
- </button>
- <button
- type="button"
- onClick={handleKeluar}
- className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-white backdrop-blur transition hover:bg-white/25 md:h-11 md:w-11"
- title="Keluar"
- >
- <LogOut className="h-5 w-5" />
- </button>
- </div>
- </div>
+<main className="min-h-screen overflow-x-hidden pb-28 md:pb-10">
+<section className="mx-auto w-full max-w-6xl px-4 py-5 md:px-6">
+ <div className="flex items-center justify-between gap-3">
+  <div className="flex min-w-0 items-center gap-3">
+   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1d3456] text-base font-black text-[#eef3fa] md:h-14 md:w-14 md:text-lg">
+    {inisialNama}
+   </div>
+   <div className="min-w-0">
+    <div className="text-xs font-bold text-[#4b5b72]">{halamanUploadNota ? "Upload Nota" : "Selamat datang,"}</div>
+    <h1 className="truncate text-xl font-black text-[#172235] md:text-2xl">{pengguna?.nama || "Karyawan"}</h1>
+    <div className="truncate text-xs font-semibold text-[#4b5b72]">
+     NRP {pengguna?.nrp || "-"} · {pengguna?.jabatan || "-"}
+    </div>
+   </div>
+  </div>
+  <div className="flex shrink-0 items-center gap-2">
+   <button
+    type="button"
+    onClick={handleRefresh}
+    disabled={sedangRefresh}
+    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c3cfdd] bg-[#f3f6fa] !text-[#2a3a52] transition hover:bg-[#e3e9f1] disabled:cursor-not-allowed"
+    title="Muat ulang"
+    aria-label="Muat ulang"
+   >
+    <RefreshCw className={`h-4 w-4 ${sedangRefresh ? "animate-spin" : ""}`} />
+   </button>
+   <button
+    type="button"
+    onClick={handleKeluar}
+    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c3cfdd] bg-[#f3f6fa] !text-[#2a3a52] transition hover:bg-[#f1dcd9] hover:!text-[#7a1d16] md:hidden"
+    title="Keluar"
+    aria-label="Keluar"
+   >
+    <LogOut className="h-4 w-4" />
+   </button>
+  </div>
  </div>
  <div className="mt-5">
  {pesanError && (
- <div className="mb-5 rounded-3xl border border-red-100 bg-red-50 px-5 py-4 text-sm font-bold text-red-700 shadow-lg">
- {pesanError}
- </div>
- )}
- {pesanSukses && (
- <div className="mb-5 rounded-3xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-bold text-emerald-700 shadow-lg">
- {pesanSukses}
- </div>
- )}
- {totalNotaDitolak > 0 && (
- <div className="mb-5 rounded-3xl border border-red-100 bg-red-50 px-5 py-4 shadow-lg">
- <div className="flex items-start gap-3">
- <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-red-600">
- <ReceiptText className="h-5 w-5" />
- </div>
- <div>
- <div className="text-base font-black text-red-700">
- Ada {totalNotaDitolak} nota ditolak
- </div>
- <div className="mt-1 text-sm font-semibold leading-6 text-red-700">
- Periksa alasan pada daftar nota. Upload nota baru sebagai
- revisi, lalu klik Ajukan Ulang Deklarasi.
- </div>
- </div>
- </div>
- </div>
- )}
- {totalBuktiDitolak > 0 && (
- <div className="mb-5 rounded-3xl border border-red-100 bg-red-50 px-5 py-4 shadow-lg">
- <div className="flex items-start gap-3">
- <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-red-600">
- <UploadCloud className="h-5 w-5" />
- </div>
- <div>
- <div className="text-base font-black text-red-700">
- Ada {totalBuktiDitolak} bukti pengembalian ditolak
- </div>
- <div className="mt-1 text-sm font-semibold leading-6 text-red-700">
- Upload ulang bukti pengembalian saldo sisa yang benar.
- </div>
- </div>
- </div>
- </div>
- )}
- <div
- id="saldo-aktif-dashboard"
- className={`${halamanUploadNota ? "hidden" : ""} rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6`}
- >
- <div className="mb-5">
- <div className="text-2xl font-black text-slate-900">
- Saldo Aktif
- </div>
- </div>
- <div className="grid gap-4">
- <button type="button" onClick={() => setRincianSaldoTerbuka(true)} className="w-full rounded-3xl border border-slate-100 bg-slate-50 p-5 text-left transition hover:border-blue-200 hover:bg-blue-50/50">
- <div className="flex items-start gap-4">
- <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#eaf2ff] text-[#0868f6]">
- <Wallet className="h-6 w-6" />
- </div>
- <div className="min-w-0">
- <div className="text-sm font-semibold text-slate-500">
- Saldo Aktif
- </div>
- <div className="mt-1 break-words text-3xl font-black leading-tight text-slate-900 md:text-4xl">
- {formatRupiah(totalSisaSaldoAktif)}
- </div>
- <div className="mt-2 text-xs font-bold leading-5 text-slate-500">
- {daftarSaldoAktif.some(
- (saldo) =>
- saldo.jenis_saldo === "PERJALANAN_DINAS" &&
- (durasiPerjalanan(saldo) ?? 0) >= 3
- )
- ? "Makan, Transportasi dan Laundry"
- : "Makan dan Transportasi"}
- </div>
- </div>
- </div>
- {(rincianSaldoAktif.makan > 0 || rincianSaldoAktif.transportasi > 0 || rincianSaldoAktif.laundry > 0) && (
-  <div className="mt-4 grid gap-2 sm:grid-cols-3">
-   {[
-    { label: "Makan", nominal: rincianSaldoAktif.makan, warna: "bg-amber-50 text-amber-800" },
-    { label: "Transport", nominal: rincianSaldoAktif.transportasi, warna: "bg-sky-50 text-sky-800" },
-    { label: "Laundry", nominal: rincianSaldoAktif.laundry, warna: "bg-violet-50 text-violet-800" },
-   ].map((item) => (
-    <div key={item.label} className={`flex min-w-0 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:block ${item.warna}`}>
-     <div className="text-[11px] font-black uppercase tracking-[0.08em] opacity-80">{item.label}</div>
-     <div className="text-sm font-black sm:mt-0.5 sm:truncate">
-      {item.label === "Laundry" && item.nominal <= 0 ? "Tidak berlaku" : formatRupiah(item.nominal)}
-     </div>
-    </div>
-   ))}
+  <div className="mb-4 rounded-2xl border border-[#e3c3bf] bg-[#f1dcd9] px-4 py-3 text-sm font-bold text-[#7a1d16]">
+   {pesanError}
   </div>
  )}
- <div className="mt-3 text-xs font-bold text-[#0868f6]">Ketuk untuk melihat rincian lengkap</div>
- </button>
- <div className="grid gap-4 md:grid-cols-2">
- <div className="rounded-3xl border border-red-100 bg-red-50 p-5">
- <div className="flex items-start gap-4">
- <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-red-600">
- <ReceiptText className="h-6 w-6" />
+ {pesanSukses && (
+  <div className="mb-4 rounded-2xl border border-[#b9d3c2] bg-[#d3e6da] px-4 py-3 text-sm font-bold text-[#1d5e3a]">
+   {pesanSukses}
+  </div>
+ )}
+ {totalNotaDitolak > 0 && (
+  <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-[#e3c3bf] bg-[#f1dcd9] px-4 py-3 text-[#7a1d16] sm:flex-row sm:items-center">
+   <div className="flex min-w-0 flex-1 items-start gap-3">
+    <ReceiptText className="mt-0.5 h-5 w-5 shrink-0" />
+    <div className="min-w-0">
+     <div className="text-sm font-black">{totalNotaDitolak} nota ditolak</div>
+     <div className="text-xs font-semibold leading-5">Periksa alasan pada daftar nota, upload nota revisi, lalu ajukan ulang deklarasi.</div>
+    </div>
+   </div>
+   {!halamanUploadNota && (
+    <button type="button" onClick={() => router.push("/hc/upload-nota")} className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl bg-[#7a1d16] px-3 py-2 !text-xs !font-black !text-[#fbeeec]">
+     Perbaiki sekarang <ArrowRight className="h-3.5 w-3.5" />
+    </button>
+   )}
+  </div>
+ )}
+ {totalBuktiDitolak > 0 && (
+  <div className="mb-4 flex items-start gap-3 rounded-2xl border border-[#e3c3bf] bg-[#f1dcd9] px-4 py-3 text-[#7a1d16]">
+   <UploadCloud className="mt-0.5 h-5 w-5 shrink-0" />
+   <div>
+    <div className="text-sm font-black">{totalBuktiDitolak} bukti pengembalian ditolak</div>
+    <div className="text-xs font-semibold leading-5">Upload ulang bukti pengembalian saldo sisa yang benar.</div>
+   </div>
+  </div>
+ )}
+ {!halamanUploadNota && (
+ <div className="grid gap-4">
+  <div id="saldo-aktif-dashboard" className="grid scroll-mt-24 grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[1.5fr_1fr_1fr]">
+   <button
+    type="button"
+    onClick={() => setRincianSaldoTerbuka(true)}
+    className="col-span-2 flex min-w-0 flex-col gap-3 rounded-2xl bg-[#1d3456] lg:col-span-1 p-5 text-left !text-[#eef3fa] transition hover:bg-[#223d63]"
+   >
+    <div className="flex items-center justify-between gap-3">
+     <span className="text-xs font-black text-[#a9bad3]">Total saldo aktif</span>
+     <Wallet className="h-5 w-5 text-[#a9bad3]" />
+    </div>
+    <div className="break-words text-3xl font-black leading-none md:text-[34px]">{formatRupiah(totalSisaSaldoAktif)}</div>
+    <div className="text-xs font-semibold text-[#c4d1e4]">
+     dari {formatRupiah(ringkasDompet.ditransfer)} ditransfer · {ringkasDompet.berjalan} saldo berjalan
+    </div>
+    <div className="grid gap-1.5 sm:grid-cols-3 sm:gap-2">
+     {[
+      { label: "Makan", nominal: rincianSaldoAktif.makan },
+      { label: "Transport", nominal: rincianSaldoAktif.transportasi },
+      { label: "Laundry", nominal: rincianSaldoAktif.laundry },
+     ].map((item) => (
+      <div key={item.label} className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-[#2a4a72] px-3 py-2 sm:block">
+       <div className="text-[11px] font-bold text-[#a9bad3]">{item.label}</div>
+       <div className="text-sm font-black sm:truncate">
+        {item.label === "Laundry" && item.nominal <= 0 ? "Tidak berlaku" : formatRupiah(item.nominal)}
+       </div>
+      </div>
+     ))}
+    </div>
+    <div>
+     <div className="h-1.5 overflow-hidden rounded-full bg-[#2a4a72]">
+      <div className="h-full rounded-full bg-[#7fa8ea]" style={{ width: `${ringkasDompet.persen}%` }} />
+     </div>
+     <div className="mt-1.5 flex justify-between gap-2 text-[11px] font-bold text-[#c4d1e4]">
+      <span>Terpakai {formatRupiah(ringkasDompet.terpakai)} ({ringkasDompet.persen}%)</span>
+      <span className="text-[#a9bad3]">Lihat rincian</span>
+     </div>
+    </div>
+   </button>
+   <KartuKpi
+    label="Total minus"
+    nilai={<span className="text-[#7a1d16]">{formatRupiah(totalMinusSaldo)}</span>}
+    ket="Kelebihan pemakaian dari nominal"
+    ikon={<ReceiptText aria-hidden="true" />}
+    nada="merah"
+   />
+   <KartuKpi
+    label="Wajib dikembalikan"
+    nilai={<span className="text-[#4b2a86]">{formatRupiah(totalMenungguPengembalian)}</span>}
+    ket="Sisa saldo disetujui, kembalikan ke FA"
+    ikon={<RotateCcw aria-hidden="true" />}
+    nada="ungu"
+   />
+  </div>
+  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+   {[
+    { label: "Upload Nota", ket: `${totalNotaAktif} nota aktif`, ikon: <UploadCloud className="h-5 w-5" />, warna: "bg-[#dbe6f5] text-[#2457a8]", aksi: () => router.push("/hc/upload-nota") },
+    { label: "Ajukan Deklarasi", ket: "Kirim nota ke admin", ikon: <Send className="h-5 w-5" />, warna: "bg-[#d3e6da] text-[#1d5e3a]", aksi: () => router.push("/hc/upload-nota") },
+    { label: "Surat Tugas", ket: "Lihat STD saya", ikon: <FileText className="h-5 w-5" />, warna: "bg-[#ecdfbf] text-[#6e4a00]", aksi: () => router.push("/hc/surat-tugas-dinas-saya") },
+    { label: "Riwayat", ket: `${riwayatDeklarasiUrut.length} deklarasi`, ikon: <History className="h-5 w-5" />, warna: "bg-[#e3dcf1] text-[#4b2a86]", aksi: () => router.push("/hc/riwayat") },
+   ].map((item) => (
+    <button
+     key={item.label}
+     type="button"
+     onClick={item.aksi}
+     className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#d3dce7] bg-[#f3f6fa] p-3 text-left transition hover:-translate-y-0.5 hover:border-[#c3cfdd]"
+    >
+     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.warna}`}>{item.ikon}</span>
+     <span className="min-w-0">
+      <span className="block truncate text-sm font-black text-[#172235]">{item.label}</span>
+      <span className="block truncate text-[11px] font-semibold text-[#4b5b72]">{item.ket}</span>
+     </span>
+    </button>
+   ))}
+  </div>
+  <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+   <Panel judul="Saldo per perjalanan" sub={`${daftarSaldoAktif.length} saldo tercatat`}>
+    <div className="flex flex-col gap-3 px-4 pb-4 md:px-[18px]">
+     {daftarSaldoAktif.length === 0 ? (
+      <div className="rounded-xl bg-[#edf1f6] px-4 py-8 text-center">
+       <Wallet className="mx-auto mb-2 h-8 w-8 text-[#8a9ab0]" />
+       <p className="text-sm font-black text-[#2a3a52]">Belum ada saldo aktif.</p>
+       <p className="mt-1 text-xs font-semibold text-[#4b5b72]">Saldo muncul setelah FA upload bukti transfer.</p>
+      </div>
+     ) : (
+      daftarSaldoAktif.map((saldo) => {
+       const info = infoSaldo(saldo);
+       return (
+        <div key={saldo.id} className="rounded-xl border border-[#d3dce7] bg-[#edf1f6] p-4">
+         <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+           <div className="flex flex-wrap items-center gap-2">
+            <strong className="text-sm font-black text-[#172235]">{saldo.kode_deklarasi_aktif || `Saldo #${saldo.id}`}</strong>
+            <span className="rounded-full bg-[#d6dfea] px-2 py-0.5 text-[11px] font-bold text-[#2a3a52]">{formatJenis(saldo.jenis_saldo)}</span>
+           </div>
+           <div className="mt-1 text-xs font-semibold text-[#4b5b72]">
+            {teksAmanSettlement(saldo.lokasi)} · {rentangPendek(saldo.tanggal_mulai || saldo.tanggal_transfer, saldo.tanggal_selesai)}
+           </div>
+          </div>
+          <Badge nada={info.nada}>{info.label}</Badge>
+         </div>
+         <div className="mt-3 flex items-end justify-between gap-3">
+          <div>
+           <div className="text-[11px] font-bold text-[#4b5b72]">{info.minus > 0 ? "Minus" : "Sisa saldo"}</div>
+           <div className={`text-lg font-black ${info.minus > 0 ? "text-[#7a1d16]" : "text-[#172235]"}`}>
+            {formatRupiah(info.minus > 0 ? info.minus : info.sisa)}
+           </div>
+          </div>
+          <div className="text-right text-[11px] font-semibold text-[#4b5b72]">{info.jumlahNota} nota{info.jumlahDitolak > 0 ? ` · ${info.jumlahDitolak} ditolak` : ""}</div>
+         </div>
+         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#d6dfea]">
+          <div className={`h-full rounded-full ${info.minus > 0 ? "bg-[#b4342a]" : "bg-[#2457a8]"}`} style={{ width: `${info.persen}%` }} />
+         </div>
+         <div className="mt-1 text-[11px] font-semibold text-[#4b5b72]">
+          Terpakai {formatRupiah(info.terpakai)} dari {formatRupiah(info.nominal)}
+         </div>
+         <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => router.push("/hc/upload-nota")} className="rounded-lg border border-[#c3cfdd] bg-[#f3f6fa] px-3 py-1.5 !text-xs !font-black !text-[#2a3a52] hover:bg-[#e3e9f1]">
+           Lihat nota
+          </button>
+          {info.bisaUpload && (
+           <button type="button" onClick={() => bukaModalUploadNota(saldo)} className="inline-flex items-center gap-1 rounded-lg bg-[#2457a8] px-3 py-1.5 !text-xs !font-black !text-[#eef3fa] hover:bg-[#1d4a91]">
+            <UploadCloud className="h-3.5 w-3.5" /> Upload nota
+           </button>
+          )}
+          {info.bisaAjukan && (
+           <button type="button" disabled={sedangSelesai === saldo.id} onClick={() => void ajukanDeklarasi(saldo)} className="inline-flex items-center gap-1 rounded-lg bg-[#1d5e3a] px-3 py-1.5 !text-xs !font-black !text-[#eef6f0] disabled:opacity-60">
+            <Send className="h-3.5 w-3.5" /> {saldo.status_deklarasi_aktif === "DITOLAK" ? "Ajukan ulang" : "Ajukan deklarasi"}
+           </button>
+          )}
+          {info.bisaBukti && (
+           <button type="button" onClick={() => bukaModalBuktiPengembalian(saldo)} className="inline-flex items-center gap-1 rounded-lg bg-[#4b2a86] px-3 py-1.5 !text-xs !font-black !text-[#f1ecfa]">
+            <RotateCcw className="h-3.5 w-3.5" /> Bukti pengembalian
+           </button>
+          )}
+         </div>
+        </div>
+       );
+      })
+     )}
+    </div>
+   </Panel>
+   <div className="flex min-w-0 flex-col gap-4">
+    <Panel judul="Perlu tindakan" sub={daftarTindakan.length ? `${daftarTindakan.length} hal menunggu Anda` : "Semua beres"}>
+     <div className="flex flex-col gap-2 px-4 pb-4 md:px-[18px]">
+      {daftarTindakan.length === 0 ? (
+       <div className="flex items-center gap-2 rounded-xl bg-[#d3e6da] px-3 py-3 text-xs font-bold text-[#1d5e3a]">
+        <CheckCircle2 className="h-4 w-4" /> Tidak ada yang perlu ditindaklanjuti.
+       </div>
+      ) : (
+       daftarTindakan.map((item) => (
+        <button key={item.id} type="button" onClick={item.aksi} className="flex w-full items-start gap-3 rounded-xl border border-[#d3dce7] bg-[#edf1f6] px-3 py-2.5 text-left hover:border-[#c3cfdd]">
+         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: WARNA_NADA[item.nada].teks }} />
+         <span className="min-w-0 flex-1">
+          <span className="block text-sm font-black text-[#172235]">{item.judul}</span>
+          <span className="block truncate text-[11px] font-semibold text-[#4b5b72]">{item.isi}</span>
+         </span>
+         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#8a9ab0]" />
+        </button>
+       ))
+      )}
+     </div>
+    </Panel>
+    <Panel
+     judul="Riwayat terbaru"
+     aksi={
+      <button type="button" onClick={() => router.push("/hc/riwayat")} className="inline-flex items-center gap-1 !text-xs !font-black !text-[#2457a8]">
+       Lihat semua <ArrowRight className="h-3.5 w-3.5" />
+      </button>
+     }
+    >
+     <div className="flex flex-col px-4 pb-3 md:px-[18px]">
+      {riwayatDeklarasiUrut.length === 0 ? (
+       <div className="rounded-xl bg-[#edf1f6] px-3 py-5 text-center text-xs font-bold text-[#4b5b72]">Belum ada riwayat deklarasi.</div>
+      ) : (
+       riwayatDeklarasiUrut.slice(0, 5).map((deklarasi) => (
+        <button
+         key={deklarasi.id}
+         type="button"
+         onClick={() => router.push(`/hc/deklarasi/detail/${deklarasi.id}`)}
+         className="flex w-full items-center justify-between gap-3 border-b border-[#d3dce7] py-2.5 text-left last:border-b-0"
+        >
+         <span className="min-w-0">
+          <span className="block truncate text-sm font-black text-[#172235]">{deklarasi.kode_deklarasi}</span>
+          <span className="block truncate text-[11px] font-semibold text-[#4b5b72]">
+           {tanggalPendek(deklarasi.tanggal_kegiatan)} · {formatRupiah(deklarasi.total_nominal)}
+          </span>
+         </span>
+         <Badge nada={NADA_DEKLARASI[deklarasi.status] || "abu"}>{LABEL_DEKLARASI[deklarasi.status] || deklarasi.status}</Badge>
+        </button>
+       ))
+      )}
+     </div>
+    </Panel>
+   </div>
+  </div>
  </div>
- <div className="min-w-0">
- <div className="text-sm font-semibold text-red-700">
- Total Minus
- </div>
- <div className="mt-1 break-words text-3xl font-black leading-tight text-red-700 md:text-4xl">
- {formatRupiah(totalMinusSaldo)}
- </div>
- <div className="mt-2 text-xs font-bold leading-5 text-red-600">
- Kelebihan penggunaan dari saldo status
- MELEBIHI_NOMINAL.
- </div>
- </div>
- </div>
- </div>
- <div className="rounded-3xl border border-purple-100 bg-purple-50 p-5">
- <div className="flex items-start gap-4">
- <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-purple-700">
- <UploadCloud className="h-6 w-6" />
- </div>
- <div className="min-w-0">
- <div className="text-sm font-semibold text-purple-700">
- Wajib Dikembalikan
- </div>
- <div className="mt-1 break-words text-3xl font-black leading-tight text-purple-700 md:text-4xl">
- {formatRupiah(totalMenungguPengembalian)}
- </div>
- <div className="mt-2 text-xs font-bold leading-5 text-purple-600">
- Sisa saldo yang sudah disetujui admin dan wajib
- dikembalikan ke FA.
- </div>
- </div>
- </div>
- </div>
- </div>
- </div>
- <p className="mt-4 text-xs font-bold text-slate-500">
- Total nota aktif: {totalNotaAktif}
- </p>
- <div className="mt-4 flex justify-end">
- <button
- type="button"
- onClick={tutupModalUploadNota}
- disabled={sedangUpload}
- className="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed"
- >
- Batal
- </button>
- </div>
- </div>
+ )}
  <div className={`${halamanUploadNota ? "" : "hidden"} mt-6 rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6`}>
  <div className="mb-5">
  <div className="text-2xl font-black text-slate-900">
@@ -1887,7 +2019,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  return (
  <div
  key={saldo.id}
- className="rounded-[28px] border border-slate-100 bg-slate-50 p-4"
+ className="rounded-2xl border border-slate-100 bg-slate-50 p-4"
  >
  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
  <div className="min-w-0 flex-1 overflow-x-auto">
@@ -1975,7 +2107,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  className={`mt-1 text-sm font-black ${
  sisaSaldo < 0
  ? "text-red-700"
- : "text-[#0868f6]"
+ : "text-[#2457a8]"
  }`}
  >
  {formatRupiah(sisaSaldo)}
@@ -2001,7 +2133,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  saldo.path_file_bukti_pengembalian
  )
  }
- className="mt-3 rounded-xl bg-white px-3 py-2 text-xs font-black text-purple-700"
+ className="mt-3 rounded-xl bg-white px-3 py-2 !text-xs !font-black !text-purple-700"
  >
  Lihat bukti:{" "}
  {ambilNamaFile(
@@ -2060,12 +2192,12 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  className={`cursor-pointer flex flex-col gap-2 rounded-2xl px-4 py-3 text-left transition sm:flex-row sm:items-center sm:justify-between ${
  nota.status_verifikasi === "DITOLAK"
  ? "border border-red-100 bg-red-50 hover:bg-red-100"
- : "bg-white hover:bg-[#eaf2ff]"
+ : "bg-white hover:bg-[#dbe6f5]"
  }`}
  >
  <div className="min-w-0 sm:flex-1">
  <div className="flex flex-wrap items-center gap-2">
- <span className="whitespace-nowrap rounded-full bg-[#eaf2ff] px-3 py-1 text-[11px] font-black text-[#0868f6]">
+ <span className="whitespace-nowrap rounded-full bg-[#dbe6f5] px-3 py-1 text-[11px] font-black text-[#2457a8]">
  Nota {nomorNota}
  </span>
  <p className="whitespace-nowrap text-sm font-black text-slate-900">
@@ -2121,7 +2253,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  )
  }
  placeholder="OCR manual"
- className="h-9 w-32 shrink-0 rounded-lg border border-amber-100 bg-white px-2 text-xs font-black text-slate-900 outline-none focus:border-amber-400"
+ className="h-9 w-32 shrink-0 rounded-lg border border-amber-100 bg-white px-2 text-xs font-black text-slate-900 outline-none focus:border-[#c3cfdd]"
  />
  <button
  type="button"
@@ -2136,7 +2268,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  sedangSimpanOcrManualDashboard ===
  nota.id
  }
- className="h-9 shrink-0 rounded-lg bg-amber-500 px-3 text-xs font-black text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
+ className="h-9 shrink-0 rounded-lg bg-[#2457a8] px-3 !text-xs !font-black !text-white transition hover:bg-[#1d4a91] disabled:cursor-not-allowed disabled:opacity-60"
  >
  {sedangSimpanOcrManualDashboard ===
  nota.id
@@ -2161,7 +2293,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  }
  >
  <label
- className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#0868f6]/30 bg-white px-3 text-xs font-black text-[#0868f6] transition hover:bg-[#eaf2ff] ${
+ className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#0868f6]/30 bg-white px-3 text-xs font-black text-[#2457a8] transition hover:bg-[#dbe6f5] ${
  sedangProsesNotaId === nota.id
  ? "pointer-events-none opacity-60"
  : ""
@@ -2201,7 +2333,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  nomorNota
  )
  }
- className="h-9 shrink-0 rounded-lg border border-red-200 bg-white px-3 text-xs font-black text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+ className="h-9 shrink-0 rounded-lg border border-red-200 bg-white px-3 !text-xs !font-black !text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
  style={{ fontSize: 12, fontWeight: 900 }}
  >
  Hapus
@@ -2231,7 +2363,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  onClick={() =>
  bukaModalBuktiPengembalian(saldo)
  }
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-purple-700 px-4 py-3 text-sm font-black text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+ className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#4b2a86] px-4 py-3 !text-sm !font-black !text-white transition hover:bg-[#3d2270] disabled:cursor-not-allowed disabled:opacity-50"
  >
  <UploadCloud className="h-4 w-4" />
  {saldo.status_bukti_pengembalian === "DITOLAK"
@@ -2246,7 +2378,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  type="button"
  disabled={!bisaUploadNota}
  onClick={() => bukaModalUploadNota(saldo)}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0868f6] px-4 py-3 text-sm font-black text-white !text-white transition hover:bg-[#0757d1] disabled:cursor-not-allowed disabled:opacity-50"
+ className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2457a8] px-4 py-3 !text-sm !font-black !text-white !text-white transition hover:bg-[#1d4a91] disabled:cursor-not-allowed disabled:opacity-50"
  >
  <UploadCloud className="h-4 w-4" />
  {saldo.status_deklarasi_aktif === "DITOLAK" ||
@@ -2262,7 +2394,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
       !bisaAjukanDeklarasi
     }
     onClick={() => ajukanDeklarasi(saldo)}
-    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-black text-white !text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1d5e3a] px-4 py-3 !text-sm !font-black !text-white !text-white transition hover:bg-[#174d30] disabled:cursor-not-allowed disabled:opacity-50"
   >
     {sedangSelesai === saldo.id ? (
       <RefreshCw className="h-4 w-4 animate-spin text-white !text-white" />
@@ -2279,109 +2411,8 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  </div>
  )}
  </div>
- <div className={`${halamanUploadNota ? "hidden" : ""} mt-6 rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6`}>
- <div className="mb-5 flex items-center justify-between gap-4">
- <div>
- <div className="text-2xl font-black text-slate-900">
- Riwayat Deklarasi
- </div>
- <div className="mt-1 text-sm font-semibold text-slate-500">
- Menampilkan 5 data per halaman. Total riwayat:{" "}
- {riwayatDeklarasiUrut.length} data.
- </div>
- </div>
- <button
- type="button"
- onClick={() => router.push("/hc/riwayat")}
- className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-[#d8e4f2] bg-white px-4 py-3 text-sm font-bold text-[#0868f6] transition hover:bg-[#eaf2ff]"
- >
- Lihat Semua
- <ArrowRight className="h-4 w-4" />
- </button>
- </div>
- <div className="space-y-3">
- {deklarasiTerbaru.length === 0 ? (
- <div className="rounded-3xl bg-slate-50 px-5 py-6 text-center text-sm font-bold text-slate-500">
- Belum ada riwayat deklarasi.
- </div>
- ) : (
- deklarasiTerbaru.map((deklarasi) => (
- <button
- key={deklarasi.id}
- type="button"
- onClick={() =>
- router.push(`/hc/deklarasi/detail/${deklarasi.id}`)
- }
- className="w-full rounded-3xl bg-slate-50 p-4 text-left transition hover:bg-[#eaf2ff]"
- >
- <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
- <div className="min-w-0">
- <div className="truncate text-base font-black text-slate-900">
- {deklarasi.kode_deklarasi}
- </div>
- <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-500">
- <span>{formatJenis(deklarasi.jenis_deklarasi)}</span>
- <span>•</span>
- <span>
- {formatTanggal(deklarasi.tanggal_kegiatan)}
- </span>
- <span>•</span>
- <span>{teksAmanSettlement(deklarasi.lokasi)}</span>
- </div>
- <div className="mt-2 line-clamp-1 text-sm font-semibold text-slate-500">
- {teksAmanSettlement(deklarasi.keterangan)}
- </div>
- </div>
- <div className="flex shrink-0 flex-wrap items-center gap-3">
- <div className="rounded-2xl bg-white px-4 py-3 text-sm font-black text-slate-900">
- {formatRupiah(deklarasi.total_nominal)}
- </div>
- <div
- className={`rounded-2xl px-4 py-3 text-sm font-black ${warnaStatusDeklarasi(
- deklarasi.status
- )}`}
- >
- {deklarasi.status}
- </div>
- </div>
- </div>
- </button>
- ))
- )}
- </div>
- </div>
  </div>
  </section>
- {!halamanUploadNota && typeof riwayatDeklarasiUrut !== "undefined" &&
- riwayatDeklarasiUrut.length > jumlahDataRiwayatPerHalaman && (
- <div className="mt-5 flex flex-col gap-3 rounded-3xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
- <button
- type="button"
- disabled={halamanRiwayat <= 1}
- onClick={() =>
- setHalamanRiwayat((halaman) => Math.max(1, halaman - 1))
- }
- className="inline-flex items-center justify-center rounded-2xl bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-[#eaf2ff] hover:text-[#0868f6] disabled:cursor-not-allowed disabled:opacity-50"
- >
- Sebelumnya
- </button>
- <div className="text-center text-sm font-black text-slate-600">
- Halaman {halamanRiwayat} dari {totalHalamanRiwayat}
- </div>
- <button
- type="button"
- disabled={halamanRiwayat >= totalHalamanRiwayat}
- onClick={() =>
- setHalamanRiwayat((halaman) =>
- Math.min(totalHalamanRiwayat, halaman + 1)
- )
- }
- className="inline-flex items-center justify-center rounded-2xl bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-[#eaf2ff] hover:text-[#0868f6] disabled:cursor-not-allowed disabled:opacity-50"
- >
- Selanjutnya
- </button>
- </div>
- )}
  {rincianSaldoTerbuka && (
   <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
    <div className="w-full max-w-lg rounded-[30px] bg-white p-6 shadow-2xl">

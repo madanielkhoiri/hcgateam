@@ -41,7 +41,7 @@ import {
  tanggalPendek,
  type Nada,
  type Urutan,
-} from "./_ui/admin-ui";
+} from "@/components/deklarasi-ui/admin-ui";
 
 /* <--- beranda admin deklarasi dinas: ringkasan dana, antrian deklarasi
  (koreksi/edit/hapus), aktivitas terbaru, top penggunaan, pintasan ---> */

@@ -27,7 +27,7 @@ import {
  tanggalPendek,
  type Nada,
  type Urutan,
-} from "../_ui/admin-ui";
+} from "@/components/deklarasi-ui/admin-ui";
 
 type KunciUrut = "nama" | "kode" | "tanggal" | "nominal" | "update";
 /* <--- halaman admin/FA untuk melihat deklarasi karyawan dan koreksi nota real time ---> */

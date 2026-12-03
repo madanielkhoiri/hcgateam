@@ -3,7 +3,8 @@
    Palet navy + abu kebiruan (tanpa permukaan putih menyilaukan).
    ================================================== */
 
-.halaman {
+.halaman,
+.latarAdmin {
   --a-teks: #172235;
   --a-redup: #4b5b72;
   --a-kartu: #f3f6fa;
@@ -14,6 +15,9 @@
   --a-utama: #2457a8;
   --a-utama-hover: #1d4a92;
   --a-navy: #1d3456;
+}
+
+.halaman {
   width: 100%;
   box-sizing: border-box;
   padding: 22px 32px 48px;
