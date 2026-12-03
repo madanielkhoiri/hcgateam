@@ -38,7 +38,7 @@ import { sapaanKaryawan } from '../../common/sapaan.util';
 import { hasilHalaman, paramHalaman } from '../../common/pagination.util';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
-import { HARI_LOCK_PENDAFTARAN } from '../mcu.constants';
+import { HARI_LOCK_PENDAFTARAN, HARI_MIN_PENDAFTARAN } from '../mcu.constants';
 import {
   formatTanggalIndonesia,
   hariIni,
@@ -242,7 +242,7 @@ export class McuJadwalService {
   // TULIS
   // ==================================================
 
-  /** Admin Dept menentukan jadwal, lalu submit ke karyawan. Role ADMIN boleh melewati batas H-3. */
+  /** Admin Dept menentukan jadwal, lalu submit ke karyawan. Batas paling lambat H-1 (ADMIN bebas); jadwal di dalam masa H-3 langsung terkunci. */
   async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
 
@@ -297,9 +297,7 @@ export class McuJadwalService {
         tanggalMcu,
         jenisMcu: dto.jenisMcu ?? JenisMcu.BERKALA,
         klinikId: dto.klinikId ?? null,
-        statusPendaftaran: olehAdmin
-          ? this.statusMenurutTanggal(tanggalMcu)
-          : StatusPendaftaran.DRAFT,
+        statusPendaftaran: this.statusMenurutTanggal(tanggalMcu),
         tanggalLock: this.hitungTanggalLock(tanggalMcu),
         catatan: dto.catatan?.trim() || null,
         dibuatOlehId: aktor.id,
@@ -564,13 +562,13 @@ export class McuJadwalService {
     return lock;
   }
 
-  /** Pendaftaran final minimal H-3 hari sebelum pelaksanaan. */
+  /** Pendaftaran paling lambat H-1 (tanggal pelaksanaan paling cepat besok). */
   private pastikanBatasPendaftaran(tanggalMcu: Date): void {
     const sisaHari = selisihHari(hariIni(), tanggalMcu);
 
-    if (sisaHari < HARI_LOCK_PENDAFTARAN) {
+    if (sisaHari < HARI_MIN_PENDAFTARAN) {
       throw new BadRequestException(
-        `Pendaftaran MCU paling lambat H-${HARI_LOCK_PENDAFTARAN} hari sebelum pelaksanaan`,
+        `Pendaftaran MCU paling lambat H-${HARI_MIN_PENDAFTARAN} sebelum pelaksanaan (tanggal paling cepat besok)`,
       );
     }
   }

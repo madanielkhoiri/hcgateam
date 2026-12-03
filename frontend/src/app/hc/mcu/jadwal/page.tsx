@@ -287,8 +287,9 @@ export default function JadwalMcuPage() {
             <h1>Penjadwalan MCU &amp; Lock H-3 Hari</h1>
             <p>
               Admin Dept menentukan tanggal pelaksanaan dan klinik tujuan, lalu
-              submit ke karyawan. Pendaftaran otomatis terkunci 3 hari sebelum
-              pelaksanaan dan hanya akun HC yang dapat mengubah setelahnya.
+              submit ke karyawan. Pendaftaran bisa sampai H-1, jadwal otomatis
+              terkunci 3 hari sebelum pelaksanaan dan hanya akun HC yang dapat
+              mengubah setelahnya.
             </p>
           </div>
         </div>
@@ -528,8 +529,8 @@ export default function JadwalMcuPage() {
           judul="Buat Jadwal MCU"
           keterangan={
             adalahAdmin
-              ? 'Admin dapat mendaftarkan karyawan tanpa batas H-3. Jadwal dalam masa H-3 langsung berstatus terkunci.'
-              : 'Pendaftaran final minimal H-3 hari sebelum tanggal pelaksanaan.'
+              ? 'Admin dapat mendaftarkan karyawan tanpa batas tanggal. Jadwal dalam masa H-3 langsung berstatus terkunci.'
+              : 'Pendaftaran paling lambat H-1 (tanggal paling cepat besok). Jadwal dalam masa H-3 langsung terkunci dan hanya HC yang dapat mengubahnya.'
           }
           onTutup={() => setDialogBuat(false)}
           aksi={
@@ -547,7 +548,9 @@ export default function JadwalMcuPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={simpanBaru}
-                disabled={proses || !formKaryawanId || !formTanggal}
+                disabled={
+                  proses || !formKaryawanId || !formTanggal || !formKlinikId
+                }
               >
                 {proses ? 'Menyimpan...' : 'Submit Jadwal'}
               </button>
@@ -589,25 +592,18 @@ export default function JadwalMcuPage() {
               <input
                 className={styles.input}
                 type="date"
+                min={adalahAdmin || adalahHc ? undefined : tanggalBesok()}
                 value={formTanggal}
                 onChange={(event) => setFormTanggal(event.target.value)}
               />
             </Field>
 
-            <Field label="Klinik Tujuan" lebar>
-              <select
-                className={styles.select}
-                value={formKlinikId}
-                onChange={(event) => setFormKlinikId(event.target.value)}
-              >
-                <option value="">Pilih klinik</option>
-                {klinik.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.namaKlinik}
-                    {item.terkoneksi ? ' (terkoneksi)' : ''}
-                  </option>
-                ))}
-              </select>
+            <Field label="Klinik Tujuan (wajib)" lebar>
+              <PilihKlinik
+                daftar={klinik}
+                nilai={formKlinikId}
+                onGanti={setFormKlinikId}
+              />
             </Field>
 
             <Field label="Catatan" lebar>
@@ -648,6 +644,7 @@ export default function JadwalMcuPage() {
                 disabled={
                   proses ||
                   !formTanggal ||
+                  !formKlinikId ||
                   (jadwalDiedit.terkunci && !formAlasanHc.trim())
                 }
               >
@@ -675,25 +672,18 @@ export default function JadwalMcuPage() {
               <input
                 className={styles.input}
                 type="date"
+                min={adalahAdmin || adalahHc ? undefined : tanggalBesok()}
                 value={formTanggal}
                 onChange={(event) => setFormTanggal(event.target.value)}
               />
             </Field>
 
-            <Field label="Klinik Tujuan" lebar>
-              <select
-                className={styles.select}
-                value={formKlinikId}
-                onChange={(event) => setFormKlinikId(event.target.value)}
-              >
-                <option value="">Pilih klinik</option>
-                {klinik.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.namaKlinik}
-                    {item.terkoneksi ? ' (terkoneksi)' : ''}
-                  </option>
-                ))}
-              </select>
+            <Field label="Klinik Tujuan (wajib)" lebar>
+              <PilihKlinik
+                daftar={klinik}
+                nilai={formKlinikId}
+                onGanti={setFormKlinikId}
+              />
             </Field>
 
             <Field label="Catatan" lebar>
@@ -753,6 +743,61 @@ export default function JadwalMcuPage() {
             />
           </Field>
         </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+/** Tanggal besok (zona waktu lokal) dalam format YYYY-MM-DD. */
+function tanggalBesok(): string {
+  const besok = new Date();
+  besok.setDate(besok.getDate() + 1);
+  const bulan = String(besok.getMonth() + 1).padStart(2, '0');
+  const hari = String(besok.getDate()).padStart(2, '0');
+  return `${besok.getFullYear()}-${bulan}-${hari}`;
+}
+
+/** Dropdown klinik dari master Klinik (aktif) + alamat & PIC klinik terpilih. */
+function PilihKlinik({
+  daftar,
+  nilai,
+  onGanti,
+}: {
+  daftar: Klinik[];
+  nilai: string;
+  onGanti: (nilai: string) => void;
+}) {
+  const terpilih = daftar.find((item) => String(item.id) === nilai);
+
+  if (!daftar.length) {
+    return (
+      <div className={`${styles.notice} ${styles.noticeError}`}>
+        Belum ada klinik aktif di database. Minta HC menambahkan klinik di
+        menu Klinik terlebih dahulu.
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <select
+        className={styles.select}
+        value={nilai}
+        onChange={(event) => onGanti(event.target.value)}
+      >
+        <option value="">Pilih klinik dari database</option>
+        {daftar.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.namaKlinik}
+            {item.terkoneksi ? ' (terkoneksi)' : ''}
+          </option>
+        ))}
+      </select>
+      {terpilih ? (
+        <small className={styles.infoKlinik}>
+          {terpilih.alamat || 'Alamat belum diisi'}
+          {terpilih.picKlinik ? ` · PIC: ${terpilih.picKlinik}` : ''}
+        </small>
       ) : null}
     </>
   );

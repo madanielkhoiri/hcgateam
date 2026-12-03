@@ -138,13 +138,25 @@ describe('McuJadwalService.buat', () => {
     );
   });
 
-  it('menolak penjadwalan kurang dari H-3 hari untuk HC', async () => {
+  it('menolak penjadwalan untuk hari ini (batas paling lambat H-1)', async () => {
     const { service } = buatService();
-    const besok = isoTanggal(tambahHari(hariIni(), 1));
 
     await expect(
-      service.buat({ ...DTO_DASAR, tanggalMcu: besok } as any, aktor(UserRole.HC)),
-    ).rejects.toThrow(/paling lambat H-3 hari/);
+      service.buat({ ...DTO_DASAR, tanggalMcu: isoTanggal(hariIni()) } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow(/paling lambat H-1/);
+  });
+
+  it('Admin Dept boleh mendaftarkan H-1, jadwal langsung terkunci', async () => {
+    const { service, create } = buatService();
+    const besok = tambahHari(hariIni(), 1);
+
+    await service.buat({ ...DTO_DASAR, tanggalMcu: isoTanggal(besok) } as any, aktor(UserRole.ADMIN_DEPT));
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ statusPendaftaran: StatusPendaftaran.TERKUNCI }),
+      }),
+    );
   });
 
   it('ADMIN boleh mendaftarkan karyawan kurang dari H-3 hari', async () => {
@@ -169,17 +181,17 @@ describe('McuJadwalService.buat', () => {
   });
 
   it.each([UserRole.SUPER_ADMIN, UserRole.SECTION_HEAD])(
-    '%s tetap mengikuti batas pendaftaran H-3',
+    '%s tetap mengikuti batas pendaftaran H-1',
     async (role) => {
       const { service } = buatService();
-      const besok = isoTanggal(tambahHari(hariIni(), 1));
+      const kemarin = isoTanggal(tambahHari(hariIni(), -1));
 
       await expect(
         service.buat(
-          { ...DTO_DASAR, tanggalMcu: besok } as any,
+          { ...DTO_DASAR, tanggalMcu: kemarin } as any,
           aktor(role),
         ),
-      ).rejects.toThrow(/paling lambat H-3 hari/);
+      ).rejects.toThrow(/paling lambat H-1/);
     },
   );
 
@@ -336,14 +348,13 @@ describe('McuJadwalService.ubah', () => {
     expect(update).toHaveBeenCalled();
   });
 
-  it('Admin Dept (belum terkunci) TETAP kena aturan H-3 hari kalau ganti tanggal', async () => {
+  it('Admin Dept (belum terkunci) tidak bisa mengganti tanggal ke hari ini (batas H-1)', async () => {
     const { service } = buatService({
       jadwalFindUnique: jadwalFixture({ statusPendaftaran: StatusPendaftaran.DRAFT, departemenId: 3 }),
     });
-    const besok = isoTanggal(tambahHari(hariIni(), 1));
 
-    await expect(service.ubah(1, { tanggalMcu: besok } as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(
-      /paling lambat H-3 hari/,
+    await expect(service.ubah(1, { tanggalMcu: isoTanggal(hariIni()) } as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(
+      /paling lambat H-1/,
     );
   });
 });

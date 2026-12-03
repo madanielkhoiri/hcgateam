@@ -16,6 +16,12 @@ export const BULAN_REMINDER_KEDUA_SEBELUM_EXPIRED = 1;
 /** Pendaftaran final terkunci 3 hari sebelum pelaksanaan MCU. */
 export const HARI_LOCK_PENDAFTARAN = 3;
 
+/**
+ * Batas paling lambat mendaftarkan jadwal MCU: H-1 (paling cepat besok).
+ * Jadwal yang didaftarkan di dalam masa H-3 langsung berstatus terkunci.
+ */
+export const HARI_MIN_PENDAFTARAN = 1;
+
 /** FU wajib close maksimal 2 bulan setelah MCU ulang. */
 export const BULAN_MAKS_SIKLUS_FU = 2;
 
