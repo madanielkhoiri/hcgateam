@@ -17,6 +17,7 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export class BuatKlinikDto {
@@ -68,6 +69,53 @@ export class McuKlinikService {
     });
   }
 
+  /**
+   * Akun ber-role Klinik (dibuat di Manajemen Akun) untuk ditautkan ke
+   * master klinik. `klinikTertaut` terisi bila akun sudah dipakai klinik lain.
+   */
+  async akunKlinik() {
+    const akun = await this.prisma.user.findMany({
+      where: { role: UserRole.KLINIK },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        klinikDikelola: { select: { id: true, namaKlinik: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    return akun.map(({ klinikDikelola, ...item }) => ({
+      ...item,
+      klinikTertaut: klinikDikelola[0] ?? null,
+    }));
+  }
+
+  /** Akun yang ditautkan wajib ber-role Klinik dan belum dipakai klinik lain. */
+  private async pastikanAkunKlinik(akunId: number, klinikId?: number) {
+    const akun = await this.prisma.user.findUnique({
+      where: { id: akunId },
+      select: { role: true },
+    });
+
+    if (!akun || akun.role !== UserRole.KLINIK) {
+      throw new BadRequestException(
+        'Akun yang dipilih bukan akun ber-role Klinik Provider',
+      );
+    }
+
+    const dipakai = await this.prisma.klinik.findFirst({
+      where: { akunId, ...(klinikId ? { id: { not: klinikId } } : {}) },
+      select: { namaKlinik: true },
+    });
+
+    if (dipakai) {
+      throw new BadRequestException(
+        `Akun ini sudah ditautkan ke ${dipakai.namaKlinik}`,
+      );
+    }
+  }
+
   async detail(id: number) {
     const klinik = await this.prisma.klinik.findUnique({
       where: { id },
@@ -92,6 +140,10 @@ export class McuKlinikService {
       );
     }
 
+    if (dto.akunId) {
+      await this.pastikanAkunKlinik(dto.akunId);
+    }
+
     return this.prisma.klinik.create({
       data: {
         namaKlinik: dto.namaKlinik.trim(),
@@ -114,6 +166,10 @@ export class McuKlinikService {
       throw new BadRequestException(
         'Klinik terkoneksi wajib memiliki akun untuk submit hasil',
       );
+    }
+
+    if (dto.akunId) {
+      await this.pastikanAkunKlinik(dto.akunId, id);
     }
 
     return this.prisma.klinik.update({

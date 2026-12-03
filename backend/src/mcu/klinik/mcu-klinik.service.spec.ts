@@ -18,6 +18,8 @@ function buatService(overrides: {
   update?: jest.Mock;
   hapusFindUnique?: unknown;
   deleteFn?: jest.Mock;
+  akun?: unknown;
+  klinikPemakai?: unknown;
 } = {}) {
   const create = overrides.create ?? jest.fn(({ data }) => Promise.resolve({ id: 1, ...data }));
   const update = overrides.update ?? jest.fn(({ data }) => Promise.resolve({ ...(klinikFixture() as object), ...data }));
@@ -31,6 +33,10 @@ function buatService(overrides: {
       create,
       update,
       delete: deleteFn,
+      findFirst: jest.fn().mockResolvedValue(overrides.klinikPemakai ?? null),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue('akun' in overrides ? overrides.akun : { role: 'KLINIK' }),
     },
   } as unknown as PrismaService;
 
@@ -115,5 +121,23 @@ describe('McuKlinikService.hapus', () => {
 
     expect(deleteFn).toHaveBeenCalled();
     expect(hasil.message).toMatch(/berhasil dihapus/);
+  });
+});
+
+describe('McuKlinikService — validasi akun klinik yang ditautkan', () => {
+  it('menolak akun yang bukan role Klinik', async () => {
+    const { service } = buatService({ akun: { role: 'HC' } });
+
+    await expect(service.buat({ namaKlinik: 'Klinik B', terkoneksi: true, akunId: 5 } as any)).rejects.toThrow(
+      /bukan akun ber-role Klinik/,
+    );
+  });
+
+  it('menolak akun yang sudah dipakai klinik lain', async () => {
+    const { service } = buatService({ klinikPemakai: { namaKlinik: 'Klinik A' } });
+
+    await expect(service.ubah(1, { terkoneksi: true, akunId: 5 } as any)).rejects.toThrow(
+      'Akun ini sudah ditautkan ke Klinik A',
+    );
   });
 });

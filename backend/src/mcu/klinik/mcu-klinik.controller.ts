@@ -47,6 +47,13 @@ export class McuKlinikController {
     });
   }
 
+  /** Pilihan akun Klinik Provider untuk ditautkan (khusus HC). */
+  @Get('akun-tersedia')
+  akunTersedia(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.service.akunKlinik();
+  }
+
   @Get(':id')
   detail(@Param('id', ParseIntPipe) id: number) {
     return this.service.detail(id);

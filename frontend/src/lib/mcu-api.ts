@@ -104,8 +104,17 @@ export type Klinik = {
   picKlinik: string | null;
   terkoneksi: boolean;
   akunId: number | null;
+  akun?: { id: number; name: string; username: string | null } | null;
   statusAktif: boolean;
   _count?: { jadwalMcu: number };
+};
+
+/** Akun ber-role Klinik Provider yang bisa ditautkan ke master klinik. */
+export type AkunKlinik = {
+  id: number;
+  name: string;
+  username: string | null;
+  klinikTertaut: { id: number; namaKlinik: string } | null;
 };
 
 export type JadwalMcu = {

@@ -18,7 +18,7 @@ import {
   Panel,
   Pesan,
 } from '@/components/mcu/mcu-ui';
-import { mcuApi, type Klinik } from '@/lib/mcu-api';
+import { mcuApi, type AkunKlinik, type Klinik } from '@/lib/mcu-api';
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
 
@@ -45,6 +45,7 @@ export default function KlinikMcuPage() {
   const adalahHc = punyaPeran('HC');
 
   const [klinik, setKlinik] = useState<Klinik[]>([]);
+  const [akunKlinik, setAkunKlinik] = useState<AkunKlinik[]>([]);
   const [memuat, setMemuat] = useState(true);
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
@@ -63,7 +64,12 @@ export default function KlinikMcuPage() {
     setGalat(null);
 
     try {
-      setKlinik(await mcuApi.ambil<Klinik[]>('/klinik'));
+      const [daftarKlinik, daftarAkun] = await Promise.all([
+        mcuApi.ambil<Klinik[]>('/klinik'),
+        mcuApi.ambil<AkunKlinik[]>('/klinik/akun-tersedia').catch(() => []),
+      ]);
+      setKlinik(daftarKlinik);
+      setAkunKlinik(daftarAkun);
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -311,6 +317,12 @@ export default function KlinikMcuPage() {
                         nilai={item.terkoneksi ? 'FIT' : 'netral'}
                         teks={item.terkoneksi ? 'Terkoneksi' : 'Non-terkoneksi'}
                       />
+                      {item.terkoneksi && item.akun ? (
+                        <div className={styles.infoKlinik}>
+                          Akun: {item.akun.name}
+                          {item.akun.username ? ` (@${item.akun.username})` : ''}
+                        </div>
+                      ) : null}
                     </td>
 
                     <td>{item._count?.jadwalMcu ?? 0}</td>
@@ -357,7 +369,7 @@ export default function KlinikMcuPage() {
       {dialogTerbuka ? (
         <Dialog
           judul={idDiedit ? 'Edit Klinik' : 'Tambah Klinik'}
-          keterangan="Klinik terkoneksi wajib memiliki ID akun agar bisa submit hasil sendiri."
+          keterangan="Klinik terkoneksi wajib ditautkan ke akun ber-role Klinik Provider (dibuat di Manajemen Akun) agar bisa login dan submit hasil sendiri."
           onTutup={() => setDialogTerbuka(false)}
           aksi={
             <>
@@ -449,16 +461,38 @@ export default function KlinikMcuPage() {
             </Field>
 
             {form.terkoneksi ? (
-              <Field label="ID Akun Klinik">
-                <input
-                  className={styles.input}
-                  inputMode="numeric"
-                  value={form.akunId}
-                  onChange={(event) =>
-                    setForm({ ...form, akunId: event.target.value })
-                  }
-                  placeholder="Contoh: 42"
-                />
+              <Field label="Akun Login Klinik" lebar>
+                {akunKlinik.length ? (
+                  <select
+                    className={styles.select}
+                    value={form.akunId}
+                    onChange={(event) =>
+                      setForm({ ...form, akunId: event.target.value })
+                    }
+                  >
+                    <option value="">Pilih akun klinik</option>
+                    {akunKlinik.map((akun) => {
+                      const dipakaiLain =
+                        akun.klinikTertaut !== null &&
+                        akun.klinikTertaut.id !== idDiedit;
+
+                      return (
+                        <option key={akun.id} value={akun.id} disabled={dipakaiLain}>
+                          {akun.name}
+                          {akun.username ? ` (@${akun.username})` : ''}
+                          {dipakaiLain
+                            ? ` — sudah dipakai ${akun.klinikTertaut?.namaKlinik}`
+                            : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : (
+                  <div className={`${styles.notice} ${styles.noticeError}`}>
+                    Belum ada akun ber-role Klinik Provider. Buat dulu di
+                    Manajemen Akun (Role: Klinik Provider), lalu kembali ke sini.
+                  </div>
+                )}
               </Field>
             ) : null}
           </div>
