@@ -1764,7 +1764,7 @@ export default function HalamanLaporanAdmin() {
 
  if (sedangMemuat) {
  return (
- <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+ <main className="flex min-h-screen items-center justify-center bg-transparent px-4">
  <div className="rounded-2xl border border-[#d8e4f2] bg-white px-6 py-4 text-sm font-semibold text-slate-600 shadow-lg">
  Memuat laporan admin...
  </div>
@@ -1773,11 +1773,11 @@ export default function HalamanLaporanAdmin() {
  }
 
  return (
- <main className="min-h-screen overflow-x-hidden bg-slate-50 px-4 pb-28 pt-5 md:px-8 md:pb-10">
+ <main className="min-h-screen overflow-x-hidden bg-transparent px-4 pb-28 pt-5 md:px-8 md:pb-10">
  <section className="mx-auto w-full max-w-7xl">
  {/* <--- header laporan ---> */}
 
- <div className="relative overflow-hidden rounded-[34px] bg-linear-to-br from-[#0757d1] via-[#0868f6] to-[#4f9cf9] px-5 py-7 text-white shadow-[0_18px_60px_rgba(8,104,246,0.22)] md:px-8 md:py-8">
+ <div className="relative overflow-hidden rounded-[34px] bg-[#1d3456] px-5 py-7 text-white shadow-[0_12px_30px_rgba(23,34,53,0.18)] md:px-8 md:py-8">
  <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
 
  <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-white/10" />
@@ -1855,7 +1855,7 @@ export default function HalamanLaporanAdmin() {
  Cari Data
  </label>
 
- <div className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 focus-within:border-[#0868f6]">
+ <div className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 focus-within:border-[#2457a8]">
  <Search className="h-4 w-4 shrink-0 text-slate-400" />
 
  <input
@@ -2261,7 +2261,7 @@ export default function HalamanLaporanAdmin() {
  <DataKosong text="Data deklarasi tidak ditemukan." />
  ) : (
  <>
- <div className="mb-4 h-1.5 w-full rounded-full bg-[#0868f6]" />
+ <div className="mb-4 h-1.5 w-full rounded-full bg-[#2457a8]" />
 
  <div className="mx-auto hidden max-w-6xl overflow-x-auto lg:block">
  <table className="w-full min-w-[1000px] border-separate border-spacing-y-2">
@@ -2506,7 +2506,7 @@ function BagianWeb({
 }) {
  return (
  <section className="mt-6 rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6">
- <div className="mb-5 h-1.5 w-full rounded-full bg-[#0868f6]" />
+ <div className="mb-5 h-1.5 w-full rounded-full bg-[#2457a8]" />
 
  <h2 className="mb-5 text-2xl font-black text-slate-900">
  {judul}
@@ -2534,7 +2534,7 @@ function KartuRingkasan({
 }) {
  return (
  <div className="rounded-3xl border border-[#d8e4f2] bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,0.06)]">
- <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#eaf2ff] text-[#0868f6]">
+ <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dbe6f5] text-[#2457a8]">
  {ikon}
  </div>
 

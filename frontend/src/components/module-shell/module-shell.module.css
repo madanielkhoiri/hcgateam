@@ -273,6 +273,17 @@
 
 .mobileProfile { margin-left: auto; }
 
+.headerActions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.headerActions + .mobileProfile {
+  margin-left: 0;
+}
+
 /* ================= DRAWER (mobile) ================= */
 
 .drawerScrim {

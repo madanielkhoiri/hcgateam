@@ -1,7 +1,15 @@
 "use client";
 import "./hc-globals.css";
 
-import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
+import {
+  ambilJson,
+  apiDeklarasi,
+  notifikasiKaryawan,
+  tokenDanPengguna,
+} from "@/lib/deklarasi-notifikasi";
 import {
   ModuleShell,
   type ModuleShellMenuItem,
@@ -35,6 +43,34 @@ type LayoutKaryawanProps = {
 };
 
 export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
+  const pathname = usePathname();
+  const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
+  const [idPengguna, setIdPengguna] = useState<number | null>(null);
+
+  // Lonceng: deklarasi ditolak/diverifikasi/disetujui, saldo masuk, dan
+  // bukti pengembalian ditolak milik karyawan yang login.
+  useEffect(() => {
+    const { token, pengguna } = tokenDanPengguna();
+    if (!token || !pengguna?.id) return;
+    const apiUrl = apiDeklarasi();
+    const id = pengguna.id;
+    let batal = false;
+    void (async () => {
+      const [deklarasi, saldo] = await Promise.all([
+        ambilJson<Parameters<typeof notifikasiKaryawan>[0]>(`${apiUrl}/deklarasi/pengguna/${id}`, token),
+        ambilJson<Parameters<typeof notifikasiKaryawan>[1]>(`${apiUrl}/saldo/pengguna/${id}/aktif`, token),
+      ]);
+      if (batal) return;
+      setIdPengguna(id);
+      setNotifikasi(
+        notifikasiKaryawan(Array.isArray(deklarasi) ? deklarasi : [], Array.isArray(saldo) ? saldo : []),
+      );
+    })();
+    return () => {
+      batal = true;
+    };
+  }, [pathname]);
+
   return (
     <ModuleShell
         title="Deklarasi Dinas"
@@ -43,6 +79,13 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
         menuItems={MENU_DEKLARASI_DINAS}
         backHref="/hc"
         backLabel="Kembali ke HC"
+        headerActions={
+          <NotificationBell
+            items={notifikasi}
+            kunciPenyimpanan={`hcga_notif_deklarasi_karyawan_${idPengguna ?? "x"}`}
+            kosong="Belum ada notifikasi 30 hari terakhir."
+          />
+        }
       >
         {children}
       </ModuleShell>

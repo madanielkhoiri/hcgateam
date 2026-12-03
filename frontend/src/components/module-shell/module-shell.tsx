@@ -69,6 +69,9 @@ type ModuleShellProps = {
    * (anti silau); 'navy' = sidebar navy + latar abu kebiruan. Default:
    * tema terang bawaan. */
   tone?: 'default' | 'slate' | 'navy';
+  /** Tombol tambahan di header (mis. lonceng notifikasi), tampil di
+   * sebelah kiri menu profil pada desktop & HP. */
+  headerActions?: ReactNode;
   children: ReactNode;
 };
 
@@ -81,6 +84,7 @@ export function ModuleShell({
   backLabel = 'Kembali',
   hideMobileNav = false,
   tone = 'default',
+  headerActions,
   children,
 }: ModuleShellProps) {
   const pathname = usePathname();
@@ -235,6 +239,7 @@ export function ModuleShell({
           <span>{subtitle || 'HCGA CONNECT'}</span>
           <strong>{title}</strong>
         </div>
+        {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
         {user && <ProfileMenu user={user} />}
       </header>
 
@@ -260,6 +265,8 @@ export function ModuleShell({
           <strong>{title}</strong>
           {subtitle && <span>{subtitle}</span>}
         </div>
+
+        {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
 
         <div className={styles.mobileProfile}>
           {user && <ProfileMenu user={user} />}

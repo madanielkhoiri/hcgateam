@@ -141,7 +141,7 @@ async function ambilData() {
  }, [router]);
 
  return (
- <main className="min-h-screen bg-slate-100 p-4 text-slate-900 md:p-8 print:min-h-0 print:bg-white print:p-0">
+ <main className="min-h-screen bg-transparent p-4 text-slate-900 md:p-8 print:min-h-0 print:bg-white print:p-0">
  
  <style jsx global>{`
  @media print {
@@ -259,12 +259,12 @@ async function ambilData() {
  <div className="mx-auto max-w-7xl space-y-4 print:m-0 print:max-w-none print:space-y-0">
  <section className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-sm print:hidden md:flex-row md:items-center md:justify-between">
  <div className="flex items-start gap-3">
- <div className="rounded-2xl bg-[#eaf2ff] p-3 text-[#0868f6]">
+ <div className="rounded-2xl bg-[#dbe6f5] p-3 text-[#2457a8]">
  <Database className="h-7 w-7" />
  </div>
 
  <div>
- <p className="text-xs font-black uppercase tracking-[0.28em] text-[#0868f6]">
+ <p className="text-xs font-black uppercase tracking-[0.28em] text-[#2457a8]">
  Database Settlement
  </p>
  <h1 className="text-2xl font-black text-slate-950">
@@ -289,7 +289,7 @@ async function ambilData() {
  <button
  type="button"
  onClick={cetakPdfDatabaseSettlement}
- className="inline-flex items-center gap-2 rounded-2xl bg-[#0868f6] px-4 py-3 text-sm font-black !text-white hover:bg-[#0757d1]"
+ className="inline-flex items-center gap-2 rounded-2xl bg-[#2457a8] px-4 py-3 text-sm font-black !text-white hover:bg-[#1d4a92]"
  >
  <Printer className="h-4 w-4" />
  Cetak PDF
@@ -311,7 +311,7 @@ async function ambilData() {
  <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
  Total Nominal
  </p>
- <p className="mt-2 text-3xl font-black text-[#0868f6]">
+ <p className="mt-2 text-3xl font-black text-[#2457a8]">
  {formatRupiah(totalNominal)}
  </p>
  </div>
@@ -343,7 +343,7 @@ async function ambilData() {
  <select
  value={filterBulan}
  onChange={(event) => setFilterBulan(event.target.value)}
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#0868f6] focus:bg-white"
+ className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#2457a8] focus:bg-white"
  >
  <option value="">Semua Bulan</option>
  {Array.from({ length: 12 }, (_, index) => (
@@ -358,7 +358,7 @@ async function ambilData() {
  <select
  value={filterTahun}
  onChange={(event) => setFilterTahun(event.target.value)}
- className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#0868f6] focus:bg-white"
+ className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#2457a8] focus:bg-white"
  >
  <option value="">Semua Tahun</option>
  {tahunTersedia.map((tahun) => (

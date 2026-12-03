@@ -1,0 +1,172 @@
+.akar {
+  position: relative;
+  display: flex;
+}
+
+.tombol {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--surface-border, #d8e4f2);
+  border-radius: 12px;
+  background: var(--surface-muted, #f4f7fb);
+  color: inherit;
+  cursor: pointer;
+}
+
+.tombol:hover {
+  background: var(--surface-border, #e6edf6);
+}
+
+.tombol svg {
+  width: 18px;
+  height: 18px;
+}
+
+.titik {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #b4342a;
+  color: #fbeeec;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 300;
+  width: min(360px, calc(100vw - 24px));
+  border-radius: 16px;
+  border: 1px solid var(--surface-border, #d8e4f2);
+  background: var(--surface-card, #ffffff);
+  color: #172235;
+  box-shadow: 0 18px 40px rgba(23, 34, 53, 0.18);
+  overflow: hidden;
+}
+
+.kepala {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border, #d8e4f2);
+  font-size: 14px;
+}
+
+.tandai {
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--primary, #2457a8);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tandai svg {
+  width: 14px;
+  height: 14px;
+}
+
+.daftar {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--surface-muted, #eef2f7);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.item:hover {
+  background: var(--surface-muted, #f4f7fb);
+}
+
+.ikon {
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.merah {
+  background: #b4342a;
+}
+
+.kuning {
+  background: #b07a12;
+}
+
+.hijau {
+  background: #2f6b45;
+}
+
+.biru {
+  background: #2457a8;
+}
+
+.ungu {
+  background: #5b3aa0;
+}
+
+.teks {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.teks strong {
+  font-weight: 800;
+}
+
+.teks span {
+  color: #4b5b72;
+}
+
+.teks small {
+  color: #6f7f95;
+  font-size: 11.5px;
+}
+
+.baru {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--primary, #2457a8);
+}
+
+.kosong {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: #4b5b72;
+  font-size: 13px;
+}

@@ -12,6 +12,8 @@ import {
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ModuleShell, type ModuleShellMenuItem } from "@/components/module-shell/module-shell";
+import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
+import { ambilJson, apiDeklarasi, notifikasiAdmin, tokenDanPengguna } from "@/lib/deklarasi-notifikasi";
 import { adminStyles } from "./_ui/admin-ui";
 
 /* <--- layout admin deklarasi dinas: tema navy, menu berkelompok, dan
@@ -22,55 +24,39 @@ type LayoutAdminProps = {
  children: ReactNode;
 };
 
-const ambilToken = () =>
- localStorage.getItem("hcga_access_token") ||
- sessionStorage.getItem("hcga_access_token") ||
- localStorage.getItem("token") ||
- localStorage.getItem("access_token") ||
- "";
-
-const ambilRole = () => {
- try {
-  const data = localStorage.getItem("hcga_user") || sessionStorage.getItem("hcga_user");
-  return data ? String(JSON.parse(data)?.role || "") : "";
- } catch {
-  return "";
- }
-};
+type DataRingkasan = { total_diajukan?: number; daftar_deklarasi?: Parameters<typeof notifikasiAdmin>[0] };
+type DaftarPengajuan = Parameters<typeof notifikasiAdmin>[1];
 
 export default function LayoutAdmin({ children }: LayoutAdminProps) {
  const pathname = usePathname();
  const [jumlah, setJumlah] = useState({ deklarasi: 0, pengajuan: 0 });
+ const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
+ const [kunciNotif, setKunciNotif] = useState("hcga_notif_deklarasi_admin");
 
  useEffect(() => {
-  const token = ambilToken();
+  const { token, pengguna } = tokenDanPengguna();
   if (!token) return;
-  const apiUrl = process.env.NEXT_PUBLIC_DEKLARASI_API_URL || "http://localhost:3001/api";
-  const headers = { Authorization: `Bearer ${token}` };
-  const apakahFa = ambilRole() === "FA";
+  const apiUrl = apiDeklarasi();
+  const apakahFa = pengguna?.role === "FA";
   let batal = false;
 
   void (async () => {
    const [ringkasan, pengajuan] = await Promise.all([
-    fetch(`${apiUrl}/deklarasi/admin/ringkasan`, { headers })
-     .then((r) => (r.ok ? r.json() : null))
-     .catch(() => null),
-    apakahFa
-     ? fetch(`${apiUrl}/pengajuan`, { headers })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null)
-     : Promise.resolve(null),
+    ambilJson<DataRingkasan>(`${apiUrl}/deklarasi/admin/ringkasan`, token),
+    ambilJson<DaftarPengajuan>(`${apiUrl}/pengajuan`, token),
    ]);
    if (batal) return;
+   const daftarPengajuan = Array.isArray(pengajuan) ? pengajuan : [];
+   setKunciNotif(`hcga_notif_deklarasi_admin_${pengguna?.id ?? "x"}`);
    setJumlah({
     deklarasi: Number(ringkasan?.total_diajukan) || 0,
-    pengajuan: Array.isArray(pengajuan)
-     ? pengajuan.filter(
-        (p: { status_pengajuan?: string }) =>
-         p.status_pengajuan === "DIAJUKAN" || p.status_pengajuan === "MENUNGGU_TRANSFER",
+    pengajuan: apakahFa
+     ? daftarPengajuan.filter(
+        (p) => p.status_pengajuan === "DIAJUKAN" || p.status_pengajuan === "MENUNGGU_TRANSFER",
        ).length
      : 0,
    });
+   setNotifikasi(notifikasiAdmin(ringkasan?.daftar_deklarasi || [], daftarPengajuan, apakahFa));
   })();
 
   return () => {
@@ -97,6 +83,13 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
     backHref="/hc"
     backLabel="Kembali ke HC"
     tone="navy"
+    headerActions={
+     <NotificationBell
+      items={notifikasi}
+      kunciPenyimpanan={kunciNotif}
+      kosong="Belum ada notifikasi 30 hari terakhir."
+     />
+    }
    >
     <div className={adminStyles.latarAdmin}>{children}</div>
    </ModuleShell>

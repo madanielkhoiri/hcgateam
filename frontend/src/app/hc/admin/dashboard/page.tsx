@@ -1,11 +1,19 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import {
+ CheckCircle2,
+ ClipboardCheck,
+ FilePen,
+ FileText,
+ RefreshCw,
+ ShieldCheck,
+ XCircle,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AnimatedLineChart from "@/components/dashboard-charts/animated-line-chart";
 import SimplePieChart from "@/components/dashboard-charts/simple-pie-chart";
-import { StatCardRow, type StatCard } from "@/components/module-shell/stat-card-row";
+import { KartuKpi, KepalaHalaman, Pesan, adminStyles as s } from "../_ui/admin-ui";
 
 /* <--- dashboard grafik admin deklarasi dinas (terpisah dari Beranda) ---> */
 
@@ -243,110 +251,67 @@ export default function DashboardAdminPage() {
  ? `Turun ${analitik.persenPerubahan.toFixed(0)}% dari bulan lalu`
  : "Stabil dibanding bulan lalu";
 
- const statCards: StatCard[] = [
- {
- label: "Deklarasi Diajukan",
- value: totalDeklarasiDiajukan,
- trend: "Nota karyawan perlu koreksi",
- initial: "DE",
- iconBg: "#fff4d2",
- iconColor: "#946200",
- },
- {
- label: "Draft Deklarasi",
- value: totalDeklarasiDraft,
- trend: "Belum diajukan karyawan",
- initial: "DR",
- iconBg: "#eef2f7",
- iconColor: "#556575",
- },
- {
- label: "Diverifikasi",
- value: totalDeklarasiDiverifikasi,
- trend: "Sudah dicek admin",
- initial: "DI",
- iconBg: "#eaf2ff",
- iconColor: "#0868f6",
- },
- {
- label: "Disetujui",
- value: totalDeklarasiDisetujui,
- trend: "Deklarasi final",
- initial: "DS",
- iconBg: "#e8f8ef",
- iconColor: "#0a9f59",
- },
- {
- label: "Ditolak",
- value: totalDeklarasiDitolak,
- trend: "Perlu revisi karyawan",
- initial: "DT",
- iconBg: "#fff0f0",
- iconColor: "#b02031",
- },
- {
- label: "Pengajuan STD/RAB",
- value: totalPengajuan,
- trend: `${totalPengajuanDiajukan} diajukan • ${totalMenungguTransfer} transfer`,
- initial: "PE",
- iconBg: "#f4f0ff",
- iconColor: "#6748df",
- },
- ];
-
  const dataStatusDeklarasi = [
  { label: "Draft", value: totalDeklarasiDraft, color: "#8393ac" },
- { label: "Diajukan", value: totalDeklarasiDiajukan, color: "#f17c16" },
- { label: "Diverifikasi", value: totalDeklarasiDiverifikasi, color: "#1677d2" },
- { label: "Disetujui", value: totalDeklarasiDisetujui, color: "#079669" },
- { label: "Ditolak", value: totalDeklarasiDitolak, color: "#b02031" },
+ { label: "Diajukan", value: totalDeklarasiDiajukan, color: "#c9a24a" },
+ { label: "Diverifikasi", value: totalDeklarasiDiverifikasi, color: "#2457a8" },
+ { label: "Disetujui", value: totalDeklarasiDisetujui, color: "#2f6b45" },
+ { label: "Ditolak", value: totalDeklarasiDitolak, color: "#b4342a" },
  ];
 
  if (sedangMemuat) {
- return (
- <main className="flex min-h-[60vh] items-center justify-center px-4">
- <div className="rounded-2xl border border-[#d8e4f2] bg-white p-6 text-center shadow-sm">
- <RefreshCw className="mx-auto mb-3 h-8 w-8 animate-spin text-[#0868f6]" />
- <p className="text-sm font-black text-slate-700">Memuat dashboard...</p>
- </div>
- </main>
- );
+  return (
+   <div className={s.halaman}>
+    <div className={s.kosong}>
+     <RefreshCw className={s.putar} aria-hidden="true" />
+     Memuat dashboard...
+    </div>
+   </div>
+  );
  }
 
  return (
- <main style={{ padding: "22px 24px 40px", display: "flex", flexDirection: "column", gap: 20 }}>
- <div>
- <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "#10244a" }}>
- Dashboard Admin
- </h1>
- <p style={{ margin: "4px 0 0", fontSize: 13, fontWeight: 600, color: "#6f819d" }}>
- Statistik &amp; grafik deklarasi dinas serta pengajuan STD/RAB
- </p>
- </div>
+  <div className={s.halaman}>
+   <KepalaHalaman
+    crumb="Deklarasi Dinas / Dashboard"
+    judul="Dashboard"
+    sub="Statistik & grafik deklarasi dinas serta pengajuan STD/RAB."
+   />
 
- {pesanError && (
- <div className="rounded-2xl border border-[#f3c2c2] bg-[#fff0f0] px-5 py-4 text-sm font-bold text-[#b02031]">
- {pesanError}
- </div>
- )}
+   {pesanError && <Pesan jenis="galat">{pesanError}</Pesan>}
 
- <StatCardRow cards={statCards} />
+   <div className={s.barisKpi} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+    <KartuKpi label="Diajukan" nilai={totalDeklarasiDiajukan} ket="Perlu dikoreksi" ikon={<ClipboardCheck />} nada="kuning" tautan="Periksa" onClick={() => router.push("/hc/admin/deklarasi")} />
+    <KartuKpi label="Draft" nilai={totalDeklarasiDraft} ket="Belum diajukan" ikon={<FilePen />} nada="abu" />
+    <KartuKpi label="Diverifikasi" nilai={totalDeklarasiDiverifikasi} ket="Sudah dicek admin" ikon={<ShieldCheck />} nada="biru" />
+    <KartuKpi label="Disetujui" nilai={totalDeklarasiDisetujui} ket="Deklarasi final" ikon={<CheckCircle2 />} nada="hijau" />
+    <KartuKpi label="Ditolak" nilai={totalDeklarasiDitolak} ket="Perlu revisi" ikon={<XCircle />} nada="merah" />
+    <KartuKpi
+     label="Pengajuan STD/RAB"
+     nilai={totalPengajuan}
+     ket={`${totalPengajuanDiajukan} diajukan · ${totalMenungguTransfer} transfer`}
+     ikon={<FileText />}
+     nada="ungu"
+     tautan="Lihat"
+     onClick={() => router.push("/hc/admin/pengajuan")}
+    />
+   </div>
 
- <div className="dashboard-chart-grid">
- <AnimatedLineChart
- title="Statistik Penggunaan Bulanan"
- subtitle={`Dalam juta rupiah • ${teksTrenBulanan}`}
- data={dataTrenBulanan}
- accent="blue"
- />
- <SimplePieChart
- title="Breakdown Status Deklarasi"
- subtitle="Seluruh deklarasi"
- data={dataStatusDeklarasi}
- satuan="deklarasi"
- />
- </div>
- </main>
+   <div className="dashboard-chart-grid">
+    <AnimatedLineChart
+     title="Statistik Penggunaan Bulanan"
+     subtitle={`Dalam juta rupiah · ${teksTrenBulanan}`}
+     data={dataTrenBulanan}
+     accent="blue"
+    />
+    <SimplePieChart
+     title="Breakdown Status Deklarasi"
+     subtitle="Seluruh deklarasi"
+     data={dataStatusDeklarasi}
+     satuan="deklarasi"
+    />
+   </div>
+  </div>
  );
 }
 

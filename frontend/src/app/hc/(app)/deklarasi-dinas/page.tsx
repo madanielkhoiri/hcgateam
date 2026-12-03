@@ -1752,6 +1752,23 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  </div>
  </div>
  </div>
+ {(rincianSaldoAktif.makan > 0 || rincianSaldoAktif.transportasi > 0 || rincianSaldoAktif.laundry > 0) && (
+  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+   {[
+    { label: "Makan", nominal: rincianSaldoAktif.makan, warna: "bg-amber-50 text-amber-800" },
+    { label: "Transport", nominal: rincianSaldoAktif.transportasi, warna: "bg-sky-50 text-sky-800" },
+    { label: "Laundry", nominal: rincianSaldoAktif.laundry, warna: "bg-violet-50 text-violet-800" },
+   ].map((item) => (
+    <div key={item.label} className={`flex min-w-0 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:block ${item.warna}`}>
+     <div className="text-[11px] font-black uppercase tracking-[0.08em] opacity-80">{item.label}</div>
+     <div className="text-sm font-black sm:mt-0.5 sm:truncate">
+      {item.label === "Laundry" && item.nominal <= 0 ? "Tidak berlaku" : formatRupiah(item.nominal)}
+     </div>
+    </div>
+   ))}
+  </div>
+ )}
+ <div className="mt-3 text-xs font-bold text-[#0868f6]">Ketuk untuk melihat rincian lengkap</div>
  </button>
  <div className="grid gap-4 md:grid-cols-2">
  <div className="rounded-3xl border border-red-100 bg-red-50 p-5">
