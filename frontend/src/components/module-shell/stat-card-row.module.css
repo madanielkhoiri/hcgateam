@@ -22,8 +22,8 @@
 }
 
 .card {
-  background: #ffffff;
-  border: 1px solid #d8e4f2;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--surface-border, #d8e4f2);
   border-radius: 16px;
   padding: 18px 20px;
   display: flex;

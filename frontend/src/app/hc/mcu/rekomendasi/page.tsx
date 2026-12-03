@@ -836,7 +836,7 @@ function RekomendasiAdminPage() {
                 }}
               />
               {mengunggah === 'rekomendasi' ? (
-                <span style={{ fontSize: 11, color: '#7688a0' }}>
+                <span style={{ fontSize: 11, color: '#4a5768' }}>
                   Mengupload...
                 </span>
               ) : filePdfRekomendasi ? (
@@ -855,7 +855,7 @@ function RekomendasiAdminPage() {
                   maxLength={300}
                   placeholder="Contoh: Hipertensi. Jika lebih dari satu, pisahkan dengan koma"
                 />
-                <span style={{ fontSize: 11, color: '#7688a0' }}>
+                <span style={{ fontSize: 11, color: '#4a5768' }}>
                   Dipakai untuk rekap penyakit terbanyak di dashboard MCU.
                 </span>
               </Field>
@@ -876,7 +876,7 @@ function RekomendasiAdminPage() {
                   }}
                 />
                 {mengunggah === 'surat-rujukan' ? (
-                  <span style={{ fontSize: 11, color: '#7688a0' }}>
+                  <span style={{ fontSize: 11, color: '#4a5768' }}>
                     Mengupload...
                   </span>
                 ) : suratRujukanFu ? (

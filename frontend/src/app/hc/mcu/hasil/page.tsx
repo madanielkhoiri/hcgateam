@@ -507,7 +507,7 @@ function HasilAdminPage() {
                             teks={`${labelStatus(rekomTerakhir.status)} (siklus ${rekomTerakhir.siklusKe})`}
                           />
                         ) : (
-                          <span style={{ color: '#8494a9' }}>Belum ada</span>
+                          <span style={{ color: '#4a5768' }}>Belum ada</span>
                         )}
                       </td>
 
@@ -534,7 +534,7 @@ function HasilAdminPage() {
                             Unduh
                           </button>
                         ) : (
-                          <span style={{ color: '#8494a9', fontSize: 11 }}>
+                          <span style={{ color: '#4a5768', fontSize: 11 }}>
                             {item.fileDihapusAt ? 'Retensi habis' : 'Terbatas'}
                           </span>
                         )}

@@ -81,7 +81,7 @@ export default function TidakBolehBekerjaPage() {
       >
         <div className={styles.filterBar}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
-            <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#94a3b8' }} />
+            <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#4a5768' }} />
             <input
               className={styles.input}
               style={{ paddingLeft: 30, width: '100%' }}

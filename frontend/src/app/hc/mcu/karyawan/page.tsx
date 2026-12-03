@@ -449,7 +449,7 @@ export default function KaryawanMcuPage() {
                     <td>
                       {formatTanggal(item.tanggalMcuExpired)}
                       {item.sisaHariExpired !== null ? (
-                        <div style={{ marginTop: 4, fontSize: 11, color: '#61738d' }}>
+                        <div style={{ marginTop: 4, fontSize: 11, color: '#4a5768' }}>
                           {item.sisaHariExpired >= 0
                             ? `${item.sisaHariExpired} hari lagi`
                             : `Lewat ${Math.abs(item.sisaHariExpired)} hari`}

@@ -35,6 +35,8 @@ export type ModuleShellMenuItem = {
   label: string;
   href: string;
   initial: string;
+  /** Ikon opsional; bila diisi menggantikan kotak inisial di menu. */
+  icon?: ReactNode;
   /** Pakai kalau href item ini adalah prefix dari href item lain di menu
    * yang sama (mis. "Beranda" di /modul dan sub-halaman lain juga di
    * /modul/*) - tanpa ini, item tsb akan ikut aktif di semua sub-halaman. */
@@ -58,6 +60,9 @@ type ModuleShellProps = {
    * Deklarasi Dinas) supaya bottom nav bawaan tidak ikut dirender dan
    * menumpuk. Top bar + hamburger + drawer tetap tampil. */
   hideMobileNav?: boolean;
+  /** Tema warna shell. 'slate' = sidebar slate gelap + latar slate dusty
+   * (anti silau). Default: tema terang bawaan. */
+  tone?: 'default' | 'slate';
   children: ReactNode;
 };
 
@@ -69,6 +74,7 @@ export function ModuleShell({
   backHref,
   backLabel = 'Kembali',
   hideMobileNav = false,
+  tone = 'default',
   children,
 }: ModuleShellProps) {
   const pathname = usePathname();
@@ -99,6 +105,7 @@ export function ModuleShell({
       : pathname === item.href || pathname?.startsWith(`${item.href}/`);
   }
 
+  const bertema = tone === 'slate';
   const BOTTOM_NAV_MAX = 5;
   const bottomNavItems = menuItems.slice(0, BOTTOM_NAV_MAX);
 
@@ -111,24 +118,31 @@ export function ModuleShell({
           key={item.href}
           href={item.href}
           onClick={onNavigate}
-          className={styles.navItem}
+          className={`${styles.navItem} ${active ? styles.navItemActive : ''}`}
           style={
-            active
+            active && !bertema
               ? { background: deptBadge.soft, color: deptBadge.color }
               : undefined
           }
+          aria-current={active ? 'page' : undefined}
           title={collapsed ? item.label : undefined}
         >
-          <span
-            className={styles.navBadge}
-            style={
-              active
-                ? { background: deptBadge.color, color: '#ffffff' }
-                : undefined
-            }
-          >
-            {item.initial}
-          </span>
+          {item.icon ? (
+            <span className={styles.navIcon} aria-hidden="true">
+              {item.icon}
+            </span>
+          ) : (
+            <span
+              className={styles.navBadge}
+              style={
+                active && !bertema
+                  ? { background: deptBadge.color, color: '#ffffff' }
+                  : undefined
+              }
+            >
+              {item.initial}
+            </span>
+          )}
           {!collapsed && <span>{item.label}</span>}
         </Link>
       );
@@ -136,7 +150,9 @@ export function ModuleShell({
   }
 
   return (
-    <div className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''}`}>
+    <div
+      className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''} ${bertema ? styles.toneSlate : ''}`}
+    >
       <aside className={`${styles.sidebar} ${collapsed ? styles.sidebarCollapsed : ''}`}>
         <div className={styles.sidebarHeader}>
           <div
@@ -205,7 +221,7 @@ export function ModuleShell({
           onClick={() => setDrawerOpen(true)}
           aria-label="Buka semua menu"
         >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10244a" strokeWidth={2.3} strokeLinecap="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.3} strokeLinecap="round">
             <line x1="4" y1="7" x2="20" y2="7" />
             <line x1="4" y1="12" x2="20" y2="12" />
             <line x1="4" y1="17" x2="20" y2="17" />
@@ -235,22 +251,28 @@ export function ModuleShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={styles.mobileBottomNavItem}
-                style={active ? { background: deptBadge.soft } : undefined}
+                className={`${styles.mobileBottomNavItem} ${active ? styles.mobileBottomNavItemActive : ''}`}
+                style={active && !bertema ? { background: deptBadge.soft } : undefined}
               >
-                <span
-                  className={styles.mobileBottomNavBadge}
-                  style={
-                    active
-                      ? { background: deptBadge.color, color: '#ffffff' }
-                      : undefined
-                  }
-                >
-                  {item.initial}
-                </span>
+                {item.icon ? (
+                  <span className={styles.mobileBottomNavIcon} aria-hidden="true">
+                    {item.icon}
+                  </span>
+                ) : (
+                  <span
+                    className={styles.mobileBottomNavBadge}
+                    style={
+                      active && !bertema
+                        ? { background: deptBadge.color, color: '#ffffff' }
+                        : undefined
+                    }
+                  >
+                    {item.initial}
+                  </span>
+                )}
                 <span
                   className={styles.mobileBottomNavLabel}
-                  style={active ? { color: deptBadge.color } : undefined}
+                  style={active && !bertema ? { color: deptBadge.color } : undefined}
                 >
                   {item.label}
                 </span>
@@ -284,7 +306,7 @@ export function ModuleShell({
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Tutup menu"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#63758d" strokeWidth={2.6} strokeLinecap="round">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
                   <line x1="5" y1="5" x2="19" y2="19" />
                   <line x1="19" y1="5" x2="5" y2="19" />
                 </svg>

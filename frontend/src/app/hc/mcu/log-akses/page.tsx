@@ -97,7 +97,7 @@ export default function LogAksesFilePage() {
       <Panel judul="Riwayat Akses" keterangan="Menampilkan maksimal 500 catatan terbaru sesuai filter.">
         <div className={styles.filterBar}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
-            <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#94a3b8' }} />
+            <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#4a5768' }} />
             <input
               className={styles.input}
               style={{ paddingLeft: 30, width: '100%' }}
@@ -119,11 +119,11 @@ export default function LogAksesFilePage() {
               </option>
             ))}
           </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#5b6c85', flex: '0 1 auto' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#3a4757', flex: '0 1 auto' }}>
             Dari
             <input className={styles.input} style={{ width: 160 }} type="date" value={dari} onChange={(event) => setDari(event.target.value)} />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#5b6c85', flex: '0 1 auto' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#3a4757', flex: '0 1 auto' }}>
             Sampai
             <input className={styles.input} style={{ width: 160 }} type="date" value={sampai} onChange={(event) => setSampai(event.target.value)} />
           </label>

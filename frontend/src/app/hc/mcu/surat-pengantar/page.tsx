@@ -345,7 +345,7 @@ export default function SuratPengantarPage() {
                           ) : null}
                         </>
                       ) : (
-                        <span style={{ color: '#8494a9' }}>Belum dipilih</span>
+                        <span style={{ color: '#4a5768' }}>Belum dipilih</span>
                       )}
                     </td>
                   </tr>
@@ -460,7 +460,7 @@ export default function SuratPengantarPage() {
                           style={{
                             marginTop: 4,
                             fontSize: 10.5,
-                            color: '#8494a9',
+                            color: '#4a5768',
                           }}
                         >
                           {formatWaktu(item.tanggalKirim)}
@@ -640,7 +640,7 @@ export default function SuratPengantarPage() {
             </div>
 
             {daftarTerpilih.length === 0 ? (
-              <p style={{ marginTop: 10, color: '#8494a9', fontSize: 11.5 }}>
+              <p style={{ marginTop: 10, color: '#4a5768', fontSize: 11.5 }}>
                 Centang minimal 1 karyawan untuk diterbitkan surat pengantarnya.
               </p>
             ) : null}

@@ -420,7 +420,7 @@ export default function FollowUpPage() {
                                 fontSize: 10.5,
                                 color: item.melewatiBatas
                                   ? '#b62b22'
-                                  : '#8494a9',
+                                  : '#4a5768',
                               }}
                             >
                               {item.melewatiBatas
@@ -457,7 +457,7 @@ export default function FollowUpPage() {
                             </span>
                           </div>
                         ) : (
-                          <span style={{ color: '#8494a9' }}>Belum ada</span>
+                          <span style={{ color: '#4a5768' }}>Belum ada</span>
                         )}
                       </td>
 

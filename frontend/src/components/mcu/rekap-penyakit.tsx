@@ -16,8 +16,8 @@ const NAMA_BULAN = [
 ];
 
 const kartu = {
-  border: '1px solid #d8e4f2',
-  background: '#ffffff',
+  border: '1px solid #c5cfda',
+  background: '#e3e8ef',
   borderRadius: 16,
   padding: 20,
 } as const;
@@ -25,9 +25,9 @@ const kartu = {
 const pilihan = {
   height: 34,
   padding: '0 10px',
-  border: '1px solid #cbd9e9',
+  border: '1px solid #bac5d1',
   borderRadius: 9,
-  background: '#ffffff',
+  background: '#ebeff4',
   color: '#183e69',
   fontSize: 13,
   fontWeight: 700,
@@ -55,7 +55,7 @@ function TombolPeriode({
         fontSize: 13,
         fontWeight: 800,
         color: aktif ? '#ffffff' : '#48647f',
-        background: aktif ? '#f17c16' : '#eef3f9',
+        background: aktif ? '#f17c16' : '#dae1e9',
       }}
     >
       {children}
@@ -120,10 +120,10 @@ export default function RekapPenyakit() {
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#0d315c' }}>
+          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#1d2734' }}>
             Penyakit Terbanyak (Follow Up)
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#6f819d' }}>
+          <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#4a5768' }}>
             Nama penyakit diisi Dokter saat menetapkan Follow Up. Satu karyawan dihitung sekali
             per penyakit.
           </p>
@@ -170,9 +170,9 @@ export default function RekapPenyakit() {
       {galat ? (
         <p style={{ margin: '16px 0 0', color: '#b02031', fontWeight: 700 }}>{galat}</p>
       ) : memuat && !data ? (
-        <p style={{ margin: '24px 0', color: '#6f819d' }}>Memuat rekap penyakit...</p>
+        <p style={{ margin: '24px 0', color: '#4a5768' }}>Memuat rekap penyakit...</p>
       ) : !data || data.totalKasus === 0 ? (
-        <p style={{ margin: '24px 0 8px', color: '#6f819d', fontWeight: 600 }}>
+        <p style={{ margin: '24px 0 8px', color: '#4a5768', fontWeight: 600 }}>
           Belum ada penyakit tercatat pada {labelPeriode}. Isi nama penyakit di menu Rekomendasi
           saat Dokter menetapkan Follow Up.
         </p>
@@ -188,10 +188,10 @@ export default function RekapPenyakit() {
         >
           <div>
             <div style={{ marginBottom: 14 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#6f819d' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#4a5768' }}>
                 TERBANYAK, {labelPeriode.toUpperCase()}
               </span>
-              <div style={{ fontSize: 24, fontWeight: 900, color: '#0d315c' }}>
+              <div style={{ fontSize: 24, fontWeight: 900, color: '#1d2734' }}>
                 {terbanyak?.nama}
               </div>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#f17c16' }}>
@@ -210,7 +210,7 @@ export default function RekapPenyakit() {
                       gap: 10,
                       fontSize: 13,
                       fontWeight: 700,
-                      color: '#21456b',
+                      color: '#2c3a4b',
                     }}
                   >
                     <span>
@@ -220,7 +220,7 @@ export default function RekapPenyakit() {
                       {item.jumlah} orang &middot; {item.persen}%
                     </span>
                   </div>
-                  <div style={{ height: 8, marginTop: 4, borderRadius: 99, background: '#eef3f9' }}>
+                  <div style={{ height: 8, marginTop: 4, borderRadius: 99, background: '#dae1e9' }}>
                     <div
                       style={{
                         width: `${Math.max(4, (item.jumlah / maksimum) * 100)}%`,
@@ -234,19 +234,19 @@ export default function RekapPenyakit() {
               ))}
             </ol>
             {data.penyakit.length > 10 ? (
-              <p style={{ margin: '10px 0 0', fontSize: 12, color: '#6f819d' }}>
+              <p style={{ margin: '10px 0 0', fontSize: 12, color: '#4a5768' }}>
                 +{data.penyakit.length - 10} penyakit lainnya
               </p>
             ) : null}
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#6f819d' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#4a5768' }}>
               {periode === 'TAHUN' ? 'PENYAKIT TERBANYAK PER BULAN' : 'PENYAKIT TERBANYAK PER TANGGAL'}
             </span>
             <table style={{ width: '100%', marginTop: 8, borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ textAlign: 'left', color: '#6f819d' }}>
+                <tr style={{ textAlign: 'left', color: '#4a5768' }}>
                   <th style={{ padding: '6px 8px' }}>{periode === 'TAHUN' ? 'Bulan' : 'Tanggal'}</th>
                   <th style={{ padding: '6px 8px', textAlign: 'right' }}>Karyawan FU</th>
                   <th style={{ padding: '6px 8px' }}>Penyakit terbanyak</th>
@@ -254,7 +254,7 @@ export default function RekapPenyakit() {
               </thead>
               <tbody>
                 {rincian.map((baris) => (
-                  <tr key={baris.kunci} style={{ borderTop: '1px solid #eef2f7', color: '#21456b' }}>
+                  <tr key={baris.kunci} style={{ borderTop: '1px solid #d0d8e1', color: '#2c3a4b' }}>
                     <td style={{ padding: '7px 8px', fontWeight: 700 }}>
                       {periode === 'TAHUN'
                         ? NAMA_BULAN[baris.kunci - 1]

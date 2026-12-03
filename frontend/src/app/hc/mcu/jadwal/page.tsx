@@ -10,6 +10,8 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   CalendarClock,
+  CheckCircle2,
+  FileClock,
   Lock,
   Pencil,
   Plus,
@@ -76,6 +78,12 @@ export default function JadwalMcuPage() {
   const [cari, setCari] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterDept, setFilterDept] = useState('');
+  const [ringkasan, setRingkasan] = useState<{
+    total: number;
+    draft: number;
+    terkunci: number;
+    selesai: number;
+  } | null>(null);
   const [halaman, setHalaman] = useState(1);
   const [totalJadwal, setTotalJadwal] = useState(0);
   const [filterBulan, setFilterBulan] = useState('');
@@ -113,6 +121,23 @@ export default function JadwalMcuPage() {
       if (dari) parameter.set('dariTanggal', dari);
       if (sampai) parameter.set('sampaiTanggal', sampai);
       if (cari.trim()) parameter.set('cari', cari.trim());
+
+      // Ringkasan per status mengikuti filter yang sama (kecuali status).
+      const hitung = (status?: string) => {
+        const p = new URLSearchParams(parameter);
+        p.delete('status');
+        if (status) p.set('status', status);
+        p.set('halaman', '1');
+        p.set('ukuranHalaman', '1');
+        return mcuApi
+          .ambil<HasilHalaman<JadwalMcu>>(`/jadwal?${p.toString()}`)
+          .then((hasil) => hasil.total);
+      };
+      void Promise.all([hitung(), hitung('DRAFT'), hitung('TERKUNCI'), hitung('SELESAI')])
+        .then(([total, draft, terkunci, selesai]) =>
+          setRingkasan({ total, draft, terkunci, selesai }),
+        )
+        .catch(() => setRingkasan(null));
 
       parameter.set('halaman', String(halaman));
       parameter.set('ukuranHalaman', String(UKURAN_HALAMAN));
@@ -332,6 +357,47 @@ export default function JadwalMcuPage() {
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
+      {ringkasan ? (
+        <div className={styles.statGrid}>
+          <article className={styles.statCard}>
+            <div className={styles.statIcon}>
+              <CalendarClock size={20} />
+            </div>
+            <div>
+              <strong>{ringkasan.total}</strong>
+              <p>Total jadwal</p>
+            </div>
+          </article>
+          <article className={styles.statCard}>
+            <div className={styles.statIcon}>
+              <FileClock size={20} />
+            </div>
+            <div>
+              <strong>{ringkasan.draft}</strong>
+              <p>Masih draft</p>
+            </div>
+          </article>
+          <article className={`${styles.statCard} ${styles.statKuning}`}>
+            <div className={styles.statIcon}>
+              <Lock size={20} />
+            </div>
+            <div>
+              <strong>{ringkasan.terkunci}</strong>
+              <p>Terkunci (H-3)</p>
+            </div>
+          </article>
+          <article className={`${styles.statCard} ${styles.statHijau}`}>
+            <div className={styles.statIcon}>
+              <CheckCircle2 size={20} />
+            </div>
+            <div>
+              <strong>{ringkasan.selesai}</strong>
+              <p>Selesai</p>
+            </div>
+          </article>
+        </div>
+      ) : null}
+
       <Panel
         judul="Daftar Jadwal MCU"
         keterangan={`${totalJadwal} jadwal, ditampilkan ${jadwal.length} per halaman.`}
@@ -456,7 +522,7 @@ export default function JadwalMcuPage() {
                             <BadgeStatus nilai="TERKUNCI" teks="Terkunci" />
                           </div>
                         ) : (
-                          <div style={{ marginTop: 4, fontSize: 10.5, color: '#8494a9' }}>
+                          <div style={{ marginTop: 4, fontSize: 10.5, color: '#4a5768' }}>
                             {item.sisaHariLock} hari lagi
                           </div>
                         )}
@@ -475,7 +541,7 @@ export default function JadwalMcuPage() {
                             teks={item.suratPengantar.nomorSurat}
                           />
                         ) : (
-                          <span style={{ color: '#8494a9' }}>Belum terbit</span>
+                          <span style={{ color: '#4a5768' }}>Belum terbit</span>
                         )}
                       </td>
 

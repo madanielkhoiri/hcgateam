@@ -40,8 +40,8 @@ export default function SimplePieChart({ title, subtitle, data, satuan = 'kg' }:
   return (
     <section
       style={{
-        background: '#ffffff',
-        border: '1px solid #d8e4f2',
+        background: 'var(--surface-card, #ffffff)',
+        border: '1px solid var(--surface-border, #d8e4f2)',
         borderRadius: 16,
         overflow: 'hidden',
         minWidth: 0,

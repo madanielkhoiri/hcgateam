@@ -222,7 +222,7 @@ function HistoryMcuContent() {
 
       <Panel judul="Cari Karyawan" keterangan="Pilih karyawan untuk melihat riwayat lengkap MCU-nya.">
         <div className={styles.filterBar}>
-          <Search size={16} style={{ color: '#8494a9', alignSelf: 'center' }} />
+          <Search size={16} style={{ color: '#4a5768', alignSelf: 'center' }} />
 
           <select
             className={styles.select}
@@ -353,7 +353,7 @@ function HistoryMcuContent() {
                               ))}
                             </div>
                           ) : (
-                            <span style={{ color: '#8494a9' }}>
+                            <span style={{ color: '#4a5768' }}>
                               Belum ada hasil
                             </span>
                           )}

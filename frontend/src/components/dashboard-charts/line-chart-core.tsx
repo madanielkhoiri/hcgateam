@@ -198,8 +198,8 @@ export default function LineChartCore({
   );
 
   const kartu: CSSProperties = {
-    background: "#ffffff",
-    border: "1px solid #d8e4f2",
+    background: "var(--surface-card, #ffffff)",
+    border: "1px solid var(--surface-border, #d8e4f2)",
     borderRadius: 16,
     overflow: "hidden",
     minWidth: 0,
@@ -427,7 +427,7 @@ export default function LineChartCore({
                   padding: "4px 10px",
                   border: "1px solid #e3ebf5",
                   borderRadius: 999,
-                  background: mati ? "#f6f8fb" : "#ffffff",
+                  background: mati ? "var(--surface-muted, #f6f8fb)" : "var(--surface-card, #ffffff)",
                   color: mati ? "#a8b6c7" : "#3c5674",
                   fontSize: 12,
                   fontWeight: 600,

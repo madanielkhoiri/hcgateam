@@ -160,7 +160,7 @@
   padding: 0;
 }
 
-.sidebarCollapsed .navItem span:not(.navBadge) {
+.sidebarCollapsed .navItem span:not(.navBadge):not(.navIcon) {
   display: none;
 }
 
@@ -342,6 +342,7 @@
     width: 38px;
     height: 38px;
     flex-shrink: 0;
+    color: #10244a;
     border-radius: 10px;
     background: #f4f7fb;
     border: none;
@@ -433,6 +434,7 @@
   }
 
   .drawerCloseButton {
+    color: #63758d;
     width: 30px;
     height: 30px;
     flex-shrink: 0;
@@ -523,5 +525,199 @@
     text-overflow: clip;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+  }
+}
+
+/* ================= IKON MENU (opsional) ================= */
+
+.navIcon,
+.mobileBottomNavIcon {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.navIcon svg,
+.mobileBottomNavIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ================= TEMA SLATE DUSTY (anti silau) =================
+   Dipakai lewat <ModuleShell tone="slate">. Tidak ada permukaan putih:
+   sidebar slate gelap, header & latar slate pudar. */
+
+.toneSlate {
+  --primary: #2c3a4b;
+  --primary-soft: #bac5d1;
+  /* Dipakai komponen kartu/grafik bersama (fallback putih di modul lain). */
+  --surface-card: #e3e8ef;
+  --surface-border: #c5cfda;
+  --surface-muted: #dae1e9;
+  color: #1d2734;
+  background: #d5dce5;
+}
+
+/* Tombol & dropdown profil (komponen ProfileMenu) ikut tema. */
+.toneSlate .topHeader > div > button,
+.toneSlate .mobileProfile > div > button {
+  background: #cdd6e0;
+}
+
+.toneSlate .topHeader > div > button:hover,
+.toneSlate .mobileProfile > div > button:hover {
+  background: #c3cdd8;
+}
+
+.toneSlate .topHeader > div > [role='menu'],
+.toneSlate .mobileProfile > div > [role='menu'] {
+  background: #e3e8ef;
+  border-color: #c5cfda;
+}
+
+.toneSlate .sidebar,
+.toneSlate .drawerPanel {
+  background: #263140;
+  border-right-color: #33404f;
+  box-shadow: 8px 0 30px rgba(15, 22, 32, 0.18);
+}
+
+.toneSlate .sidebarHeader {
+  border-bottom-color: #33404f;
+}
+
+.toneSlate .brandLogo {
+  box-shadow: none;
+}
+
+.toneSlate .brandText strong {
+  color: #e5eaf0;
+}
+
+.toneSlate .brandText span,
+.toneSlate .navigationLabel {
+  color: #94a3b5;
+}
+
+.toneSlate .navigation {
+  scrollbar-color: #45566b transparent;
+}
+
+.toneSlate .navigation::-webkit-scrollbar-thumb {
+  background: #45566b;
+}
+
+.toneSlate .navItem {
+  color: #c0cad6;
+}
+
+.toneSlate .navItem:hover {
+  color: #f1f4f8;
+  background: #303c4c;
+}
+
+.toneSlate .navItemActive,
+.toneSlate .navItemActive:hover {
+  color: #f1f4f8;
+  background: #3a4859;
+  box-shadow: inset 3px 0 0 #9fb3c8;
+  font-weight: 800;
+}
+
+.toneSlate .navBadge {
+  color: #c0cad6;
+  background: #33404f;
+}
+
+.toneSlate .navItemActive .navBadge {
+  color: #263140;
+  background: #9fb3c8;
+}
+
+.toneSlate .sidebarFooter {
+  border-top-color: #33404f;
+}
+
+.toneSlate .backLink {
+  color: #c0cad6;
+}
+
+.toneSlate .backLink:hover {
+  background: #303c4c;
+}
+
+.toneSlate .collapseButton {
+  color: #c0cad6;
+  background: #303c4c;
+  border-color: #3d4a5b;
+}
+
+.toneSlate .collapseButton:hover {
+  color: #f1f4f8;
+  background: #3a4859;
+}
+
+.toneSlate .topHeader {
+  background: rgba(221, 227, 234, 0.97);
+  border-bottom-color: #c5cfda;
+  box-shadow: 0 4px 18px rgba(29, 39, 52, 0.06);
+}
+
+.toneSlate .topHeaderTitle span {
+  color: #4a5768;
+}
+
+.toneSlate .topHeaderTitle strong {
+  color: #1d2734;
+}
+
+@media (max-width: 767px) {
+  .toneSlate .mobileTopBar {
+    background: #dde3ea;
+    border-bottom-color: #c5cfda;
+  }
+
+  .toneSlate .mobileMenuButton {
+    color: #1d2734;
+    background: #cdd6e0;
+  }
+
+  .toneSlate .drawerCloseButton {
+    color: #e5eaf0;
+    background: #33404f;
+  }
+
+  .toneSlate .mobileBrandText strong {
+    color: #1d2734;
+  }
+
+  .toneSlate .mobileBrandText span {
+    color: #4a5768;
+  }
+
+  .toneSlate .mobileBottomNav {
+    background: #263140;
+    border-top-color: #33404f;
+  }
+
+  .toneSlate .mobileBottomNavItem {
+    color: #c0cad6;
+  }
+
+  .toneSlate .mobileBottomNavItemActive {
+    color: #f1f4f8;
+    background: #3a4859;
+  }
+
+  .toneSlate .mobileBottomNavBadge {
+    color: #c0cad6;
+    background: #33404f;
+  }
+
+  .toneSlate .mobileBottomNavItemActive .mobileBottomNavBadge {
+    color: #263140;
+    background: #9fb3c8;
   }
 }

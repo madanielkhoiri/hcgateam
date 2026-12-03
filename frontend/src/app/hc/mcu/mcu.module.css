@@ -9,8 +9,8 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  color: #10244a;
-  background: #eef4fc;
+  color: #1d2734;
+  background: #d5dce5;
 }
 
 .topbar {
@@ -23,7 +23,7 @@
   gap: 16px;
   padding: 14px clamp(16px, 4vw, 48px);
   background: rgba(255, 255, 255, 0.97);
-  border-bottom: 1px solid #dbe6f3;
+  border-bottom: 1px solid #c5cfda;
   backdrop-filter: blur(6px);
 }
 
@@ -31,7 +31,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  color: #10244a;
+  color: #1d2734;
   font-size: 17px;
   font-weight: 800;
   text-decoration: none;
@@ -64,9 +64,9 @@
 
 .peranChip {
   padding: 4px 9px;
-  color: #0f6f4c;
-  background: #e2f6ec;
-  border: 1px solid #bfe8d4;
+  color: #2f3c4c;
+  background: #cdd6e0;
+  border: 1px solid #bac5d1;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
@@ -79,7 +79,7 @@
   align-items: flex-end;
   gap: 2px;
   padding-left: 14px;
-  border-left: 1px solid #e2e9f2;
+  border-left: 1px solid #c5cfda;
 }
 
 .akun strong {
@@ -87,7 +87,7 @@
 }
 
 .akun span {
-  color: #7688a0;
+  color: #4a5768;
   font-size: 10px;
 }
 
@@ -103,18 +103,18 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
-  color: #7688a0;
+  color: #4a5768;
   font-size: 12px;
 }
 
 .breadcrumb a {
-  color: #0868f6;
+  color: #2c3a4b;
   font-weight: 700;
   text-decoration: none;
 }
 
 .breadcrumb strong {
-  color: #10244a;
+  color: #1d2734;
 }
 
 .pageHead {
@@ -138,15 +138,15 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: #0f8f5f;
-  background: #e2f6ec;
+  color: #e5eaf0;
+  background: #33404f;
   border-radius: 16px;
-  box-shadow: 0 10px 22px rgba(15, 143, 95, 0.13);
+  box-shadow: 0 8px 18px rgba(29, 39, 52, 0.18);
 }
 
 .pageTitle h1 {
   margin: 0;
-  color: #0d7a51;
+  color: #1d2734;
   font-size: clamp(21px, 3vw, 27px);
   letter-spacing: -0.3px;
 }
@@ -154,7 +154,7 @@
 .pageTitle p {
   margin: 5px 0 0;
   max-width: 720px;
-  color: #6d7f99;
+  color: #4a5768;
   font-size: 12.5px;
   line-height: 1.55;
 }
@@ -185,11 +185,11 @@
   gap: 14px;
   padding: 18px;
   color: inherit;
-  background: #ffffff;
-  border: 1.5px solid #dce7f4;
+  background: #e3e8ef;
+  border: 1.5px solid #c5cfda;
   border-left: 5px solid var(--accent);
   border-radius: 15px;
-  box-shadow: 0 12px 28px rgba(36, 73, 116, 0.07);
+  box-shadow: 0 12px 28px rgba(29, 39, 52, 0.049);
   text-decoration: none;
   transition:
     transform 0.18s ease,
@@ -199,8 +199,8 @@
 
 .flowCard:hover {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--accent) 45%, #dce7f4);
-  box-shadow: 0 18px 38px rgba(36, 73, 116, 0.13);
+  border-color: color-mix(in srgb, var(--accent) 45%, #c5cfda);
+  box-shadow: 0 18px 38px rgba(29, 39, 52, 0.091);
 }
 
 .flowIcon {
@@ -230,14 +230,14 @@
 
 .flowBody h2 {
   margin: 0;
-  color: #10244a;
+  color: #1d2734;
   font-size: 15.5px;
   font-weight: 800;
 }
 
 .flowBody p {
   margin: 6px 0 0;
-  color: #6d7f99;
+  color: #4a5768;
   font-size: 11.5px;
   line-height: 1.5;
 }
@@ -285,7 +285,7 @@
 .tahapFollowUp { --accent: #d53535; --soft: #ffecec; }
 .tahapInduksi { --accent: #9a4fd1; --soft: #f6eaff; }
 .tahapKlinik { --accent: #0a7f8c; --soft: #e2f5f7; }
-.tahapHistory { --accent: #4b5c74; --soft: #eef1f6; }
+.tahapHistory { --accent: #2c3a4b; --soft: #eef1f6; }
 .tahapRetensi { --accent: #8a6a12; --soft: #fbf3dc; }
 .tahapNotifikasi { --accent: #c2410c; --soft: #ffeee4; }
 
@@ -305,10 +305,10 @@
   align-items: center;
   gap: 12px;
   padding: 15px;
-  background: #ffffff;
-  border: 1px solid #dce7f4;
+  background: #e3e8ef;
+  border: 1px solid #c5cfda;
   border-radius: 13px;
-  box-shadow: 0 8px 20px rgba(36, 73, 116, 0.05);
+  box-shadow: 0 8px 20px rgba(29, 39, 52, 0.035);
 }
 
 .statIcon {
@@ -317,27 +317,27 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: #0f8f5f;
-  background: #e2f6ec;
+  color: #2c3a4b;
+  background: #cdd6e0;
   border-radius: 11px;
 }
 
 .statCard strong {
   display: block;
-  color: #10244a;
+  color: #1d2734;
   font-size: 21px;
   line-height: 1.1;
 }
 
 .statCard p {
   margin: 3px 0 0;
-  color: #7688a0;
+  color: #4a5768;
   font-size: 11px;
 }
 
 .statPenting .statIcon {
-  color: #d53535;
-  background: #ffecec;
+  color: #9b231b;
+  background: #e8d0d0;
 }
 
 /* ==================================================
@@ -346,10 +346,10 @@
 
 .panel {
   padding: 18px;
-  background: #ffffff;
-  border: 1px solid #dce7f4;
+  background: #e3e8ef;
+  border: 1px solid #c5cfda;
   border-radius: 15px;
-  box-shadow: 0 10px 26px rgba(36, 73, 116, 0.06);
+  box-shadow: 0 10px 26px rgba(29, 39, 52, 0.042);
 }
 
 .panel + .panel {
@@ -367,14 +367,14 @@
 
 .panelHead h2 {
   margin: 0;
-  color: #10244a;
+  color: #1d2734;
   font-size: 15px;
   font-weight: 800;
 }
 
 .panelHead p {
   margin: 4px 0 0;
-  color: #7688a0;
+  color: #4a5768;
   font-size: 11.5px;
 }
 
@@ -387,7 +387,7 @@
 
 .tableWrap {
   overflow-x: auto;
-  border: 1px solid #e6edf6;
+  border: 1px solid #c5cfda;
   border-radius: 11px;
 }
 
@@ -400,9 +400,9 @@
 
 .table thead th {
   padding: 11px 13px;
-  color: #5b6c85;
-  background: #f5f8fc;
-  border-bottom: 1px solid #e6edf6;
+  color: #2f3c4c;
+  background: #cdd6e0;
+  border-bottom: 1px solid #c5cfda;
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.3px;
@@ -412,7 +412,7 @@
 
 .table tbody td {
   padding: 11px 13px;
-  border-bottom: 1px solid #eef2f8;
+  border-bottom: 1px solid #d0d8e1;
   vertical-align: middle;
 }
 
@@ -421,7 +421,7 @@
 }
 
 .table tbody tr:hover {
-  background: #f8fbff;
+  background: #d9e0e8;
 }
 
 .tableNama {
@@ -435,7 +435,7 @@
 }
 
 .tableNama span {
-  color: #8494a9;
+  color: #56637a;
   font-size: 10.5px;
 }
 
@@ -461,28 +461,28 @@
 }
 
 .sukses {
-  color: #0b7a4b;
-  background: #e2f6ec;
+  color: #0f5e3a;
+  background: #cde0d6;
 }
 
 .bahaya {
-  color: #b62b22;
-  background: #ffeaea;
+  color: #9b231b;
+  background: #e8d0d0;
 }
 
 .peringatan {
-  color: #96650a;
-  background: #fdf3dc;
+  color: #6e4a00;
+  background: #e9dcbc;
 }
 
 .info {
-  color: #0a5fb4;
-  background: #e6f0ff;
+  color: #1f4f86;
+  background: #cdd9e8;
 }
 
 .netral {
-  color: #5b6c85;
-  background: #eef2f7;
+  color: #2f3c4c;
+  background: #cdd6e0;
 }
 
 /* ==================================================
@@ -497,7 +497,7 @@
 }
 
 .field label {
-  color: #5b6c85;
+  color: #3a4757;
   font-size: 11px;
   font-weight: 700;
 }
@@ -507,9 +507,9 @@
 .textarea {
   width: 100%;
   padding: 9px 11px;
-  color: #10244a;
-  background: #ffffff;
-  border: 1.5px solid #dbe4f0;
+  color: #1d2734;
+  background: #ebeff4;
+  border: 1.5px solid #bac5d1;
   border-radius: 9px;
   font-family: inherit;
   font-size: 12.5px;
@@ -520,8 +520,8 @@
 .input:focus,
 .select:focus,
 .textarea:focus {
-  border-color: #0f8f5f;
-  box-shadow: 0 0 0 3px rgba(15, 143, 95, 0.12);
+  border-color: #2c3a4b;
+  box-shadow: 0 0 0 3px rgba(44, 58, 75, 0.18);
 }
 
 .textarea {
@@ -546,7 +546,7 @@
   gap: 7px;
   padding: 9px 15px;
   color: #ffffff;
-  background: #0f8f5f;
+  background: #2c3a4b;
   border: 1.5px solid transparent;
   border-radius: 9px;
   font-family: inherit;
@@ -570,20 +570,21 @@
 }
 
 .tombolLembut {
-  color: #0f8f5f;
-  background: #e2f6ec;
-  border-color: #c4e9d6;
+  color: #2c3a4b;
+  background: #cdd6e0;
+  border-color: #bac5d1;
 }
 
 .tombolNetral {
-  color: #4b5c74;
-  background: #ffffff;
-  border-color: #dbe4f0;
+  color: #2c3a4b;
+  background: #dae1e9;
+  border-color: #bac5d1;
 }
 
 .tombolBahaya {
-  color: #ffffff;
-  background: #d53535;
+  color: #9b231b;
+  background: #e8d0d0;
+  border-color: #d8b4b2;
 }
 
 .tombolKecil {
@@ -602,7 +603,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(11, 26, 48, 0.5);
+  background: rgba(20, 28, 38, 0.5);
   backdrop-filter: blur(3px);
   overflow-y: auto;
 }
@@ -612,9 +613,9 @@
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
   padding: 20px;
-  background: #ffffff;
+  background: #e3e8ef;
   border-radius: 16px;
-  box-shadow: 0 26px 60px rgba(11, 26, 48, 0.3);
+  box-shadow: 0 26px 60px rgba(20, 28, 38, 0.3);
 }
 
 .dialogHead {
@@ -627,14 +628,14 @@
 
 .dialogHead h3 {
   margin: 0;
-  color: #10244a;
+  color: #1d2734;
   font-size: 16px;
   font-weight: 800;
 }
 
 .dialogHead p {
   margin: 4px 0 0;
-  color: #7688a0;
+  color: #4a5768;
   font-size: 11.5px;
 }
 
@@ -644,8 +645,8 @@
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  color: #6d7f99;
-  background: #f1f5fa;
+  color: #4a5768;
+  background: #cdd6e0;
   border: none;
   border-radius: 9px;
   cursor: pointer;
@@ -674,21 +675,21 @@
 }
 
 .noticeError {
-  color: #b62b22;
-  background: #ffeaea;
-  border: 1px solid #ffd0cd;
+  color: #9b231b;
+  background: #ecd6d4;
+  border: 1px solid #dcb9b6;
 }
 
 .noticeSukses {
-  color: #0b7a4b;
-  background: #e2f6ec;
-  border: 1px solid #c4e9d6;
+  color: #0f5e3a;
+  background: #d3e4da;
+  border: 1px solid #b7d2c2;
 }
 
 .noticeInfo {
-  color: #0a5fb4;
-  background: #e9f1ff;
-  border: 1px solid #cfe0fb;
+  color: #1f4f86;
+  background: #d3dde9;
+  border: 1px solid #b9c8da;
 }
 
 .kosong {
@@ -697,12 +698,12 @@
   align-items: center;
   gap: 8px;
   padding: 42px 18px;
-  color: #8494a9;
+  color: #56637a;
   text-align: center;
 }
 
 .kosong strong {
-  color: #5b6c85;
+  color: #3a4757;
   font-size: 13px;
 }
 
@@ -715,7 +716,7 @@
 
 .memuat {
   padding: 42px;
-  color: #7688a0;
+  color: #4a5768;
   font-size: 13px;
   text-align: center;
 }
@@ -723,16 +724,16 @@
 .catatanAlur {
   margin-top: 22px;
   padding: 15px 17px;
-  color: #5b6c85;
-  background: #ffffff;
-  border: 1px dashed #cfdcec;
+  color: #3a4757;
+  background: #e3e8ef;
+  border: 1px dashed #b9c4d0;
   border-radius: 13px;
   font-size: 11.5px;
   line-height: 1.65;
 }
 
 .catatanAlur strong {
-  color: #10244a;
+  color: #1d2734;
 }
 
 .catatanAlur ul {
@@ -772,5 +773,37 @@
   margin-top: 6px;
   font-size: 12px;
   line-height: 1.4;
-  color: #64748b;
+  color: #4a5768;
+}
+
+/* ==================================================
+   TEMA SLATE DUSTY (anti silau)
+   ================================================== */
+
+.table tbody tr:nth-child(even) td {
+  background: #dce2e9;
+}
+
+.table tbody tr:hover td {
+  background: #d3dae3;
+}
+
+.badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.statKuning .statIcon {
+  color: #6e4a00;
+  background: #e9dcbc;
+}
+
+.statHijau .statIcon {
+  color: #0f5e3a;
+  background: #cde0d6;
 }

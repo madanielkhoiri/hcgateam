@@ -5,6 +5,23 @@
 // FUNGSI: Shell modul MCU Periodik (guard akses + peran)
 // ==================================================
 
+import {
+  Activity,
+  Archive,
+  Bell,
+  CalendarDays,
+  ClipboardCheck,
+  FileCheck2,
+  FileLock2,
+  FileText,
+  GraduationCap,
+  History,
+  Hospital,
+  LayoutDashboard,
+  RefreshCw,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   createContext,
@@ -39,21 +56,21 @@ type ItemMenuMcu = ModuleShellMenuItem & {
 // /hasil/saya). Menu murni administratif (Surat Pengantar, Klinik, dst)
 // tetap disembunyikan karena endpoint-nya memang menolak role Karyawan.
 const MENU_MCU: ItemMenuMcu[] = [
-  { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', peran: ['HC'], khususAdmin: true },
-  { label: 'Pantauan', href: '/hc/mcu/pantauan', initial: 'PT', peran: ['HC'] },
-  { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
-  { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'] },
-  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'] },
-  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'] },
-  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', peran: ['HC', 'DOKTER', 'KARYAWAN'] },
-  { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', peran: ['HC', 'SHE'] },
-  { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', peran: ['HC'] },
-  { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', peran: ['HC'] },
-  { label: 'History', href: '/hc/mcu/history', initial: 'HS', peran: ['HC'] },
-  { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', peran: ['HC', 'DOKTER', 'SHE', 'KLINIK'] },
-  { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', peran: ['HC'] },
-  { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', peran: ['HC', 'DOKTER'] },
-  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', peran: ['HC'] },
+  { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', icon: <LayoutDashboard size={18} />, peran: ['HC'], khususAdmin: true },
+  { label: 'Pantauan', href: '/hc/mcu/pantauan', initial: 'PT', icon: <Activity size={18} />, peran: ['HC'] },
+  { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
+  { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'] },
+  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'] },
+  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'] },
+  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'] },
+  { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE'] },
+  { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
+  { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'] },
+  { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
+  { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC', 'DOKTER', 'SHE', 'KLINIK'] },
+  { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', icon: <Archive size={18} />, peran: ['HC'] },
+  { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
+  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'] },
 ];
 
 function menuUntukPeran(peran: PeranMcu[], rolePortal: string): ModuleShellMenuItem[] {
@@ -179,7 +196,8 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
       <ModuleShell
         title="Modul MCU"
         subtitle="Human Capital"
-        deptBadge={{ text: 'HC', color: '#0868f6', soft: '#eaf2ff' }}
+        deptBadge={{ text: 'HC', color: '#45566b', soft: '#3a4859' }}
+        tone="slate"
         menuItems={menuMcu}
         backHref="/hc"
         backLabel="Kembali ke HC"
