@@ -766,6 +766,53 @@
   .flowArrow {
     display: none;
   }
+
+  /* Judul halaman: ikon kecil sejajar baris judul, bukan melayang di tengah. */
+  .pageTitle {
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .pageIcon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  .pageTitle h1 {
+    font-size: 20px;
+    line-height: 1.25;
+  }
+
+  /* Kartu ringkasan dua kolom agar halaman tidak memanjang. */
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .statCard {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  /* Filter tabel: kotak cari penuh, pilihan dua kolom. */
+  .filterBar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filterBar > * {
+    width: 100%;
+    /* menimpa maxWidth inline yang dipasang untuk desktop */
+    max-width: none !important;
+    min-width: 0;
+  }
+
+  .filterBar > input,
+  .filterBar > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .infoKlinik {
