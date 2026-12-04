@@ -57,7 +57,7 @@ type ItemMenuMcu = ModuleShellMenuItem & {
 // tetap disembunyikan karena endpoint-nya memang menolak role Karyawan.
 const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', icon: <LayoutDashboard size={18} />, peran: ['HC'], khususAdmin: true },
-  { label: 'Pantauan', href: '/hc/mcu/pantauan', initial: 'PT', icon: <Activity size={18} />, peran: ['HC'] },
+  { label: 'Monitoring', href: '/hc/mcu/pantauan', initial: 'MO', icon: <Activity size={18} />, peran: ['HC'] },
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'] },
   { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'] },

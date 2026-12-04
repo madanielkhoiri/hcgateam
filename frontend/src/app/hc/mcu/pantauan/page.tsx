@@ -61,7 +61,7 @@ export default function PantauanMcuPage() {
       <div className={styles.breadcrumb}>
         <Link href="/hc/mcu">MCU Periodik</Link>
         <span>/</span>
-        <strong>Pantauan</strong>
+        <strong>Monitoring</strong>
       </div>
 
       <div className={styles.pageHead}>
@@ -70,7 +70,7 @@ export default function PantauanMcuPage() {
             <Activity size={26} />
           </span>
           <div>
-            <h1>Pantauan Proses &amp; Kepatuhan</h1>
+            <h1>Monitoring Proses &amp; Kepatuhan</h1>
             <p>
               Proses MCU yang tertahan melewati batas waktu, dan kepatuhan MCU
               karyawan aktif per departemen.
