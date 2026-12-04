@@ -106,7 +106,7 @@
   position: sticky;
   top: 12px;
   display: flex;
-  flex: 0 0 136px;
+  flex: 0 0 calc(var(--lebar-miniatur, 104px) + 32px);
   flex-direction: column;
   gap: 8px;
   max-height: calc(100vh - 24px);
@@ -116,6 +116,49 @@
   border: 1px solid #c3d1e0;
   border-radius: 14px;
   box-sizing: border-box;
+}
+.railHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.railZoom {
+  display: inline-flex;
+  gap: 3px;
+}
+.railZoom button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #3d5574;
+  background: #eef3fa;
+  border: 1px solid #c3d1e0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.railZoom button:hover:not(:disabled) {
+  color: #0550c2;
+  border-color: #0868f6;
+}
+.railZoom button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* Pegangan seret di antara panel halaman dan dokumen (seperti File Explorer). */
+.railHandle {
+  flex: 0 0 8px;
+  align-self: stretch;
+  margin: 0 -4px;
+  border-radius: 999px;
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(#c3d1e0, #c3d1e0) center / 2px 48px no-repeat;
+}
+.railHandle:hover {
+  background: linear-gradient(#0868f6, #0868f6) center / 3px 100% no-repeat;
 }
 .railTitle {
   color: #56708f;
@@ -144,7 +187,7 @@
 .railSheet {
   position: relative;
   display: block;
-  width: 104px;
+  width: var(--lebar-miniatur, 104px);
   background: #fff;
   border: 1px solid #c9d5e3;
   border-radius: 4px;
@@ -796,7 +839,7 @@ input:focus-visible {
 /* Tablet & HP: viewer di atas, panel di bawah; rail disembunyikan (pakai pager). */
 @media (max-width: 900px) {
   .workspace { flex-direction: column; align-items: stretch; }
-  .pageRail { display: none; }
+  .pageRail, .railHandle { display: none; }
   .viewer { padding: 10px; }
   .canvasArea { max-height: 62vh; padding: 4px; }
   .panel {

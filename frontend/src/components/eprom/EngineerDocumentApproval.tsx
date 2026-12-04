@@ -197,6 +197,35 @@ export function EngineerDocumentApproval({
   const [pageCount, setPageCount] = useState(0);
   // Salinan pdf di state supaya miniatur halaman ikut dirender ulang saat PDF siap.
   const [pdfDok, setPdfDok] = useState<PDFDocumentProxy | null>(null);
+  // Lebar miniatur halaman di panel samping (bisa diperbesar/diperkecil
+  // seperti panel preview File Explorer); disimpan di browser.
+  const [lebarMiniatur, setLebarMiniaturMentah] = useState(() => {
+    if (typeof window === "undefined") return LEBAR_MINIATUR_AWAL;
+    const simpan = Number(window.localStorage.getItem(KUNCI_LEBAR_MINIATUR));
+    return Number.isFinite(simpan) && simpan > 0 ? batasiLebarMiniatur(simpan) : LEBAR_MINIATUR_AWAL;
+  });
+  const setLebarMiniatur = (nilai: number) => {
+    const lebar = batasiLebarMiniatur(nilai);
+    setLebarMiniaturMentah(lebar);
+    window.localStorage.setItem(KUNCI_LEBAR_MINIATUR, String(lebar));
+  };
+
+  function mulaiSeretPanel(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const awalX = event.clientX;
+    const awalLebar = lebarMiniatur;
+    const pegangan = event.currentTarget;
+    pegangan.setPointerCapture(event.pointerId);
+    const gerak = (e: PointerEvent) => setLebarMiniatur(awalLebar + (e.clientX - awalX));
+    const lepas = () => {
+      pegangan.removeEventListener("pointermove", gerak);
+      pegangan.removeEventListener("pointerup", lepas);
+      pegangan.removeEventListener("pointercancel", lepas);
+    };
+    pegangan.addEventListener("pointermove", gerak);
+    pegangan.addEventListener("pointerup", lepas);
+    pegangan.addEventListener("pointercancel", lepas);
+  }
   const [zoom, setZoom] = useState(1);
   // Mode "muat layar": zoom otomatis mengikuti lebar area tampilan (layar HP,
   // HP diputar, jendela diubah ukurannya, halaman beda ukuran). Mati begitu
@@ -1028,8 +1057,35 @@ export function EngineerDocumentApproval({
         {detail.canSign ? (
           <>
             {pageCount > 1 && (
-              <nav className={styles.pageRail} aria-label="Halaman dokumen">
-                <span className={styles.railTitle}>{pageCount} halaman</span>
+              <>
+              <nav
+                className={styles.pageRail}
+                aria-label="Halaman dokumen"
+                style={{ "--lebar-miniatur": `${lebarMiniatur}px` } as React.CSSProperties}
+              >
+                <div className={styles.railHead}>
+                  <span className={styles.railTitle}>{pageCount} halaman</span>
+                  <span className={styles.railZoom}>
+                    <button
+                      type="button"
+                      onClick={() => setLebarMiniatur(lebarMiniatur - LANGKAH_MINIATUR)}
+                      disabled={lebarMiniatur <= LEBAR_MINIATUR_MIN}
+                      aria-label="Perkecil miniatur"
+                      title="Perkecil miniatur"
+                    >
+                      <Minus size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLebarMiniatur(lebarMiniatur + LANGKAH_MINIATUR)}
+                      disabled={lebarMiniatur >= LEBAR_MINIATUR_MAKS}
+                      aria-label="Perbesar miniatur"
+                      title="Perbesar miniatur"
+                    >
+                      <Plus size={13} />
+                    </button>
+                  </span>
+                </div>
                 {Array.from({ length: pageCount }, (_, index) => index + 1).map((nomor) => (
                   <button
                     key={nomor}
@@ -1040,7 +1096,7 @@ export function EngineerDocumentApproval({
                     aria-current={nomor === page ? "page" : undefined}
                   >
                     <span className={styles.railSheet} aria-hidden="true">
-                      <MiniaturHalaman pdf={pdfDok} nomor={nomor} />
+                      <MiniaturHalaman pdf={pdfDok} nomor={nomor} lebar={lebarMiniatur} />
                       {halamanBerTtd.has(nomor) && (
                         <span className={styles.railCheck}><Check size={11} strokeWidth={3} /></span>
                       )}
@@ -1049,6 +1105,16 @@ export function EngineerDocumentApproval({
                   </button>
                 ))}
               </nav>
+              <div
+                className={styles.railHandle}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Seret untuk mengubah lebar panel halaman"
+                title="Seret untuk mengubah lebar panel halaman"
+                onPointerDown={mulaiSeretPanel}
+                onDoubleClick={() => setLebarMiniatur(LEBAR_MINIATUR_AWAL)}
+              />
+              </>
             )}
 
             <section className={styles.viewer}>
@@ -1354,12 +1420,26 @@ export function EngineerDocumentApproval({
  * Hanya dirender saat terlihat di panel samping supaya PDF ratusan halaman
  * tetap ringan; hasilnya disimpan sebagai gambar agar tidak dirender ulang.
  */
-const LEBAR_MINIATUR = 104;
+const LEBAR_MINIATUR_AWAL = 104;
+const LEBAR_MINIATUR_MIN = 80;
+const LEBAR_MINIATUR_MAKS = 360;
+const LANGKAH_MINIATUR = 40;
+const KUNCI_LEBAR_MINIATUR = "eprom_approval_lebar_miniatur";
 
-function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: number }) {
+function batasiLebarMiniatur(nilai: number) {
+  return Math.round(Math.min(LEBAR_MINIATUR_MAKS, Math.max(LEBAR_MINIATUR_MIN, nilai)));
+}
+
+/** Resolusi render dibulatkan per 80px agar tidak dirender ulang tiap piksel saat diseret. */
+function resolusiMiniatur(lebar: number) {
+  return Math.ceil(lebar / 80) * 80;
+}
+
+function MiniaturHalaman({ pdf, nomor, lebar }: { pdf: PDFDocumentProxy | null; nomor: number; lebar: number }) {
   const wadahRef = useRef<HTMLSpanElement>(null);
   const [terlihat, setTerlihat] = useState(false);
-  const [gambar, setGambar] = useState<{ pdf: PDFDocumentProxy; src: string } | null>(null);
+  const [gambar, setGambar] = useState<{ pdf: PDFDocumentProxy; resolusi: number; src: string } | null>(null);
+  const resolusi = resolusiMiniatur(lebar);
 
   useEffect(() => {
     const wadah = wadahRef.current;
@@ -1378,7 +1458,8 @@ function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: 
   }, [terlihat]);
 
   useEffect(() => {
-    if (!pdf || !terlihat || gambar?.pdf === pdf) return;
+    // Render ulang hanya bila PDF berganti atau miniatur diperbesar melebihi resolusi yang ada.
+    if (!pdf || !terlihat || (gambar?.pdf === pdf && gambar.resolusi >= resolusi)) return;
     let aktif = true;
     let tugas: RenderTask | null = null;
 
@@ -1387,7 +1468,7 @@ function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: 
         const halaman = await pdf.getPage(nomor);
         const dasar = halaman.getViewport({ scale: 1 });
         const rasioLayar = Math.min(2, window.devicePixelRatio || 1);
-        const viewport = halaman.getViewport({ scale: (LEBAR_MINIATUR / dasar.width) * rasioLayar });
+        const viewport = halaman.getViewport({ scale: (resolusi / dasar.width) * rasioLayar });
         const kanvas = document.createElement("canvas");
         kanvas.width = Math.ceil(viewport.width);
         kanvas.height = Math.ceil(viewport.height);
@@ -1395,7 +1476,7 @@ function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: 
         if (!konteks || !aktif) return;
         tugas = halaman.render({ canvas: kanvas, canvasContext: konteks, viewport });
         await tugas.promise;
-        if (aktif) setGambar({ pdf, src: kanvas.toDataURL("image/jpeg", 0.82) });
+        if (aktif) setGambar({ pdf, resolusi, src: kanvas.toDataURL("image/jpeg", 0.82) });
       } catch {
         // Miniatur gagal (mis. halaman rusak): tetap tampil kotak kosong.
       }
@@ -1405,7 +1486,7 @@ function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: 
       aktif = false;
       tugas?.cancel();
     };
-  }, [pdf, nomor, terlihat, gambar?.pdf]);
+  }, [pdf, nomor, terlihat, resolusi, gambar?.pdf, gambar?.resolusi]);
 
   return (
     <span ref={wadahRef} className={styles.railPreview}>
