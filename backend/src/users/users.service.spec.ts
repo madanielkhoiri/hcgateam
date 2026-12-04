@@ -347,3 +347,34 @@ describe('UsersService.updateProfile — ubah profil sendiri', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });
+
+describe('UsersService — role HC tidak dipakai lagi (diganti Admin HC)', () => {
+  const AKTOR_ADMIN_HC = { id: 1, role: UserRole.SUPER_ADMIN };
+
+  it('menolak membuat akun baru dengan role HC', async () => {
+    const { service, prisma } = buatService();
+
+    await expect(
+      service.create({ name: 'Staf HC', username: 'staf.hc', password: 'Rahasia123', role: UserRole.HC } as any, AKTOR_ADMIN_HC),
+    ).rejects.toThrow('Role HC sudah tidak dipakai');
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('menolak mengubah akun lain menjadi role HC', async () => {
+    const { service, prisma } = buatService();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 5, role: UserRole.KARYAWAN });
+
+    await expect(service.update(5, { role: UserRole.HC } as any, AKTOR_ADMIN_HC)).rejects.toThrow('Role HC sudah tidak dipakai');
+  });
+
+  it('Admin HC bisa menyimpan akunnya sendiri tanpa mengganti role', async () => {
+    const { service, prisma } = buatService();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 1, role: UserRole.SUPER_ADMIN, accessKeys: [] });
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.update as jest.Mock).mockResolvedValue({ id: 1, role: UserRole.SUPER_ADMIN });
+
+    await expect(
+      service.update(1, { name: 'Admin HC', role: UserRole.SUPER_ADMIN } as any, AKTOR_ADMIN_HC),
+    ).resolves.toBeDefined();
+  });
+});

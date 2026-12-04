@@ -141,6 +141,17 @@ export class UsersService {
     return [];
   }
 
+  /**
+   * Role HC tidak dipakai lagi - fungsinya sudah dipegang Admin HC
+   * (SUPER_ADMIN), yang otomatis memegang seluruh peran HC di modul.
+   * Akun lama yang masih HC tetap berjalan, tapi tidak bisa dibuat baru.
+   */
+  private tolakRoleHc(role: UserRole | undefined) {
+    if (role === UserRole.HC) {
+      throw new BadRequestException('Role HC sudah tidak dipakai. Gunakan role Admin HC.');
+    }
+  }
+
   private handlePrismaError(error: unknown): never {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -235,6 +246,7 @@ export class UsersService {
 
   async create(dto: CreateUserDto, actor: AdminActor) {
     this.assertAdmin(actor);
+    this.tolakRoleHc(dto.role);
     await this.pastikanIdentitasUnik(dto);
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const accessKeys = sanitizeAccessKeys(
@@ -290,10 +302,14 @@ export class UsersService {
       );
     }
 
-    if (id === actor.id && dto.role && dto.role !== UserRole.ADMIN) {
+    if (id === actor.id && dto.role && dto.role !== current.role) {
       throw new BadRequestException(
         'Admin tidak dapat mengganti role akun sendiri',
       );
+    }
+
+    if (dto.role && dto.role !== current.role) {
+      this.tolakRoleHc(dto.role);
     }
 
     await this.pastikanIdentitasUnik(dto, id);

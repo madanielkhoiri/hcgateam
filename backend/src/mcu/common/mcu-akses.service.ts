@@ -29,7 +29,7 @@ const ROLE_MCU: UserRole[] = [
 export const LABEL_PERAN: Partial<Record<UserRole, string>> = {
   KARYAWAN: 'Karyawan',
   ADMIN_DEPT: 'Admin Dept',
-  HC: 'HC',
+  HC: 'Admin HC',
   DOKTER: 'Dokter',
   SHE: 'SHE (K3)',
   KLINIK: 'Klinik Provider',

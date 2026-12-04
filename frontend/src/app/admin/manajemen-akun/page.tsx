@@ -936,7 +936,9 @@ export default function AccountManagementPage() {
                     <option value="GRUP_LEADER_RND">Group Leader R &amp; D</option>
                     <option value="FA">FA</option>
                     <option value="ADMIN_DEPT">Admin Departemen</option>
-                    <option value="HC">HC</option>
+                    {form.role === "HC" && (
+                      <option value="HC">HC (tidak dipakai lagi, ganti ke Admin HC)</option>
+                    )}
                     <option value="ADMIN_COMBEN">Admin Comben</option>
                     <option value="DOKTER">Dokter</option>
                     <option value="SHE">SHE / K3</option>

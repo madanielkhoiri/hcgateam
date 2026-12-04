@@ -72,7 +72,7 @@ describe('McuAksesService.wajibPeran', () => {
 
   it('pesan error menyebutkan label peran yang diminta', () => {
     expect(() => akses.wajibPeran(aktor(UserRole.KARYAWAN), UserRole.HC)).toThrow(
-      'Aksi ini hanya dapat dilakukan oleh akun HC',
+      'Aksi ini hanya dapat dilakukan oleh akun Admin HC',
     );
   });
 });
