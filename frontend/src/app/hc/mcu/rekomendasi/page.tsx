@@ -882,7 +882,7 @@ function RekomendasiAdminPage() {
                 onClick={submitRekomendasi}
                 disabled={
                   proses ||
-                  (!rekomEdit && !filePdfRekomendasi) ||
+                  (!rekomEdit && status === 'FOLLOW_UP' && !filePdfRekomendasi) ||
                   (!rekomEdit && status === 'FOLLOW_UP' && !suratRujukanFu) ||
                   (status === 'FOLLOW_UP' && !penyakit.trim()) ||
                   mengunggah !== null
@@ -920,7 +920,16 @@ function RekomendasiAdminPage() {
               />
             </Field>
 
-            <Field label={rekomEdit ? 'PDF Rekomendasi Dokter (kosongkan bila tidak diganti)' : 'PDF Rekomendasi Dokter (wajib)'} lebar>
+            <Field
+              label={
+                rekomEdit
+                  ? 'PDF Rekomendasi Dokter (kosongkan bila tidak diganti)'
+                  : status === 'FOLLOW_UP'
+                    ? 'PDF Rekomendasi Dokter (wajib)'
+                    : 'PDF Rekomendasi Dokter (opsional untuk FIT)'
+              }
+              lebar
+            >
               <input
                 className={styles.input}
                 type="file"

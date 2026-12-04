@@ -294,9 +294,10 @@ export class McuRekomendasiService {
     }
     await this.akses.wajibBukanMilikSendiri(aktor, hasil.jadwalMcu.karyawanId, 'Dokter lain');
 
-    if (!dto.filePdfRekomendasi) {
+    // PDF rekomendasi wajib untuk Follow Up; untuk FIT opsional.
+    if (dto.status === StatusRekomendasi.FOLLOW_UP && !dto.filePdfRekomendasi) {
       throw new BadRequestException(
-        'PDF rekomendasi Dokter wajib dilampirkan untuk keputusan FIT maupun Follow Up',
+        'PDF rekomendasi Dokter wajib dilampirkan untuk keputusan Follow Up',
       );
     }
 

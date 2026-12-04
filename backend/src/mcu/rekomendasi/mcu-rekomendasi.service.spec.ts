@@ -118,6 +118,24 @@ describe('McuRekomendasiService.submit', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('FIT boleh tanpa PDF rekomendasi', async () => {
+    const { service, create } = buatService({ hasilMcu: hasilMcuFixture() });
+
+    await service.submit(100, { status: StatusRekomendasi.FIT } as any, aktor(UserRole.DOKTER, 9));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusRekomendasi.FIT, filePdfRekomendasi: null }) }),
+    );
+  });
+
+  it('Follow Up tanpa PDF rekomendasi ditolak', async () => {
+    const { service, create } = buatService({ hasilMcu: hasilMcuFixture() });
+
+    await expect(
+      service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'x.pdf', penyakit: 'Hipertensi' } as any, aktor(UserRole.DOKTER, 9)),
+    ).rejects.toThrow('wajib dilampirkan untuk keputusan Follow Up');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('melempar NotFoundException kalau hasil MCU tidak ada', async () => {
     const { service } = buatService({ hasilMcu: null });
 
