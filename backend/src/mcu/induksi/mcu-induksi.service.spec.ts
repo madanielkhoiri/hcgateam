@@ -137,13 +137,36 @@ describe('McuInduksiService.daftarkan', () => {
     await expect(service.daftarkan(1, {} as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
   });
 
-  it('berhasil mendaftarkan -> status MENUNGGU', async () => {
+  it('menolak pendaftaran tanpa tanggal pelaksanaan', async () => {
     const { service, create } = buatService();
 
-    await service.daftarkan(1, { catatan: 'Segera' } as any, aktor(UserRole.HC));
+    await expect(service.daftarkan(1, { catatan: 'Segera' } as any, aktor(UserRole.HC))).rejects.toThrow(
+      'Tanggal pelaksanaan induksi ulang wajib diisi',
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('menolak tanggal pelaksanaan sebelum hari ini', async () => {
+    const { service, create } = buatService();
+
+    await expect(
+      service.daftarkan(1, { tanggalPelaksanaan: '2020-01-01' } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow('tidak boleh sebelum hari ini');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('berhasil mendaftarkan dengan tanggal -> langsung TERJADWAL', async () => {
+    const { service, create } = buatService();
+
+    await service.daftarkan(1, { tanggalPelaksanaan: '2099-01-10', catatan: 'Segera' } as any, aktor(UserRole.HC));
 
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: StatusInduksiUlang.MENUNGGU }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: StatusInduksiUlang.TERJADWAL,
+          tanggalPelaksanaan: new Date('2099-01-10T12:00:00.000Z'),
+        }),
+      }),
     );
   });
 });

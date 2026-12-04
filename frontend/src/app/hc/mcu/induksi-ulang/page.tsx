@@ -32,6 +32,11 @@ import {
   type InduksiUlang,
 } from '@/lib/mcu-api';
 import { useMcu } from '../layout';
+
+/** Tanggal hari ini (WITA) "YYYY-MM-DD" untuk batas minimal input tanggal. */
+function hariIniLokal() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+}
 import styles from '../mcu.module.css';
 
 type RekomFitMenunggu = {
@@ -150,13 +155,17 @@ export default function InduksiUlangPage() {
     try {
       await mcuApi.kirim(
         `/induksi-ulang/rekomendasi/${dialogDaftar.id}/daftarkan`,
-        { catatan: inputCatatan.trim() || undefined },
+        {
+          tanggalPelaksanaan: inputTanggal,
+          catatan: inputCatatan.trim() || undefined,
+        },
       );
 
       setSukses(
-        `Induksi ulang ${dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama} terdaftar dan diteruskan ke akun SHE.`,
+        `Induksi ulang ${dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama} terdaftar untuk tanggal ${formatTanggal(inputTanggal)} dan diteruskan ke akun SHE.`,
       );
       setDialogDaftar(null);
+      setInputTanggal('');
       setInputCatatan('');
       await muat();
     } catch (error) {
@@ -326,6 +335,7 @@ export default function InduksiUlangPage() {
                         className={`${styles.tombol} ${styles.tombolKecil}`}
                         onClick={() => {
                           setDialogDaftar(item);
+                          setInputTanggal('');
                           setInputCatatan('');
                         }}
                         disabled={!bolehDaftarkan}
@@ -520,20 +530,35 @@ export default function InduksiUlangPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={daftarkan}
-                disabled={proses}
+                disabled={proses || !inputTanggal}
               >
                 {proses ? 'Mendaftarkan...' : 'Daftarkan ke SHE'}
               </button>
             </>
           }
         >
-          <Field label="Catatan (opsional)" lebar>
-            <textarea
-              className={styles.textarea}
-              value={inputCatatan}
-              onChange={(event) => setInputCatatan(event.target.value)}
-            />
-          </Field>
+          <div className={styles.formGrid}>
+            <Field label="Tanggal Pelaksanaan Induksi (wajib)">
+              <input
+                className={styles.input}
+                type="date"
+                min={hariIniLokal()}
+                value={inputTanggal}
+                onChange={(event) => setInputTanggal(event.target.value)}
+              />
+            </Field>
+
+            <Field label="Catatan (opsional)" lebar>
+              <textarea
+                className={styles.textarea}
+                value={inputCatatan}
+                onChange={(event) => setInputCatatan(event.target.value)}
+              />
+            </Field>
+          </div>
+          <p style={{ margin: '10px 0 0', fontSize: 11, color: '#56637a' }}>
+            Induksi langsung berstatus Terjadwal. SHE masih bisa mengubah tanggalnya bila perlu.
+          </p>
         </Dialog>
       ) : null}
 

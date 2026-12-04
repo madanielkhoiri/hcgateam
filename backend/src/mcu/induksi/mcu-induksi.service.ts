@@ -24,7 +24,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
-import { formatTanggalIndonesia, tanggalSaja } from '../mcu-date.util';
+import { formatTanggalIndonesia, hariIni, tanggalSaja } from '../mcu-date.util';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
 
@@ -33,6 +33,10 @@ import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
 // ==================================================
 
 export class DaftarInduksiDto {
+  /** Tanggal pelaksanaan induksi ditentukan saat pendaftaran (SHE masih bisa mengubahnya). */
+  @IsDateString()
+  tanggalPelaksanaan: string;
+
   @IsOptional()
   @IsString()
   catatan?: string;
@@ -185,19 +189,32 @@ export class McuInduksiService {
 
     await this.akses.wajibDepartemenSendiri(aktor, jadwal.departemenId);
 
+    if (!dto.tanggalPelaksanaan) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang wajib diisi');
+    }
+    const tanggalPelaksanaan = tanggalSaja(dto.tanggalPelaksanaan);
+    if (tanggalPelaksanaan.getTime() < hariIni().getTime()) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
+    }
+
     const induksi = await this.prisma.induksiUlang.create({
       data: {
         karyawanId: jadwal.karyawanId,
         rekomendasiPemicId: rekomendasi.id,
         departemenId: jadwal.departemenId,
-        status: StatusInduksiUlang.MENUNGGU,
+        // Tanggal sudah ditentukan saat daftar -> langsung terjadwal.
+        // SHE tetap bisa mengubah jadwal lalu menyelesaikannya.
+        status: StatusInduksiUlang.TERJADWAL,
+        tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
       },
       include: INDUKSI_INCLUDE,
     });
 
-    await this.notifikasi.kirimBanyak(
-      await this.notifikasi.untukPeran(UserRole.SHE, {
+    const tanggalTeks = formatTanggalIndonesia(tanggalPelaksanaan);
+
+    await this.notifikasi.kirimBanyak([
+      ...(await this.notifikasi.untukPeran(UserRole.SHE, {
         tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
         refTabel: 'induksi_ulang',
         refId: induksi.id,
@@ -205,9 +222,21 @@ export class McuInduksiService {
         pesan:
           `${jadwal.karyawan.nama} (NIK ${jadwal.karyawan.nik}, ` +
           `${jadwal.departemen.namaDepartemen}) telah dinyatakan FIT dan ` +
-          'didaftarkan untuk induksi ulang K3. Mohon dijadwalkan.',
-      }),
-    );
+          `didaftarkan untuk induksi ulang K3 pada ${tanggalTeks}. ` +
+          'Mohon dilaksanakan (jadwal dapat diubah bila perlu).',
+      })),
+      ...(jadwal.karyawan.akunId
+        ? this.notifikasi.duaKanal({
+            tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
+            refTabel: 'induksi_ulang',
+            refId: induksi.id,
+            judul: 'Jadwal induksi ulang K3',
+            pesan: `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`,
+            penerimaId: jadwal.karyawan.akunId,
+            penerimaEmail: jadwal.karyawan.email,
+          })
+        : []),
+    ]);
 
     return induksi;
   }
