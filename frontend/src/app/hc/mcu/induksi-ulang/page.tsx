@@ -49,9 +49,14 @@ type RekomFitMenunggu = {
 };
 
 export default function InduksiUlangPage() {
-  const { punyaPeran } = useMcu();
+  const { punyaPeran, profil, user } = useMcu();
   const bolehDaftarkan = punyaPeran('ADMIN_DEPT', 'HC');
   const adalahShe = punyaPeran('SHE');
+  // SHE juga karyawan: induksi ulang miliknya sendiri diproses SHE lain /
+  // Admin HC (backend juga menolak). Admin portal tetap boleh sebagai cadangan.
+  const adminPortal = ['ADMIN', 'SUPER_ADMIN', 'GRUP_LEADER_COMBEN'].includes(user.role);
+  const milikSendiri = (karyawanId: number) =>
+    !adminPortal && profil?.karyawan?.id === karyawanId;
 
   const [induksi, setInduksi] = useState<InduksiUlang[]>([]);
   const [menunggu, setMenunggu] = useState<RekomFitMenunggu[]>([]);
@@ -436,7 +441,15 @@ export default function InduksiUlangPage() {
 
                     <td>
                       <div className={styles.rowAksi}>
-                        {adalahShe && item.status !== 'SELESAI' ? (
+                        {adalahShe && item.status !== 'SELESAI' && milikSendiri(item.karyawan.id) ? (
+                          <span
+                            className={styles.badge}
+                            title="Induksi ulang Anda sendiri dijadwalkan dan diselesaikan oleh petugas SHE lain atau Admin HC"
+                          >
+                            Milik Anda - diproses SHE lain
+                          </span>
+                        ) : null}
+                        {adalahShe && item.status !== 'SELESAI' && !milikSendiri(item.karyawan.id) ? (
                           <>
                             <button
                               type="button"
@@ -465,7 +478,7 @@ export default function InduksiUlangPage() {
                           </>
                         ) : null}
 
-                        {(bolehDaftarkan || adalahShe) && item.status !== 'SELESAI' ? (
+                        {(bolehDaftarkan || (adalahShe && !milikSendiri(item.karyawan.id))) && item.status !== 'SELESAI' ? (
                           <button
                             type="button"
                             className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}

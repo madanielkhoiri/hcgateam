@@ -46,6 +46,8 @@ function buatService(overrides: {
   create?: jest.Mock;
   update?: jest.Mock;
   karyawan?: unknown;
+  /** Karyawan yang tertaut ke akun aktor (default: tidak tertaut). */
+  karyawanAkun?: unknown;
   karyawanUpdate?: jest.Mock;
   induksiUpdateDalamTx?: jest.Mock;
   karyawanUpdateDalamTx?: jest.Mock;
@@ -66,7 +68,13 @@ function buatService(overrides: {
       update,
     },
     karyawan: {
-      findUnique: jest.fn().mockResolvedValue('karyawan' in overrides ? overrides.karyawan : { id: 7, statusKerja: StatusKerja.DIRUMAHKAN }),
+      findUnique: jest.fn(({ where }: { where: { akunId?: number } }) =>
+        Promise.resolve(
+          where?.akunId !== undefined
+            ? overrides.karyawanAkun ?? null
+            : 'karyawan' in overrides ? overrides.karyawan : { id: 7, statusKerja: StatusKerja.DIRUMAHKAN },
+        ),
+      ),
       update: karyawanUpdate,
     },
     user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
@@ -167,6 +175,31 @@ describe('McuInduksiService.jadwalkan', () => {
         data: expect.objectContaining({ status: StatusInduksiUlang.TERJADWAL, sheId: 8 }),
       }),
     );
+  });
+});
+
+describe('McuInduksiService — SHE yang juga karyawan', () => {
+  it('SHE tidak dapat menjadwalkan induksi ulang miliknya sendiri', async () => {
+    const { service, update } = buatService({ karyawanAkun: { id: 7 } });
+
+    await expect(
+      service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE, 8)),
+    ).rejects.toThrow('milik Anda sendiri');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('SHE tidak dapat menyelesaikan induksi ulang miliknya sendiri', async () => {
+    const { service, karyawanService } = buatService({ karyawanAkun: { id: 7 } });
+
+    await expect(service.selesaikan(1, {} as any, aktor(UserRole.SHE, 8))).rejects.toThrow(ForbiddenException);
+    expect(karyawanService.perbaruiMasaBerlaku).not.toHaveBeenCalled();
+  });
+
+  it('SHE tetap dapat memproses induksi karyawan lain', async () => {
+    const { service, update } = buatService({ karyawanAkun: { id: 99 } });
+
+    await service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE, 8));
+    expect(update).toHaveBeenCalled();
   });
 });
 

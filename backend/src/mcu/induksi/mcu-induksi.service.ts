@@ -228,6 +228,9 @@ export class McuInduksiService {
     if (!this.akses.punyaPeran(aktor, UserRole.HC) && !this.akses.punyaPeran(aktor, UserRole.SHE)) {
       await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
     }
+    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT)) {
+      await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
+    }
 
     await this.prisma.induksiUlang.delete({ where: { id } });
     return { message: 'Pendaftaran induksi ulang berhasil dihapus' };
@@ -238,6 +241,7 @@ export class McuInduksiService {
     this.akses.wajibPeran(aktor, UserRole.SHE);
 
     const induksi = await this.detail(id);
+    await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
 
     if (induksi.status === StatusInduksiUlang.SELESAI) {
       throw new BadRequestException('Induksi ulang sudah selesai');
@@ -291,6 +295,7 @@ export class McuInduksiService {
     this.akses.wajibPeran(aktor, UserRole.SHE);
 
     const induksi = await this.detail(id);
+    await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
 
     if (induksi.status === StatusInduksiUlang.SELESAI) {
       throw new BadRequestException('Induksi ulang sudah selesai');

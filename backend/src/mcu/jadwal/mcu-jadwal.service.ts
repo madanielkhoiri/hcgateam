@@ -165,7 +165,7 @@ export class McuJadwalService {
     // client) supaya tidak bisa lihat jadwal karyawan lain dengan cara
     // mengganti parameter di URL.
     const karyawanIdEfektif =
-      aktor.role === UserRole.KARYAWAN
+      this.akses.hanyaMilikSendiri(aktor)
         ? (await this.akses.karyawanDariAkun(aktor))?.id ?? -1
         : filter.karyawanId;
     // Akun Klinik hanya melihat karyawan yang dijadwalkan di kliniknya.
@@ -230,7 +230,7 @@ export class McuJadwalService {
       throw new NotFoundException('Jadwal MCU tidak ditemukan');
     }
 
-    if (aktor.role === UserRole.KARYAWAN) {
+    if (this.akses.hanyaMilikSendiri(aktor)) {
       const karyawan = await this.akses.karyawanDariAkun(aktor);
 
       if (!karyawan || jadwal.karyawanId !== karyawan.id) {

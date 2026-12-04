@@ -87,6 +87,37 @@ export class McuAksesService {
     );
   }
 
+  /**
+   * True bila akun ini hanya boleh melihat data MCU miliknya sendiri pada
+   * daftar jadwal / follow up: Karyawan, dan juga petugas yang juga
+   * karyawan (mis. SHE) — role kerjanya tidak memberi akses lintas karyawan.
+   */
+  hanyaMilikSendiri(aktor: AktorMcu): boolean {
+    return !this.punyaPeran(
+      aktor,
+      UserRole.HC,
+      UserRole.ADMIN_DEPT,
+      UserRole.DOKTER,
+      UserRole.KLINIK,
+    );
+  }
+
+  /**
+   * Tolak petugas (SHE/Dokter/Admin Dept) memproses data MCU dirinya sendiri
+   * - konflik kepentingan. Admin HC/portal tetap boleh sebagai cadangan.
+   */
+  async wajibBukanMilikSendiri(aktor: AktorMcu, karyawanId: number, petugasLain: string) {
+    if (this.superAdmin(aktor)) {
+      return;
+    }
+    const karyawan = await this.karyawanDariAkun(aktor);
+    if (karyawan && karyawan.id === karyawanId) {
+      throw new ForbiddenException(
+        `Data MCU ini milik Anda sendiri sehingga tidak dapat Anda proses. Minta ${petugasLain} atau Admin HC untuk memprosesnya.`,
+      );
+    }
+  }
+
   /** Profil karyawan yang tertaut ke akun (untuk role Karyawan). */
   async karyawanDariAkun(aktor: AktorMcu) {
     return this.prisma.karyawan.findUnique({

@@ -37,6 +37,8 @@ function buatService(overrides: {
   rekomendasiUpdate?: jest.Mock;
   rekomendasiFindMany?: jest.Mock;
   rekomendasiCount?: jest.Mock;
+  /** Karyawan yang tertaut ke akun aktor (default: tidak tertaut). */
+  karyawanAkun?: unknown;
 } = {}) {
   const create = overrides.create ?? jest.fn(({ data }) => Promise.resolve({ id: 200, ...data }));
   const hasilMcuUpdate = overrides.hasilMcuUpdate ?? jest.fn().mockResolvedValue({});
@@ -60,6 +62,7 @@ function buatService(overrides: {
       count: rekomendasiCount,
     },
     user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
+    karyawan: { findUnique: jest.fn().mockResolvedValue(overrides.karyawanAkun ?? null) },
     departemen: { findMany: overrides.departemenFindMany ?? jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
       callback({
@@ -104,6 +107,15 @@ describe('McuRekomendasiService.submit', () => {
     await expect(
       service.submit(100, { status: StatusRekomendasi.FIT } as any, aktor(UserRole.HC)),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('Dokter yang juga karyawan tidak dapat me-review hasil MCU miliknya sendiri', async () => {
+    const { service, create } = buatService({ hasilMcu: hasilMcuFixture(), karyawanAkun: { id: 7 } });
+
+    await expect(
+      service.submit(100, { status: StatusRekomendasi.FIT, ...pdf } as any, aktor(UserRole.DOKTER, 9)),
+    ).rejects.toThrow('milik Anda sendiri');
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('melempar NotFoundException kalau hasil MCU tidak ada', async () => {

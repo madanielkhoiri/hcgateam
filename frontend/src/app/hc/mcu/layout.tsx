@@ -46,7 +46,14 @@ import styles from './mcu.module.css';
 type ItemMenuMcu = ModuleShellMenuItem & {
   peran: PeranMcu[];
   khususAdmin?: boolean;
+  /** Menu data MCU pribadi: juga tampil untuk SHE yang tertaut ke data karyawan. */
+  pribadi?: boolean;
 };
+
+// SHE hanya role kerja - orangnya tetap karyawan yang ikut MCU. Bila akunnya
+// tertaut ke data karyawan, menu pribadi tampil sebagai "... Saya" dan
+// server membatasi datanya ke milik sendiri (McuAksesService.hanyaMilikSendiri).
+const PERAN_PUNYA_MCU_PRIBADI: PeranMcu[] = ['SHE'];
 
 // Peran yang boleh lihat tiap menu — dicocokkan ke pengecekan role sungguhan
 // di backend (McuAksesService.wajibPeran per endpoint), BUKAN sekadar
@@ -59,10 +66,10 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', icon: <LayoutDashboard size={18} />, peran: ['HC'], khususAdmin: true },
   { label: 'Monitoring', href: '/hc/mcu/pantauan', initial: 'MO', icon: <Activity size={18} />, peran: ['HC'] },
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
-  { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'] },
-  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'] },
-  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'] },
-  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'] },
+  { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'], pribadi: true },
+  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'], pribadi: true },
+  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'], pribadi: true },
+  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
   { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE'] },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'] },
@@ -73,13 +80,20 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'] },
 ];
 
-function menuUntukPeran(peran: PeranMcu[], rolePortal: string): ModuleShellMenuItem[] {
+function menuUntukPeran(
+  peran: PeranMcu[],
+  rolePortal: string,
+  adaDataKaryawan = false,
+): ModuleShellMenuItem[] {
   const adminDashboard = rolePortal === 'ADMIN' || rolePortal === 'SUPER_ADMIN';
-  return MENU_MCU.filter(
-    (item) =>
-      (!item.khususAdmin || adminDashboard) &&
-      item.peran.some((p) => peran.includes(p)),
-  );
+  const mcuPribadi =
+    adaDataKaryawan && peran.some((p) => PERAN_PUNYA_MCU_PRIBADI.includes(p));
+  return MENU_MCU.flatMap((item) => {
+    if (item.khususAdmin && !adminDashboard) return [];
+    if (item.peran.some((p) => peran.includes(p))) return [item];
+    if (item.pribadi && mcuPribadi) return [{ ...item, label: `${item.label} Saya` }];
+    return [];
+  });
 }
 
 const API_URL =
@@ -185,7 +199,7 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
     if (!user || !profil || profil.peran.length === 0) return;
     const item = MENU_MCU.find((menu) => pathname === menu.href || pathname.startsWith(`${menu.href}/`));
     if (!item) return;
-    const diizinkan = menuUntukPeran(profil.peran, user.role).some((menu) => menu.href === item.href);
+    const diizinkan = menuUntukPeran(profil.peran, user.role, Boolean(profil.karyawan)).some((menu) => menu.href === item.href);
     if (!diizinkan) router.replace('/hc/mcu');
   }, [pathname, profil, user, router]);
 
@@ -194,7 +208,7 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
   }
 
   const peran = profil?.peran ?? [];
-  const menuMcu = menuUntukPeran(peran, user.role);
+  const menuMcu = menuUntukPeran(peran, user.role, Boolean(profil?.karyawan));
 
   const konteks: KonteksMcu = {
     user,

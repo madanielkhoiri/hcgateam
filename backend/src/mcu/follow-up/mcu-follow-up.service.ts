@@ -153,7 +153,7 @@ export class McuFollowUpService {
     // Karyawan biasa cuma boleh lihat FU miliknya sendiri — scoping WAJIB
     // dari sisi server (bukan percaya query param karyawanId dari client).
     const karyawanIdEfektif =
-      aktor.role === UserRole.KARYAWAN
+      this.akses.hanyaMilikSendiri(aktor)
         ? (await this.akses.karyawanDariAkun(aktor))?.id ?? -1
         : filter.karyawanId;
 
@@ -240,7 +240,7 @@ export class McuFollowUpService {
       throw new NotFoundException('Data Follow Up tidak ditemukan');
     }
 
-    if (aktor.role === UserRole.KARYAWAN) {
+    if (this.akses.hanyaMilikSendiri(aktor)) {
       const karyawan = await this.akses.karyawanDariAkun(aktor);
 
       if (!karyawan || followUp.karyawanId !== karyawan.id) {

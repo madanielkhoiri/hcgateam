@@ -48,8 +48,9 @@ const UKURAN_HALAMAN = 20;
 export default function FollowUpPage() {
   const { punyaPeran } = useMcu();
   const adalahHc = punyaPeran('HC');
-  const bolehPilihTanggal = punyaPeran('KARYAWAN', 'HC', 'ADMIN_DEPT');
-  const bolehUnggah = punyaPeran('KARYAWAN', 'HC', 'ADMIN_DEPT', 'KLINIK');
+  // SHE di sini = karyawan yang melihat FU miliknya sendiri (server membatasi).
+  const bolehPilihTanggal = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT');
+  const bolehUnggah = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT', 'KLINIK');
   const bolehBukaFile = punyaPeran('HC', 'DOKTER');
 
   const [daftar, setDaftar] = useState<FollowUp[]>([]);

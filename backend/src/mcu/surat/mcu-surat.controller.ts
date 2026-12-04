@@ -14,32 +14,40 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { StatusSuratPengantar } from '@prisma/client';
+import { StatusSuratPengantar, UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { TolakAkunKlinikGuard } from '../common/tolak-akun-klinik.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
 import { McuSuratService, TerbitkanSuratBatchDto } from './mcu-surat.service';
+import { McuAksesService } from '../common/mcu-akses.service';
 
 @Controller('mcu/surat-pengantar')
 @UseGuards(JwtAuthGuard, TolakAkunKlinikGuard)
 @RequireAccessKey('HC_MCU')
 export class McuSuratController {
-  constructor(private readonly service: McuSuratService) {}
+  constructor(
+    private readonly service: McuSuratService,
+    private readonly akses: McuAksesService,
+  ) {}
 
+  // Surat pengantar berisi data banyak karyawan: khusus Admin HC.
   @Get()
-  daftar(@Query('status') status?: StatusSuratPengantar) {
+  daftar(@Aktor() aktor: AktorMcu, @Query('status') status?: StatusSuratPengantar) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
     return this.service.daftar({ status });
   }
 
   @Get('menunggu-terbit')
-  jadwalMenungguSurat() {
+  jadwalMenungguSurat(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
     return this.service.jadwalMenungguSurat();
   }
 
   @Get(':id')
-  detail(@Param('id', ParseIntPipe) id: number) {
+  detail(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
     return this.service.detail(id);
   }
 
@@ -49,7 +57,8 @@ export class McuSuratController {
   }
 
   @Post(':id/cetak-ulang')
-  cetakUlang(@Param('id', ParseIntPipe) id: number) {
+  cetakUlang(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
     return this.service.cetakUlang(id);
   }
 

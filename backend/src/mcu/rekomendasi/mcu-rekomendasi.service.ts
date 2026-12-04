@@ -292,6 +292,7 @@ export class McuRekomendasiService {
     if (!hasil) {
       throw new NotFoundException('Hasil MCU tidak ditemukan');
     }
+    await this.akses.wajibBukanMilikSendiri(aktor, hasil.jadwalMcu.karyawanId, 'Dokter lain');
 
     if (!dto.filePdfRekomendasi) {
       throw new BadRequestException(
@@ -438,11 +439,13 @@ export class McuRekomendasiService {
       include: {
         followUp: { include: { _count: { select: { hasilFollowUp: true } } } },
         induksiUlang: { select: { id: true } },
+        hasilMcu: { select: { jadwalMcu: { select: { karyawanId: true } } } },
       },
     });
     if (!rekomendasi) {
       throw new NotFoundException('Rekomendasi tidak ditemukan');
     }
+    await this.akses.wajibBukanMilikSendiri(aktor, rekomendasi.hasilMcu.jadwalMcu.karyawanId, 'Dokter lain');
 
     const lebihBaru = await this.prisma.rekomendasiMcu.count({
       where: { hasilMcuId: rekomendasi.hasilMcuId, siklusKe: { gt: rekomendasi.siklusKe } },
