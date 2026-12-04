@@ -11,6 +11,7 @@ import {
   AlarmClock,
   ArrowLeft,
   CalendarCheck,
+  ClipboardCheck,
   Download,
   FileUp,
   Repeat2,
@@ -52,6 +53,7 @@ export default function FollowUpPage() {
   const bolehPilihTanggal = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT');
   const bolehUnggah = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT', 'KLINIK');
   const bolehBukaFile = punyaPeran('HC', 'DOKTER');
+  const adalahDokter = punyaPeran('DOKTER');
 
   const [daftar, setDaftar] = useState<FollowUp[]>([]);
   const [klinik, setKlinik] = useState<Klinik[]>([]);
@@ -361,7 +363,7 @@ export default function FollowUpPage() {
             <option value="">Semua Status</option>
             <option value="MENUNGGU_TANGGAL">Menunggu Tanggal</option>
             <option value="TERJADWAL">Terjadwal</option>
-            <option value="TERLAKSANA">Terlaksana</option>
+            <option value="TERLAKSANA">Menunggu Review Dokter</option>
             <option value="TERLAMBAT_RESCHEDULE">
               Terlambat - Jadwal Ulang
             </option>
@@ -567,6 +569,17 @@ export default function FollowUpPage() {
                               <AlarmClock size={12} />
                               Reminder
                             </button>
+                          ) : null}
+
+                          {adalahDokter && item.status === 'TERLAKSANA' ? (
+                            <Link
+                              href="/hc/mcu/rekomendasi"
+                              className={`${styles.tombol} ${styles.tombolKecil}`}
+                              title="Tentukan FIT atau Follow Up lagi dari hasil FU ini (Antrean Review Ulang Hasil Follow Up)"
+                            >
+                              <ClipboardCheck size={12} />
+                              Review
+                            </Link>
                           ) : null}
 
                           {bolehBukaFile && hasilTerakhir ? (

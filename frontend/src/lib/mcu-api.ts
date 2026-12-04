@@ -588,7 +588,8 @@ export const LABEL_STATUS: Record<string, string> = {
   FOLLOW_UP: 'Follow Up',
   MENUNGGU_TANGGAL: 'Menunggu Tanggal',
   TERJADWAL: 'Terjadwal',
-  TERLAKSANA: 'Terlaksana',
+  // FU sudah dilaksanakan & hasilnya diupload; menunggu Dokter memutuskan FIT / FU lagi.
+  TERLAKSANA: 'Menunggu Review Dokter',
   TERLAMBAT_RESCHEDULE: 'Terlambat - Jadwal Ulang',
   AKTIF: 'Aktif',
   DIRUMAHKAN: 'Dirumahkan',
@@ -626,7 +627,6 @@ export function nadaStatus(nilai: string | null | undefined): string {
     case 'TERKIRIM':
     case 'AKTIF':
     case 'FIT_SAKIT':
-    case 'TERLAKSANA':
       return 'sukses';
     case 'FOLLOW_UP':
     case 'TERLAMBAT_RESCHEDULE':
@@ -641,6 +641,7 @@ export function nadaStatus(nilai: string | null | undefined): string {
       return 'peringatan';
     case 'DIREVIEW':
     case 'TERJADWAL':
+    case 'TERLAKSANA':
       return 'info';
     default:
       return 'netral';
