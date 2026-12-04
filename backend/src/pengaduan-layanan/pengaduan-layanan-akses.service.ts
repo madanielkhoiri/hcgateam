@@ -26,8 +26,22 @@ const ROLE_BOLEH_LIHAT_ADUAN: UserRole[] = [
 
 const PESAN_TOLAK = 'Rekap performa hanya dapat diakses Admin dan Section Head';
 
+/** Akun eksternal (klinik provider MCU) bukan karyawan - tidak mengisi aduan layanan. */
+const ROLE_TIDAK_BOLEH_MENGADU: UserRole[] = [UserRole.KLINIK];
+export const PESAN_TOLAK_MENGADU = 'Akun klinik tidak dapat membuat aduan layanan';
+
 @Injectable()
 export class PengaduanLayananAksesService {
+  bolehMengadu(role: UserRole): boolean {
+    return !ROLE_TIDAK_BOLEH_MENGADU.includes(role);
+  }
+
+  wajibBolehMengadu(role: UserRole): void {
+    if (!this.bolehMengadu(role)) {
+      throw new ForbiddenException(PESAN_TOLAK_MENGADU);
+    }
+  }
+
   wajibBolehLihatRekap(role: UserRole): void {
     if (!ROLE_BOLEH_LIHAT_REKAP.includes(role)) {
       throw new ForbiddenException(PESAN_TOLAK);

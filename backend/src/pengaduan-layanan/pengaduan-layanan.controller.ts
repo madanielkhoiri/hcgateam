@@ -9,6 +9,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Delete,
   Get,
   Param,
@@ -29,7 +30,10 @@ import { extname } from 'path';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreatePengaduanLayananDto } from './dto/create-pengaduan-layanan.dto';
 import { UbahStatusPengaduanLayananDto } from './dto/ubah-status-pengaduan-layanan.dto';
-import { PengaduanLayananAksesService } from './pengaduan-layanan-akses.service';
+import {
+  PESAN_TOLAK_MENGADU,
+  PengaduanLayananAksesService,
+} from './pengaduan-layanan-akses.service';
 import { PengaduanLayananService } from './pengaduan-layanan.service';
 
 type AuthRequest = {
@@ -104,6 +108,11 @@ export class PengaduanLayananController {
         },
       }),
       fileFilter: (req, file, callback) => {
+        // Tolak sebelum foto tersimpan ke disk (guard JWT sudah jalan).
+        if ((req as unknown as AuthRequest).user?.role === UserRole.KLINIK) {
+          return callback(new ForbiddenException(PESAN_TOLAK_MENGADU), false);
+        }
+
         const tipeDiizinkan = ['image/jpeg', 'image/png', 'image/webp'];
 
         if (!tipeDiizinkan.includes(file.mimetype)) {
@@ -132,6 +141,8 @@ export class PengaduanLayananController {
     @Body('jenisLaporan') jenisLaporan: string | undefined,
     @UploadedFiles() foto?: Express.Multer.File[],
   ) {
+    this.akses.wajibBolehMengadu(request.user.role);
+
     const dto: CreatePengaduanLayananDto = {
       divisi: validasiDivisi(divisiRaw),
       rating: validasiRating(ratingRaw),

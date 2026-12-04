@@ -45,3 +45,18 @@ describe('PengaduanLayananAksesService', () => {
     expect(() => akses.wajibBolehKelolaStatus(role)).toThrow(ForbiddenException);
   });
 });
+
+describe('PengaduanLayananAksesService - akun klinik tidak mengisi aduan layanan', () => {
+  const akses = new PengaduanLayananAksesService();
+
+  it('menolak role KLINIK', () => {
+    expect(akses.bolehMengadu(UserRole.KLINIK)).toBe(false);
+    expect(() => akses.wajibBolehMengadu(UserRole.KLINIK)).toThrow(ForbiddenException);
+  });
+
+  it('karyawan & peran lain tetap boleh', () => {
+    for (const role of [UserRole.KARYAWAN, UserRole.ADMIN, UserRole.SHE, UserRole.DOKTER, UserRole.KORLAP]) {
+      expect(() => akses.wajibBolehMengadu(role)).not.toThrow();
+    }
+  });
+});
