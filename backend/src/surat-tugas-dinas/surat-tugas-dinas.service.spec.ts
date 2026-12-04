@@ -736,3 +736,40 @@ describe('SuratTugasDinasService.daftar — pencarian (cari)', () => {
     );
   });
 });
+
+describe('SuratTugasDinasService.hapus — lindungi pengajuan yang sudah ditransfer', () => {
+  function buatUntukHapus(jumlahPengajuanDitransfer: number) {
+    const hapus = jest.fn().mockResolvedValue({});
+    const prisma = {
+      suratTugasDinas: {
+        findUnique: jest.fn().mockResolvedValue({ ...buatSurat({ dibuatOlehId: 1 }), denganAkomodasi: true }),
+        count: jest.fn().mockResolvedValue(0),
+        delete: hapus,
+      },
+      pengajuan: { count: jest.fn().mockResolvedValue(jumlahPengajuanDitransfer) },
+    } as unknown as PrismaService;
+    const service = new SuratTugasDinasService(
+      prisma,
+      {} as SuratTugasDinasPdfService,
+      {} as WhatsappService,
+    );
+    return { service, hapus, prisma };
+  }
+
+  it('menolak hapus STD yang sudah dipakai pengajuan menunggu transfer/selesai', async () => {
+    const { service, hapus, prisma } = buatUntukHapus(1);
+
+    await expect(service.hapus(1, ADMIN)).rejects.toThrow('sedang/sudah ditransfer FA');
+    expect(hapus).not.toHaveBeenCalled();
+    expect(prisma.pengajuan.count).toHaveBeenCalledWith({
+      where: { suratTugasId: 1, statusPengajuan: { in: ['MENUNGGU_TRANSFER', 'SELESAI'] } },
+    });
+  });
+
+  it('mengizinkan hapus STD yang belum dipakai pengajuan yang ditransfer', async () => {
+    const { service, hapus } = buatUntukHapus(0);
+
+    await expect(service.hapus(1, ADMIN)).resolves.toEqual({ message: 'Surat tugas berhasil dihapus' });
+    expect(hapus).toHaveBeenCalledWith({ where: { id: 1 } });
+  });
+});

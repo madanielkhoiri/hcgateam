@@ -509,6 +509,16 @@ export class SuratTugasDinasService {
       const terkait = await this.prisma.suratTugasDinas.count({ where: { suratTugasAsalId: id } });
       if (terkait > 0) throw new BadRequestException('STD tidak dapat dihapus karena sudah digunakan oleh STD Akomodasi');
     }
+    // Pengajuan dana ikut terhapus (cascade) bila STD dihapus - jangan sampai
+    // pengajuan yang sudah ditransfer FA hilang sementara saldonya tertinggal.
+    const pengajuanDitransfer = await this.prisma.pengajuan.count({
+      where: { suratTugasId: id, statusPengajuan: { in: ['MENUNGGU_TRANSFER', 'SELESAI'] } },
+    });
+    if (pengajuanDitransfer > 0) {
+      throw new BadRequestException(
+        'STD tidak dapat dihapus karena sudah dipakai pengajuan dana yang sedang/sudah ditransfer FA',
+      );
+    }
     await this.prisma.suratTugasDinas.delete({ where: { id } });
     return { message: 'Surat tugas berhasil dihapus' };
   }

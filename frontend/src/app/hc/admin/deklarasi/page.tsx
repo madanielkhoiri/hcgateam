@@ -123,8 +123,7 @@ function HalamanAdminDeklarasiKonten() {
  return (
  role === "SUPER_ADMIN" ||
  role === "ADMIN" ||
- role === "FA" ||
- role === "HC"
+ role === "FA"
  );
  };
 

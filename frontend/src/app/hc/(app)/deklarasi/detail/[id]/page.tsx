@@ -162,9 +162,8 @@ export default function HalamanDetailDeklarasi() {
  const apakahAdminFa =
    penggunaLogin?.role === "SUPER_ADMIN" ||
    penggunaLogin?.role === "ADMIN" ||
-   penggunaLogin?.role === "HC" ||
    penggunaLogin?.role === "FA";
- const tahapHc = ["SUPER_ADMIN", "ADMIN", "HC"].includes(penggunaLogin?.role || "");
+ const tahapHc = ["SUPER_ADMIN", "ADMIN"].includes(penggunaLogin?.role || "");
  const tahapFa = penggunaLogin?.role === "FA";
 
  // Backend hanya mengizinkan edit deklarasi / hapus nota saat DRAFT atau DITOLAK.

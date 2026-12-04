@@ -546,7 +546,7 @@ describe('PengajuanService — aturan status (perbaikan celah)', () => {
     const { service } = buatService({ pengajuan: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
 
     await expect(
-      service.updateStatusPengajuan(1, { status_pengajuan: 'SELESAI' } as any, aktor(UserRole.HC)),
+      service.updateStatusPengajuan(1, { status_pengajuan: 'SELESAI' } as any, aktor(UserRole.SUPER_ADMIN)),
     ).rejects.toThrow('upload bukti transfer');
   });
 

@@ -10,10 +10,11 @@
 import { ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 
+// Tahap "persetujuan HC" dilakukan Admin HC (SUPER_ADMIN) / Admin - role HC
+// biasa bukan penyetuju Deklarasi Dinas.
 export const ROLE_PENYETUJU_DEKLARASI: UserRole[] = [
   UserRole.ADMIN,
   UserRole.SUPER_ADMIN,
-  UserRole.HC,
   UserRole.GRUP_LEADER_RND,
   UserRole.SECTION_HEAD,
   UserRole.FA,

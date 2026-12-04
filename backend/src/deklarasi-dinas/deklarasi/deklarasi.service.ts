@@ -169,7 +169,6 @@ export class DeklarasiService {
     const roleDiizinkan: UserRole[] = [
       UserRole.ADMIN,
       UserRole.SUPER_ADMIN,
-      UserRole.HC,
       UserRole.FA,
     ];
 
@@ -496,10 +495,10 @@ export class DeklarasiService {
     }
 
     const role = aktor.role;
+    // Tahap HC = Admin HC (SUPER_ADMIN) atau Admin.
     const bolehTahapHc =
       role === UserRole.ADMIN ||
-      role === UserRole.SUPER_ADMIN ||
-      role === UserRole.HC;
+      role === UserRole.SUPER_ADMIN;
     const bolehTahapFa = role === UserRole.FA;
 
     if (data.status === 'DIVERIFIKASI') {
