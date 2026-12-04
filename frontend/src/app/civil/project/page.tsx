@@ -358,15 +358,28 @@ export default function CivilProjectDashboardPage() {
           )}
 
           <ul className={styles.notifList}>
-            {ringkasan?.aktivitasTerbaru.map((item, index) => (
-              <li key={index}>
-                <span className={styles.notifDot} />
-                <div>
-                  <p>{item.pesan}</p>
-                  <small>{formatWaktuRelatif(item.waktu)}</small>
-                </div>
-              </li>
-            ))}
+            {ringkasan?.aktivitasTerbaru.map((item, index) => {
+              const isi = (
+                <>
+                  <span className={`${styles.notifDot} ${styles[`notif${item.jenis ?? "TENDER"}`] ?? ""}`} />
+                  <div>
+                    <p>{item.pesan}</p>
+                    <small>{formatWaktuRelatif(item.waktu)}</small>
+                  </div>
+                </>
+              );
+              return (
+                <li key={index}>
+                  {item.href ? (
+                    <Link href={item.href} className={styles.notifLink}>
+                      {isi}
+                    </Link>
+                  ) : (
+                    isi
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>

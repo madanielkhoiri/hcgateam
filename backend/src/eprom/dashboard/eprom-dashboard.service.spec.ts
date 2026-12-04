@@ -4,6 +4,8 @@ import { EpromProgressService } from '../progress/eprom-progress.service';
 import { EpromDashboardService } from './eprom-dashboard.service';
 
 function buatService(overrides: {
+  approvalTerbaru?: Record<string, unknown[]>;
+  perpanjanganTerbaru?: unknown[];
   project?: unknown[];
   tenderAktifCount?: number;
   kontrakCount?: number;
@@ -25,7 +27,12 @@ function buatService(overrides: {
     return () => Promise.resolve(pendingCounts[i++] ?? 0);
   })();
 
-  const modelPendingCount = { count: jest.fn().mockImplementation(countJenisPending) };
+  const hitungPending = jest.fn().mockImplementation(countJenisPending);
+  const approvalTerbaru = overrides.approvalTerbaru ?? {};
+  const modelApproval = (nama: string) => ({
+    count: hitungPending,
+    findMany: jest.fn().mockResolvedValue(approvalTerbaru[nama] ?? []),
+  });
 
   const opnameFindFirstQueue = [...(overrides.opnameTerakhir ?? daftarProject.map(() => null))];
   const opnameFindFirst = jest.fn().mockImplementation(() => Promise.resolve(opnameFindFirstQueue.shift() ?? null));
@@ -46,20 +53,21 @@ function buatService(overrides: {
     vendor: { count: jest.fn().mockResolvedValue(overrides.legalitasBelumLengkap ?? 0) },
     tenderUndangan: { findMany: jest.fn().mockResolvedValue(overrides.undanganAktif ?? []) },
     tenderSPH: { findMany: jest.fn().mockResolvedValue(overrides.sphFinal ?? []) },
-    shopDrawing: modelPendingCount,
-    materialApproval: modelPendingCount,
-    metodePekerjaan: modelPendingCount,
-    sertifikasiPekerjaan: modelPendingCount,
-    peralatanList: modelPendingCount,
-    checklistKonstruksi: modelPendingCount,
-    iBPR: modelPendingCount,
-    jSA: modelPendingCount,
-    opnamePekerjaan: { count: modelPendingCount.count, findFirst: opnameFindFirst },
-    asBuildDrawing: modelPendingCount,
-    komisioning: modelPendingCount,
-    serahTerima: modelPendingCount,
-    masaPemeliharaanChecklist: modelPendingCount,
-    bASerahTerima: modelPendingCount,
+    shopDrawing: modelApproval('shopDrawing'),
+    materialApproval: modelApproval('materialApproval'),
+    metodePekerjaan: modelApproval('metodePekerjaan'),
+    sertifikasiPekerjaan: modelApproval('sertifikasiPekerjaan'),
+    peralatanList: modelApproval('peralatanList'),
+    checklistKonstruksi: modelApproval('checklistKonstruksi'),
+    iBPR: modelApproval('iBPR'),
+    jSA: modelApproval('jSA'),
+    opnamePekerjaan: { ...modelApproval('opnamePekerjaan'), findFirst: opnameFindFirst },
+    kontrakPerpanjangan: { findMany: jest.fn().mockResolvedValue(overrides.perpanjanganTerbaru ?? []) },
+    asBuildDrawing: modelApproval('asBuildDrawing'),
+    komisioning: modelApproval('komisioning'),
+    serahTerima: modelApproval('serahTerima'),
+    masaPemeliharaanChecklist: modelApproval('masaPemeliharaanChecklist'),
+    bASerahTerima: modelApproval('bASerahTerima'),
   } as unknown as PrismaService;
 
   const progresFisikQueue = [...(overrides.progresFisik ?? daftarProject.map(() => null))];
@@ -167,5 +175,43 @@ describe('EpromDashboardService.ringkasan — aktivitasTerbaru', () => {
 
     expect(hasil.aktivitasTerbaru[0].pesan).toBe('Kontrak K-001 dibuat');
     expect(hasil.aktivitasTerbaru[1].pesan).toBe('Tender baru dibuat: Tender Lama');
+  });
+});
+
+describe('EpromDashboardService.ringkasan — notifikasi approval & perpanjangan', () => {
+  it('menampilkan dokumen diajukan/disetujui/ditolak beserta project & tautan, urut terbaru', async () => {
+    const { service } = buatService({
+      tenderTerbaru: [{ namaTender: 'Tender Lama', createdAt: new Date('2026-01-01') }],
+      approvalTerbaru: {
+        shopDrawing: [
+          { id: 1, status: 'PENDING', updatedAt: new Date('2026-03-03'), projectId: 7, namaPekerjaan: 'Pondasi', project: { namaProject: 'IPAL' } },
+        ],
+        opnamePekerjaan: [
+          { id: 2, status: 'APPROVED', updatedAt: new Date('2026-03-02'), projectId: 7, project: { namaProject: 'IPAL' } },
+        ],
+        jSA: [
+          { id: 3, status: 'REJECTED', updatedAt: new Date('2026-03-01'), projectId: 8, namaPekerjaan: 'Galian', project: { namaProject: 'Sport Hall' } },
+        ],
+      },
+      perpanjanganTerbaru: [
+        { urutan: 1, tanggalSelesaiBaru: new Date('2026-12-31T00:00:00Z'), createdAt: new Date('2026-03-04'), kontrak: { nomorKontrak: 'K-9' } },
+      ],
+    });
+
+    const hasil = await service.ringkasan();
+    const [perpanjangan, diajukan, disetujui, ditolak, tender] = hasil.aktivitasTerbaru;
+
+    expect(perpanjangan).toEqual(expect.objectContaining({ jenis: 'PERPANJANGAN', href: '/civil/project/kontrak' }));
+    expect(perpanjangan.pesan).toContain('Kontrak K-9 diperpanjang (ke-1)');
+    expect(diajukan).toEqual(
+      expect.objectContaining({ pesan: 'Shop Drawing diajukan, menunggu approval: Pondasi · IPAL', jenis: 'DIAJUKAN', href: '/civil/project/engineer/7' }),
+    );
+    expect(disetujui).toEqual(
+      expect.objectContaining({ pesan: 'Opname Pekerjaan disetujui: IPAL', jenis: 'DISETUJUI', href: '/civil/project/financial/7' }),
+    );
+    expect(ditolak).toEqual(
+      expect.objectContaining({ pesan: 'JSA ditolak: Galian · Sport Hall', jenis: 'DITOLAK', href: '/civil/project/konstruksi/8' }),
+    );
+    expect(tender.jenis).toBe('TENDER');
   });
 });

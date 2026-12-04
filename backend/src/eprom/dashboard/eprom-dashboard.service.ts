@@ -11,10 +11,38 @@ import { EpromProgressService } from '../progress/eprom-progress.service';
 const PENDING = StatusApprovalEprom.PENDING;
 const APPROVED = StatusApprovalEprom.APPROVED;
 
+export type JenisAktivitas = 'TENDER' | 'KONTRAK' | 'PERPANJANGAN' | 'DIAJUKAN' | 'DISETUJUI' | 'DITOLAK';
+
 type AktivitasTerbaru = {
   pesan: string;
   waktu: Date;
+  jenis: JenisAktivitas;
+  href?: string;
 };
+
+/**
+ * Dokumen project yang melalui approval. Setiap perubahan status
+ * (diajukan/disetujui/ditolak) tampil di Notifikasi Terbaru dashboard.
+ */
+const SUMBER_APPROVAL = [
+  { model: 'shopDrawing', label: 'Shop Drawing', judul: 'namaPekerjaan', area: 'engineer' },
+  { model: 'materialApproval', label: 'Material Approval', judul: 'namaMaterial', area: 'engineer' },
+  { model: 'metodePekerjaan', label: 'Metode Pekerjaan', judul: 'namaMetode', area: 'engineer' },
+  { model: 'sertifikasiPekerjaan', label: 'Sertifikasi Pekerjaan', judul: null, area: 'engineer' },
+  { model: 'peralatanList', label: 'List Peralatan', judul: null, area: 'engineer' },
+  { model: 'checklistKonstruksi', label: 'Checklist Konstruksi', judul: 'namaTahap', area: 'konstruksi' },
+  { model: 'iBPR', label: 'IBPR', judul: null, area: 'konstruksi' },
+  { model: 'jSA', label: 'JSA', judul: 'namaPekerjaan', area: 'konstruksi' },
+  { model: 'opnamePekerjaan', label: 'Opname Pekerjaan', judul: null, area: 'financial' },
+  { model: 'asBuildDrawing', label: 'As Build Drawing', judul: null, area: 'closing' },
+  { model: 'komisioning', label: 'Komisioning', judul: null, area: 'closing' },
+  { model: 'serahTerima', label: 'Serah Terima', judul: null, area: 'closing' },
+  { model: 'masaPemeliharaanChecklist', label: 'Masa Pemeliharaan', judul: null, area: 'closing' },
+  { model: 'bASerahTerima', label: 'BA Serah Terima', judul: null, area: 'closing' },
+] as const;
+
+const JUMLAH_NOTIFIKASI = 12;
+const AMBIL_PER_SUMBER = 6;
 
 @Injectable()
 export class EpromDashboardService {
@@ -156,14 +184,20 @@ export class EpromDashboardService {
       ...tenderTerbaru.map((t) => ({
         pesan: `Tender baru dibuat: ${t.namaTender}`,
         waktu: t.createdAt,
+        jenis: 'TENDER' as const,
+        href: '/civil/project/tender',
       })),
       ...kontrakTerbaru.map((k) => ({
         pesan: `Kontrak ${k.nomorKontrak} dibuat`,
         waktu: k.createdAt,
+        jenis: 'KONTRAK' as const,
+        href: '/civil/project/kontrak',
       })),
+      ...(await this.aktivitasApproval()),
+      ...(await this.aktivitasPerpanjangan()),
     ]
       .sort((a, b) => b.waktu.getTime() - a.waktu.getTime())
-      .slice(0, 6);
+      .slice(0, JUMLAH_NOTIFIKASI);
 
     return {
       totalProject,
@@ -178,5 +212,63 @@ export class EpromDashboardService {
       progressTrend,
       aktivitasTerbaru: aktivitas,
     };
+  }
+
+  /** Dokumen terbaru tiap jenis approval: diajukan / disetujui / ditolak. */
+  private async aktivitasApproval(): Promise<AktivitasTerbaru[]> {
+    const hasil = await Promise.all(
+      SUMBER_APPROVAL.map(async (sumber) => {
+        // Semua model approval berbagi kolom status/createdAt/updatedAt/project.
+        const delegate = this.prisma[sumber.model] as unknown as {
+          findMany: (args: unknown) => Promise<
+            { id: number; status: StatusApprovalEprom; updatedAt: Date; projectId: number; project: { namaProject: string } | null; [kolom: string]: unknown }[]
+          >;
+        };
+        const baris = await delegate.findMany({
+          orderBy: { updatedAt: 'desc' },
+          take: AMBIL_PER_SUMBER,
+          select: {
+            id: true,
+            status: true,
+            updatedAt: true,
+            projectId: true,
+            project: { select: { namaProject: true } },
+            ...(sumber.judul ? { [sumber.judul]: true } : {}),
+          },
+        });
+        return baris.map((item): AktivitasTerbaru => {
+          const judul = sumber.judul ? String(item[sumber.judul] ?? '').trim() : '';
+          const keterangan = [judul, item.project?.namaProject].filter(Boolean).join(' · ');
+          const aksi =
+            item.status === APPROVED
+              ? { kata: 'disetujui', jenis: 'DISETUJUI' as const }
+              : item.status === StatusApprovalEprom.REJECTED
+                ? { kata: 'ditolak', jenis: 'DITOLAK' as const }
+                : { kata: 'diajukan, menunggu approval', jenis: 'DIAJUKAN' as const };
+          return {
+            pesan: `${sumber.label} ${aksi.kata}${keterangan ? `: ${keterangan}` : ''}`,
+            waktu: item.updatedAt,
+            jenis: aksi.jenis,
+            href: `/civil/project/${sumber.area}/${item.projectId}`,
+          };
+        });
+      }),
+    );
+    return hasil.flat();
+  }
+
+  private async aktivitasPerpanjangan(): Promise<AktivitasTerbaru[]> {
+    const daftar = await this.prisma.kontrakPerpanjangan.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: AMBIL_PER_SUMBER,
+      select: { urutan: true, tanggalSelesaiBaru: true, createdAt: true, kontrak: { select: { nomorKontrak: true } } },
+    });
+    const format = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    return daftar.map((p) => ({
+      pesan: `Kontrak ${p.kontrak.nomorKontrak} diperpanjang (ke-${p.urutan}) s/d ${format.format(p.tanggalSelesaiBaru)}`,
+      waktu: p.createdAt,
+      jenis: 'PERPANJANGAN' as const,
+      href: '/civil/project/kontrak',
+    }));
   }
 }

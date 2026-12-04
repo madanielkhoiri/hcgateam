@@ -284,7 +284,12 @@ export type DashboardRingkasanEprom = {
     namaProject: string;
     data: { bulan: string; week?: string; planned: number; actual: number; deviasi: number }[];
   }[];
-  aktivitasTerbaru: { pesan: string; waktu: string }[];
+  aktivitasTerbaru: {
+    pesan: string;
+    waktu: string;
+    jenis?: 'TENDER' | 'KONTRAK' | 'PERPANJANGAN' | 'DIAJUKAN' | 'DISETUJUI' | 'DITOLAK';
+    href?: string;
+  }[];
 };
 
 export type DocumentFolder = {
