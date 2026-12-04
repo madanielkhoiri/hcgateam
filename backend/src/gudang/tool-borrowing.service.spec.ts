@@ -158,3 +158,80 @@ describe('ToolBorrowingService — Helper GA', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 });
+
+describe('ToolBorrowingService — CRUD Master Alat & Karyawan', () => {
+  const admin = { id: 1, role: UserRole.ADMIN, nama: 'Admin' };
+  const alat = { id: 9, owner: 'GA', code: 'GRG-01', name: 'MESIN GERGAJI', status: 'AVAILABLE', inspectionType: null, isActive: true };
+
+  function setup(o: { tool?: unknown; bentrok?: unknown; employee?: unknown; pinjamAktif?: number } = {}) {
+    const prisma = {
+      toolAsset: {
+        findUnique: jest.fn().mockImplementation(({ where }) =>
+          Promise.resolve(where.owner_code ? (o.bentrok ?? null) : (o.tool ?? { ...alat, _count: { loans: 0 } })),
+        ),
+        update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...alat, ...data })),
+        delete: jest.fn().mockResolvedValue({}),
+      },
+      toolBorrowEmployee: {
+        findUnique: jest.fn().mockResolvedValue(
+          o.employee ?? { id: 5, nrp: '777', name: 'LAMA', isActive: true, _count: { borrowings: 0, returns: 0 } },
+        ),
+        update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 5, nrp: '777', name: 'LAMA', isActive: true, ...data })),
+        delete: jest.fn().mockResolvedValue({}),
+      },
+      toolLoan: { count: jest.fn().mockResolvedValue(o.pinjamAktif ?? 0) },
+    };
+    const access = { wajibGudang: jest.fn() };
+    return { service: new ToolBorrowingService(prisma as never, access as never), prisma };
+  }
+
+  it('edit alat: nama, kode, status Rusak -> Tersedia', async () => {
+    const { service, prisma } = setup({ tool: { ...alat, status: 'DAMAGED' } });
+    await service.updateTool(admin, 9, { code: 'grg-02', name: 'gergaji besar', status: 'AVAILABLE' });
+    expect(prisma.toolAsset.update).toHaveBeenCalledWith({
+      where: { id: 9 },
+      data: { owner: 'GA', code: 'GRG-02', name: 'GERGAJI BESAR', status: 'AVAILABLE' },
+    });
+  });
+
+  it('edit alat: kode bentrok ditolak, status alat dipinjam tidak bisa diubah manual', async () => {
+    const a = setup({ bentrok: { id: 3, isActive: true } });
+    await expect(a.service.updateTool(admin, 9, { code: 'X-1' })).rejects.toThrow('sudah terdaftar');
+    const b = setup({ tool: { ...alat, status: 'BORROWED' } });
+    await expect(b.service.updateTool(admin, 9, { status: 'AVAILABLE' })).rejects.toThrow('sedang dipinjam');
+  });
+
+  it('hapus alat: dipinjam ditolak, punya riwayat dinonaktifkan, tanpa riwayat dihapus permanen', async () => {
+    const a = setup({ tool: { ...alat, status: 'BORROWED', _count: { loans: 1 } } });
+    await expect(a.service.deleteTool(admin, 9)).rejects.toThrow('sedang dipinjam');
+    const b = setup({ tool: { ...alat, _count: { loans: 4 } } });
+    expect((await b.service.deleteTool(admin, 9)).permanen).toBe(false);
+    expect(b.prisma.toolAsset.update).toHaveBeenCalledWith({ where: { id: 9 }, data: { isActive: false } });
+    const c = setup();
+    expect((await c.service.deleteTool(admin, 9)).permanen).toBe(true);
+    expect(c.prisma.toolAsset.delete).toHaveBeenCalled();
+  });
+
+  it('edit karyawan: nama berubah menandai QR harus dicetak ulang; nonaktif ditolak bila masih meminjam', async () => {
+    const a = setup();
+    const hasil = await a.service.updateEmployee(admin, 5, { name: 'baru' });
+    expect(hasil.qrBerubah).toBe(true);
+    const b = setup({ pinjamAktif: 2 });
+    await expect(b.service.updateEmployee(admin, 5, { isActive: false })).rejects.toThrow('masih meminjam');
+  });
+
+  it('hapus karyawan: punya riwayat ditolak, tanpa riwayat dihapus', async () => {
+    const a = setup({ employee: { id: 5, nrp: '777', name: 'X', _count: { borrowings: 1, returns: 0 } } });
+    await expect(a.service.deleteEmployee(admin, 5)).rejects.toThrow('Nonaktifkan');
+    const b = setup();
+    await b.service.deleteEmployee(admin, 5);
+    expect(b.prisma.toolBorrowEmployee.delete).toHaveBeenCalledWith({ where: { id: 5 } });
+  });
+
+  it('bukan Admin tidak bisa edit/hapus', async () => {
+    const { service } = setup();
+    const gudang = { id: 2, role: UserRole.GUDANG };
+    await expect(service.deleteTool(gudang as never, 9)).rejects.toThrow('Admin');
+    await expect(service.updateEmployee(gudang as never, 5, { name: 'x' })).rejects.toThrow('Admin');
+  });
+});

@@ -11,6 +11,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Param,
@@ -81,6 +82,22 @@ export class GudangController {
   @UseGuards(JwtAuthGuard)
   createToolEmployee(@Req() req: any, @Body() body: { nrp?: string; name?: string }) {
     return this.tools.createEmployee(req.user, body);
+  }
+
+  @Patch('tool-borrowing/employees/:id')
+  @UseGuards(JwtAuthGuard)
+  updateToolEmployee(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { name?: string; isActive?: boolean },
+  ) {
+    return this.tools.updateEmployee(req.user, id, body);
+  }
+
+  @Delete('tool-borrowing/employees/:id')
+  @UseGuards(JwtAuthGuard)
+  deleteToolEmployee(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.tools.deleteEmployee(req.user, id);
   }
 
   @Post('tool-borrowing/employees/:id/account')
@@ -157,12 +174,18 @@ export class GudangController {
 
   @Patch('tool-borrowing/tools/:id')
   @UseGuards(JwtAuthGuard)
-  updateToolInspection(
+  updateTool(
     @Req() req: any,
     @Param('id', ParseIntPipe) id: number,
-    @Body('inspectionType') inspectionType?: string,
+    @Body() body: { owner?: string; code?: string; name?: string; inspectionType?: string | null; status?: string },
   ) {
-    return this.tools.updateToolInspectionType(req.user, id, inspectionType);
+    return this.tools.updateTool(req.user, id, body);
+  }
+
+  @Delete('tool-borrowing/tools/:id')
+  @UseGuards(JwtAuthGuard)
+  deleteTool(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.tools.deleteTool(req.user, id);
   }
 
   @Post('tool-borrowing/tools/:id/borrow')

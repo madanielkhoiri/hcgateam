@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Wrench, X } from 'lucide-react';
+import { Pencil, Plus, Trash2, Wrench, X } from 'lucide-react';
 import { getStoredUser } from '@/lib/access-control';
 import { isAdminPeminjaman } from '@/components/tool-borrowing/akses';
 import { STATUS_ALAT } from '@/components/tool-borrowing/tool-borrowing-modals';
@@ -20,7 +20,10 @@ export default function MasterAlat() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(false);
-  const [form, setForm] = useState({ owner: 'GA', code: '', name: '', inspectionType: '' });
+  const [form, setForm] = useState({ owner: 'GA', code: '', name: '', inspectionType: '', status: 'AVAILABLE' });
+  /** null = tambah alat baru; selain itu alat yang sedang diedit. */
+  const [editTool, setEditTool] = useState<ToolAsset | null>(null);
+  const [hapusTool, setHapusTool] = useState<ToolAsset | null>(null);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -49,11 +52,41 @@ export default function MasterAlat() {
     event.preventDefault();
     setBusy(true); setFormError('');
     try {
-      await toolBorrowingApi.createTool(form);
-      setModal(false); setForm((cur) => ({ ...cur, code: '', name: '', inspectionType: '' }));
-      setSuccess('Master alat berhasil ditambahkan.');
+      const dataAlat = { owner: form.owner, code: form.code, name: form.name, inspectionType: form.inspectionType };
+      if (editTool) {
+        await toolBorrowingApi.updateTool(editTool.id, editTool.status === 'BORROWED' ? dataAlat : form);
+      } else {
+        await toolBorrowingApi.createTool(dataAlat);
+      }
+      setModal(false); setForm((cur) => ({ ...cur, code: '', name: '', inspectionType: '', status: 'AVAILABLE' }));
+      setSuccess(editTool ? `Alat ${form.code.toUpperCase()} berhasil diperbarui.` : 'Master alat berhasil ditambahkan.');
+      setEditTool(null);
       await load();
     } catch (caught) { setFormError(caught instanceof Error ? caught.message : 'Gagal menyimpan alat'); }
+    finally { setBusy(false); }
+  }
+
+  function bukaTambah() {
+    setFormError(''); setEditTool(null);
+    setForm((cur) => ({ owner: cur.owner, code: '', name: '', inspectionType: '', status: 'AVAILABLE' }));
+    setModal(true);
+  }
+
+  function bukaEdit(tool: ToolAsset) {
+    setFormError(''); setEditTool(tool);
+    setForm({ owner: tool.owner, code: tool.code, name: tool.name, inspectionType: tool.inspectionType ?? '', status: tool.status });
+    setModal(true);
+  }
+
+  async function hapus() {
+    if (!hapusTool) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const hasil = await toolBorrowingApi.deleteTool(hapusTool.id);
+      setSuccess(hasil.message);
+      setHapusTool(null);
+      await load();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Gagal menghapus alat'); setHapusTool(null); }
     finally { setBusy(false); }
   }
 
@@ -77,7 +110,7 @@ export default function MasterAlat() {
           </div>
         </div>
         <div className={tp.heroActions}>
-          <button className={tp.primary} onClick={() => { setFormError(''); setModal(true); }}><Plus /> Tambah Alat</button>
+          <button className={tp.primary} onClick={bukaTambah}><Plus /> Tambah Alat</button>
         </div>
       </div>
 
@@ -94,7 +127,7 @@ export default function MasterAlat() {
         <div className={tp.tableTitle}><h3>Data Alat</h3><span>Total {rows.length} alat</span></div>
         <div className={tp.tableScroll}>
           <table>
-            <thead><tr><th>No</th><th>Tim</th><th>Kode Alat</th><th>Nama Alat</th><th>Jenis Inspeksi</th><th>Status</th></tr></thead>
+            <thead><tr><th>No</th><th>Tim</th><th>Kode Alat</th><th>Nama Alat</th><th>Jenis Inspeksi</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
               {rows.map((tool, index) => <tr key={tool.id}>
                 <td>{index + 1}</td>
@@ -108,8 +141,14 @@ export default function MasterAlat() {
                   </select>
                 </td>
                 <td><span className={`${tb.badge} ${tb[tool.status.toLowerCase()]}`}>{STATUS_ALAT[tool.status]}</span></td>
+                <td>
+                  <div className={tp.actions}>
+                    <button type="button" onClick={() => bukaEdit(tool)} title="Edit alat" aria-label={`Edit ${tool.code}`}><Pencil /></button>
+                    <button type="button" onClick={() => { setError(''); setHapusTool(tool); }} title="Hapus alat" aria-label={`Hapus ${tool.code}`}><Trash2 /></button>
+                  </div>
+                </td>
               </tr>)}
-              {!rows.length && <tr><td colSpan={6} className={tp.empty}>{loading ? 'Memuat data...' : 'Belum ada alat.'}</td></tr>}
+              {!rows.length && <tr><td colSpan={7} className={tp.empty}>{loading ? 'Memuat data...' : 'Belum ada alat.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -118,7 +157,7 @@ export default function MasterAlat() {
       {modal && <div className={tp.modalBack}>
         <form className={tp.modal} onSubmit={submit}>
           <header>
-            <div><h2>Tambah Alat</h2><p>Jenis inspeksi menentukan checklist yang diisi saat alat dipinjam.</p></div>
+            <div><h2>{editTool ? `Edit Alat ${editTool.code}` : 'Tambah Alat'}</h2><p>Jenis inspeksi menentukan checklist yang diisi saat alat dipinjam.</p></div>
             <button type="button" onClick={() => setModal(false)} aria-label="Tutup"><X /></button>
           </header>
           <div className={tp.formGrid}>
@@ -131,6 +170,15 @@ export default function MasterAlat() {
                 {templates.map((item) => <option key={item.key} value={item.key}>{item.title}</option>)}
               </select>
             </label>
+            {editTool && <label style={{ gridColumn: '1/-1' }}>Status Alat
+              {editTool.status === 'BORROWED'
+                ? <input value="Dipinjam - berubah otomatis saat alat dikembalikan" disabled />
+                : <select value={form.status} onChange={(e) => setForm((cur) => ({ ...cur, status: e.target.value }))}>
+                  <option value="AVAILABLE">Tersedia</option>
+                  <option value="DAMAGED">Rusak</option>
+                  <option value="LOST">Hilang</option>
+                </select>}
+            </label>}
           </div>
           {formError && <p className={tp.error}>{formError}</p>}
           <footer>
@@ -138,6 +186,24 @@ export default function MasterAlat() {
             <button className={tp.primary} disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button>
           </footer>
         </form>
+      </div>}
+
+      {hapusTool && <div className={tp.modalBack}>
+        <div className={tp.modal}>
+          <header>
+            <div><h2>Hapus Alat</h2><p>{hapusTool.code} - {hapusTool.name} ({hapusTool.owner})</p></div>
+            <button type="button" onClick={() => setHapusTool(null)} aria-label="Tutup"><X /></button>
+          </header>
+          <p style={{ margin: 0, padding: '18px 22px', fontSize: 13, lineHeight: 1.55 }}>
+            {hapusTool.status === 'BORROWED'
+              ? 'Alat ini sedang dipinjam dan baru bisa dihapus setelah dikembalikan.'
+              : 'Alat akan hilang dari Master Alat dan tidak bisa dipinjam lagi. Bila alat pernah dipinjam, riwayat peminjamannya tetap tersimpan.'}
+          </p>
+          <footer>
+            <button type="button" onClick={() => setHapusTool(null)}>Batal</button>
+            <button type="button" className={tp.primary} style={{ background: '#d92d3f', borderColor: '#d92d3f' }} disabled={busy || hapusTool.status === 'BORROWED'} onClick={() => void hapus()}>{busy ? 'Menghapus...' : 'Hapus'}</button>
+          </footer>
+        </div>
       </div>}
     </section>
   );

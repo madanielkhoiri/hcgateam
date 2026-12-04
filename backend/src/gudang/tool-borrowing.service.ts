@@ -218,6 +218,60 @@ export class ToolBorrowingService {
     return { ...row, qrPayload: this.qrPayload(row.nrp, row.name), accountStatus: akun.status, accountRole: akun.role };
   }
 
+  /**
+   * Edit karyawan (Admin): nama dan status aktif. NRP tidak bisa diubah karena
+   * menjadi username akun login; NRP salah ketik -> hapus lalu daftarkan ulang.
+   * Nama berubah = isi QR berubah, jadi QR lama harus dicetak ulang.
+   */
+  async updateEmployee(actor: Actor, id: number, body: { name?: string; isActive?: boolean }) {
+    this.authorizeManager(actor);
+    const employee = await this.prisma.toolBorrowEmployee.findUnique({ where: { id } });
+    if (!employee) throw new NotFoundException('Karyawan tidak ditemukan');
+    const data: Prisma.ToolBorrowEmployeeUpdateInput = {};
+    if (body.name !== undefined) {
+      const name = String(body.name || '').trim().toUpperCase();
+      if (!name) throw new BadRequestException('Nama wajib diisi');
+      data.name = name;
+    }
+    if (body.isActive !== undefined) {
+      if (body.isActive === false) {
+        const aktif = await this.prisma.toolLoan.count({ where: { borrowerId: id, returnedAt: null } });
+        if (aktif > 0) {
+          throw new BadRequestException(`Karyawan masih meminjam ${aktif} alat. Kembalikan dulu sebelum dinonaktifkan.`);
+        }
+      }
+      data.isActive = Boolean(body.isActive);
+    }
+    const row = await this.prisma.toolBorrowEmployee.update({ where: { id }, data });
+    return {
+      ...row,
+      qrPayload: this.qrPayload(row.nrp, row.name),
+      qrBerubah: row.name !== employee.name,
+    };
+  }
+
+  /**
+   * Hapus karyawan (Admin). Karyawan yang punya riwayat pinjam tidak bisa
+   * dihapus (riwayat harus tetap utuh) - nonaktifkan saja. Akun login tidak ikut dihapus.
+   */
+  async deleteEmployee(actor: Actor, id: number) {
+    this.authorizeManager(actor);
+    const employee = await this.prisma.toolBorrowEmployee.findUnique({
+      where: { id },
+      include: { _count: { select: { borrowings: true, returns: true } } },
+    });
+    if (!employee) throw new NotFoundException('Karyawan tidak ditemukan');
+    if (employee._count.borrowings + employee._count.returns > 0) {
+      throw new BadRequestException(
+        'Karyawan ini punya riwayat peminjaman sehingga tidak bisa dihapus. Gunakan Nonaktifkan agar tidak bisa meminjam lagi.',
+      );
+    }
+    await this.prisma.toolBorrowEmployee.delete({ where: { id } });
+    return {
+      message: `${employee.nrp} - ${employee.name} dihapus. Akun loginnya (bila ada) tetap ada dan bisa dinonaktifkan di Manajemen Akun.`,
+    };
+  }
+
   /** Buat akun Helper GA untuk karyawan yang terdaftar sebelum fitur akun ada. */
   async createEmployeeAccount(actor: Actor, id: number) {
     this.authorizeManager(actor);
@@ -292,21 +346,95 @@ export class ToolBorrowingService {
     const exists = await this.prisma.toolAsset.findUnique({
       where: { owner_code: { owner, code } },
     });
-    if (exists) throw new ConflictException('Kode alat sudah terdaftar pada tim tersebut');
+    if (exists?.isActive) throw new ConflictException('Kode alat sudah terdaftar pada tim tersebut');
+    if (exists) {
+      // Kode milik alat yang pernah dihapus (punya riwayat): diaktifkan kembali.
+      return this.prisma.toolAsset.update({
+        where: { id: exists.id },
+        data: { name, inspectionType: this.inspectionType(body.inspectionType), isActive: true, status: ToolAssetStatus.AVAILABLE },
+      });
+    }
     return this.prisma.toolAsset.create({
       data: { owner, code, name, inspectionType: this.inspectionType(body.inspectionType) },
     });
   }
 
-  async updateToolInspectionType(actor: Actor, id: number, inspectionType?: string) {
+  /**
+   * Edit alat (Admin). Hanya field yang dikirim yang diubah. Status hanya boleh
+   * diatur ke Tersedia/Rusak/Hilang (mis. alat selesai diperbaiki); status
+   * Dipinjam diatur otomatis oleh peminjaman & pengembalian.
+   */
+  async updateTool(
+    actor: Actor,
+    id: number,
+    body: { owner?: string; code?: string; name?: string; inspectionType?: string | null; status?: string },
+  ) {
     this.authorizeManager(actor);
     const tool = await this.prisma.toolAsset.findUnique({ where: { id } });
-    if (!tool) throw new NotFoundException('Alat tidak ditemukan');
-    const row = await this.prisma.toolAsset.update({
-      where: { id },
-      data: { inspectionType: this.inspectionType(inspectionType) },
-    });
+    if (!tool || !tool.isActive) throw new NotFoundException('Alat tidak ditemukan');
+    const data: Prisma.ToolAssetUpdateInput = {};
+
+    const owner = body.owner !== undefined ? this.owner(body.owner) : tool.owner;
+    const code = body.code !== undefined ? String(body.code || '').trim().toUpperCase() : tool.code;
+    if (!code) throw new BadRequestException('Kode alat wajib diisi');
+    if (owner !== tool.owner || code !== tool.code) {
+      const bentrok = await this.prisma.toolAsset.findUnique({ where: { owner_code: { owner, code } } });
+      if (bentrok && bentrok.id !== id) {
+        throw new ConflictException(
+          bentrok.isActive
+            ? 'Kode alat sudah terdaftar pada tim tersebut'
+            : 'Kode alat ini pernah dipakai alat yang sudah dihapus (riwayatnya masih tersimpan). Gunakan kode lain.',
+        );
+      }
+      data.owner = owner;
+      data.code = code;
+    }
+    if (body.name !== undefined) {
+      const name = String(body.name || '').trim().toUpperCase();
+      if (!name) throw new BadRequestException('Nama alat wajib diisi');
+      data.name = name;
+    }
+    if (body.inspectionType !== undefined) {
+      data.inspectionType = this.inspectionType(body.inspectionType);
+    }
+    if (body.status !== undefined && body.status !== tool.status) {
+      const status = String(body.status || '').trim().toUpperCase() as ToolAssetStatus;
+      if (tool.status === ToolAssetStatus.BORROWED) {
+        throw new BadRequestException('Alat sedang dipinjam. Status berubah otomatis saat alat dikembalikan.');
+      }
+      if (![ToolAssetStatus.AVAILABLE, ToolAssetStatus.DAMAGED, ToolAssetStatus.LOST].includes(status as never)) {
+        throw new BadRequestException('Status alat harus Tersedia, Rusak, atau Hilang');
+      }
+      data.status = status;
+    }
+
+    const row = await this.prisma.toolAsset.update({ where: { id }, data });
     return { ...row, inspectionKey: resolveInspectionKey(row.inspectionType, row.name) };
+  }
+
+  /**
+   * Hapus alat (Admin). Ditolak bila sedang dipinjam. Alat yang punya riwayat
+   * peminjaman hanya dinonaktifkan agar Riwayat tetap utuh; tanpa riwayat dihapus permanen.
+   */
+  async deleteTool(actor: Actor, id: number) {
+    this.authorizeManager(actor);
+    const tool = await this.prisma.toolAsset.findUnique({
+      where: { id },
+      include: { _count: { select: { loans: true } } },
+    });
+    if (!tool || !tool.isActive) throw new NotFoundException('Alat tidak ditemukan');
+    if (tool.status === ToolAssetStatus.BORROWED) {
+      throw new BadRequestException('Alat sedang dipinjam. Kembalikan dulu sebelum dihapus.');
+    }
+    if (tool._count.loans > 0) {
+      await this.prisma.toolAsset.update({ where: { id }, data: { isActive: false } });
+      return {
+        permanen: false,
+        message: `Alat ${tool.code} - ${tool.name} dihapus dari Master Alat. Riwayat peminjamannya tetap tersimpan.`,
+      };
+    }
+    await this.prisma.toolAsset.delete({ where: { id } });
+    return { permanen: true, message: `Alat ${tool.code} - ${tool.name} dihapus.` };
   }
 
   /**
