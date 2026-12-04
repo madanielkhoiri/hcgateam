@@ -18,6 +18,7 @@ import {
   IsString,
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export class BuatKlinikDto {
@@ -37,7 +38,10 @@ export class BuatKlinikDto {
   @IsBoolean()
   terkoneksi?: boolean;
 
-  /** Wajib diisi bila klinik terkoneksi agar bisa submit hasil sendiri. */
+  /**
+   * Akun login klinik. Bila klinik terkoneksi tapi akunId kosong, akun
+   * ber-role Klinik Provider dibuat otomatis (lihat buatDataAkunOtomatis).
+   */
   @IsOptional()
   @IsInt()
   akunId?: number;
@@ -48,6 +52,21 @@ export class BuatKlinikDto {
 }
 
 export class UbahKlinikDto extends PartialType(BuatKlinikDto) {}
+
+/** Password awal akun klinik yang dibuat otomatis (keputusan user). */
+export const PASSWORD_AWAL_AKUN_KLINIK = '123456';
+
+/** "KLINIK PRIMERA" -> "klinik.primera" */
+export function usernameDariNamaKlinik(namaKlinik: string) {
+  const dasar = namaKlinik
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');
+  return dasar || 'klinik';
+}
+
+const PILIH_AKUN = { select: { id: true, name: true, username: true, email: true } } as const;
 
 @Injectable()
 export class McuKlinikService {
@@ -116,6 +135,44 @@ export class McuKlinikService {
     }
   }
 
+  /** Username unik berbasis nama klinik: klinik.primera, klinik.primera2, ... */
+  private async usernameUnik(namaKlinik: string) {
+    const dasar = usernameDariNamaKlinik(namaKlinik);
+    const terpakai = new Set(
+      (
+        await this.prisma.user.findMany({
+          where: { username: { startsWith: dasar } },
+          select: { username: true },
+        })
+      ).map((item) => item.username),
+    );
+    if (!terpakai.has(dasar)) return dasar;
+    for (let urutan = 2; ; urutan++) {
+      const calon = `${dasar}${urutan}`;
+      if (!terpakai.has(calon)) return calon;
+    }
+  }
+
+  /**
+   * Data nested-create akun Klinik Provider untuk klinik terkoneksi yang
+   * belum ditautkan akun. Dibuat dalam query yang sama dengan klinik
+   * sehingga tidak ada akun yatim bila penyimpanan klinik gagal.
+   */
+  private async buatDataAkunOtomatis(namaKlinik: string) {
+    const username = await this.usernameUnik(namaKlinik);
+    return {
+      username,
+      data: {
+        name: namaKlinik,
+        username,
+        passwordHash: await bcrypt.hash(PASSWORD_AWAL_AKUN_KLINIK, 12),
+        role: UserRole.KLINIK,
+        accessKeys: ['HC_MCU'],
+        isActive: true,
+      },
+    };
+  }
+
   async detail(id: number) {
     const klinik = await this.prisma.klinik.findUnique({
       where: { id },
@@ -133,27 +190,37 @@ export class McuKlinikService {
 
   async buat(dto: BuatKlinikDto) {
     const terkoneksi = dto.terkoneksi ?? false;
-
-    if (terkoneksi && !dto.akunId) {
-      throw new BadRequestException(
-        'Klinik terkoneksi wajib memiliki akun untuk submit hasil',
-      );
-    }
+    const namaKlinik = dto.namaKlinik.trim();
 
     if (dto.akunId) {
       await this.pastikanAkunKlinik(dto.akunId);
     }
 
-    return this.prisma.klinik.create({
+    const akunOtomatis =
+      terkoneksi && !dto.akunId ? await this.buatDataAkunOtomatis(namaKlinik) : null;
+
+    const klinik = await this.prisma.klinik.create({
       data: {
-        namaKlinik: dto.namaKlinik.trim(),
+        namaKlinik,
         alamat: dto.alamat?.trim() || null,
         picKlinik: dto.picKlinik?.trim() || null,
         terkoneksi,
-        akunId: dto.akunId ?? null,
         statusAktif: dto.statusAktif ?? true,
+        ...(akunOtomatis
+          ? { akun: { create: akunOtomatis.data } }
+          : dto.akunId
+            ? { akun: { connect: { id: dto.akunId } } }
+            : {}),
       },
+      include: { akun: PILIH_AKUN },
     });
+
+    return {
+      ...klinik,
+      akunBaru: akunOtomatis
+        ? { username: akunOtomatis.username, passwordAwal: PASSWORD_AWAL_AKUN_KLINIK }
+        : null,
+    };
   }
 
   async ubah(id: number, dto: UbahKlinikDto) {
@@ -162,17 +229,16 @@ export class McuKlinikService {
     const terkoneksi = dto.terkoneksi ?? klinik.terkoneksi;
     const akunId = dto.akunId !== undefined ? dto.akunId : klinik.akunId;
 
-    if (terkoneksi && !akunId) {
-      throw new BadRequestException(
-        'Klinik terkoneksi wajib memiliki akun untuk submit hasil',
-      );
-    }
-
     if (dto.akunId) {
       await this.pastikanAkunKlinik(dto.akunId, id);
     }
 
-    return this.prisma.klinik.update({
+    const akunOtomatis =
+      terkoneksi && !akunId
+        ? await this.buatDataAkunOtomatis(dto.namaKlinik?.trim() || klinik.namaKlinik)
+        : null;
+
+    const hasil = await this.prisma.klinik.update({
       where: { id },
       data: {
         ...(dto.namaKlinik !== undefined
@@ -185,12 +251,26 @@ export class McuKlinikService {
           ? { picKlinik: dto.picKlinik?.trim() || null }
           : {}),
         ...(dto.terkoneksi !== undefined ? { terkoneksi: dto.terkoneksi } : {}),
-        ...(dto.akunId !== undefined ? { akunId: dto.akunId } : {}),
+        ...(akunOtomatis
+          ? { akun: { create: akunOtomatis.data } }
+          : dto.akunId
+            ? { akun: { connect: { id: dto.akunId } } }
+            : dto.akunId === null
+              ? { akun: { disconnect: true } }
+              : {}),
         ...(dto.statusAktif !== undefined
           ? { statusAktif: dto.statusAktif }
           : {}),
       },
+      include: { akun: PILIH_AKUN },
     });
+
+    return {
+      ...hasil,
+      akunBaru: akunOtomatis
+        ? { username: akunOtomatis.username, passwordAwal: PASSWORD_AWAL_AKUN_KLINIK }
+        : null,
+    };
   }
 
   async hapus(id: number) {

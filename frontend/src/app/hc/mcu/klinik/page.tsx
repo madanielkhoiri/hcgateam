@@ -146,13 +146,16 @@ export default function KlinikMcuPage() {
     };
 
     try {
-      if (idDiedit) {
-        await mcuApi.ubah(`/klinik/${idDiedit}`, muatan);
-        setSukses('Data klinik berhasil diperbarui');
-      } else {
-        await mcuApi.kirim('/klinik', muatan);
-        setSukses('Klinik baru berhasil ditambahkan');
-      }
+      type HasilSimpan = { akunBaru: { username: string; passwordAwal: string } | null };
+      const hasil = idDiedit
+        ? await mcuApi.ubah<HasilSimpan>(`/klinik/${idDiedit}`, muatan)
+        : await mcuApi.kirim<HasilSimpan>('/klinik', muatan);
+      const teksAkun = hasil?.akunBaru
+        ? ` Akun login klinik dibuat otomatis: username "${hasil.akunBaru.username}", password "${hasil.akunBaru.passwordAwal}". Kirimkan ke PIC klinik.`
+        : '';
+      setSukses(
+        `${idDiedit ? 'Data klinik berhasil diperbarui.' : 'Klinik baru berhasil ditambahkan.'}${teksAkun}`,
+      );
 
       setDialogTerbuka(false);
       await muat();
@@ -369,7 +372,7 @@ export default function KlinikMcuPage() {
       {dialogTerbuka ? (
         <Dialog
           judul={idDiedit ? 'Edit Klinik' : 'Tambah Klinik'}
-          keterangan="Klinik terkoneksi wajib ditautkan ke akun ber-role Klinik Provider (dibuat di Manajemen Akun) agar bisa login dan submit hasil sendiri."
+          keterangan="Klinik terkoneksi punya akun login sendiri untuk submit hasil MCU. Bila belum ada akun, sistem membuatkannya otomatis (username dari nama klinik, password 123456)."
           onTutup={() => setDialogTerbuka(false)}
           aksi={
             <>
@@ -388,8 +391,7 @@ export default function KlinikMcuPage() {
                 onClick={simpan}
                 disabled={
                   proses ||
-                  !form.namaKlinik.trim() ||
-                  (form.terkoneksi && !form.akunId)
+                  !form.namaKlinik.trim()
                 }
               >
                 {proses ? 'Menyimpan...' : 'Simpan'}
@@ -462,37 +464,48 @@ export default function KlinikMcuPage() {
 
             {form.terkoneksi ? (
               <Field label="Akun Login Klinik" lebar>
-                {akunKlinik.length ? (
-                  <select
-                    className={styles.select}
-                    value={form.akunId}
-                    onChange={(event) =>
-                      setForm({ ...form, akunId: event.target.value })
-                    }
-                  >
-                    <option value="">Pilih akun klinik</option>
-                    {akunKlinik.map((akun) => {
-                      const dipakaiLain =
-                        akun.klinikTertaut !== null &&
-                        akun.klinikTertaut.id !== idDiedit;
+                <select
+                  className={styles.select}
+                  value={form.akunId}
+                  onChange={(event) =>
+                    setForm({ ...form, akunId: event.target.value })
+                  }
+                >
+                  <option value="">Buat akun baru otomatis</option>
+                  {akunKlinik.map((akun) => {
+                    const dipakaiLain =
+                      akun.klinikTertaut !== null &&
+                      akun.klinikTertaut.id !== idDiedit;
 
-                      return (
-                        <option key={akun.id} value={akun.id} disabled={dipakaiLain}>
-                          {akun.name}
-                          {akun.username ? ` (@${akun.username})` : ''}
-                          {dipakaiLain
-                            ? ` — sudah dipakai ${akun.klinikTertaut?.namaKlinik}`
-                            : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                ) : (
-                  <div className={`${styles.notice} ${styles.noticeError}`}>
-                    Belum ada akun ber-role Klinik Provider. Buat dulu di
-                    Manajemen Akun (Role: Klinik Provider), lalu kembali ke sini.
+                    return (
+                      <option key={akun.id} value={akun.id} disabled={dipakaiLain}>
+                        {akun.name}
+                        {akun.username ? ` (@${akun.username})` : ''}
+                        {dipakaiLain
+                          ? ` — sudah dipakai ${akun.klinikTertaut?.namaKlinik}`
+                          : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                {!form.akunId ? (
+                  <div className={styles.notice}>
+                    <span>
+                    Akun dibuat saat disimpan: username{' '}
+                    <strong>
+                      {form.namaKlinik.trim()
+                        ? form.namaKlinik
+                            .trim()
+                            .toLowerCase()
+                            .normalize('NFKD')
+                            .replace(/[^a-z0-9]+/g, '.')
+                            .replace(/^\.+|\.+$/g, '') || 'klinik'
+                        : '(nama klinik)'}
+                    </strong>{' '}
+                    (ditambah angka bila sudah dipakai), password <strong>123456</strong>.
+                    </span>
                   </div>
-                )}
+                ) : null}
               </Field>
             ) : null}
           </div>

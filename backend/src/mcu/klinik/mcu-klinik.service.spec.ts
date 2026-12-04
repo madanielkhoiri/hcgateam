@@ -1,6 +1,7 @@
+import * as bcrypt from 'bcrypt';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { McuKlinikService } from './mcu-klinik.service';
+import { McuKlinikService, usernameDariNamaKlinik } from './mcu-klinik.service';
 
 function klinikFixture(overrides: Partial<{ terkoneksi: boolean; akunId: number | null }> = {}) {
   return {
@@ -20,6 +21,7 @@ function buatService(overrides: {
   deleteFn?: jest.Mock;
   akun?: unknown;
   klinikPemakai?: unknown;
+  usernameTerpakai?: string[];
 } = {}) {
   const create = overrides.create ?? jest.fn(({ data }) => Promise.resolve({ id: 1, ...data }));
   const update = overrides.update ?? jest.fn(({ data }) => Promise.resolve({ ...(klinikFixture() as object), ...data }));
@@ -37,6 +39,7 @@ function buatService(overrides: {
     },
     user: {
       findUnique: jest.fn().mockResolvedValue('akun' in overrides ? overrides.akun : { role: 'KLINIK' }),
+      findMany: jest.fn().mockResolvedValue((overrides.usernameTerpakai ?? []).map((username) => ({ username }))),
     },
   } as unknown as PrismaService;
 
@@ -46,12 +49,29 @@ function buatService(overrides: {
 }
 
 describe('McuKlinikService.buat', () => {
-  it('menolak klinik terkoneksi tanpa akunId', async () => {
-    const { service } = buatService();
+  it('membuat akun klinik otomatis (username dari nama, password 123456) bila terkoneksi tanpa akunId', async () => {
+    const { service, create } = buatService();
 
-    await expect(service.buat({ namaKlinik: 'Klinik B', terkoneksi: true } as any)).rejects.toThrow(
-      'Klinik terkoneksi wajib memiliki akun untuk submit hasil',
+    const hasil = await service.buat({ namaKlinik: 'KLINIK PRIMERA', terkoneksi: true } as any);
+
+    const data = create.mock.calls[0][0].data;
+    expect(data.akun.create).toEqual(
+      expect.objectContaining({ name: 'KLINIK PRIMERA', username: 'klinik.primera', role: 'KLINIK', accessKeys: ['HC_MCU'] }),
     );
+    expect(await bcrypt.compare('123456', data.akun.create.passwordHash)).toBe(true);
+    expect(hasil.akunBaru).toEqual({ username: 'klinik.primera', passwordAwal: '123456' });
+  });
+
+  it('menambah angka di username bila nama klinik sudah dipakai akun lain', async () => {
+    const { service, create } = buatService({ usernameTerpakai: ['klinik.primera', 'klinik.primera2'] });
+
+    await service.buat({ namaKlinik: 'Klinik Primera', terkoneksi: true } as any);
+
+    expect(create.mock.calls[0][0].data.akun.create.username).toBe('klinik.primera3');
+  });
+
+  it('username dari nama klinik: huruf kecil, simbol jadi titik', () => {
+    expect(usernameDariNamaKlinik('RS. Mitra  Husada (Tanjung)')).toBe('rs.mitra.husada.tanjung');
   });
 
   it('mengizinkan klinik tidak terkoneksi tanpa akunId', async () => {
@@ -68,18 +88,19 @@ describe('McuKlinikService.buat', () => {
     await service.buat({ namaKlinik: 'Klinik B', terkoneksi: true, akunId: 5 } as any);
 
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ terkoneksi: true, akunId: 5 }) }),
+      expect.objectContaining({ data: expect.objectContaining({ terkoneksi: true, akun: { connect: { id: 5 } } }) }),
     );
   });
 });
 
 describe('McuKlinikService.ubah', () => {
-  it('menolak jadi terkoneksi tanpa akunId (baik dari existing maupun dto)', async () => {
-    const { service } = buatService({ klinik: klinikFixture({ terkoneksi: false, akunId: null }) });
+  it('membuat akun otomatis saat diubah jadi terkoneksi tanpa akun', async () => {
+    const { service, update } = buatService({ klinik: klinikFixture({ terkoneksi: false, akunId: null }) });
 
-    await expect(service.ubah(1, { terkoneksi: true } as any)).rejects.toThrow(
-      'Klinik terkoneksi wajib memiliki akun untuk submit hasil',
-    );
+    const hasil = await service.ubah(1, { terkoneksi: true } as any);
+
+    expect(update.mock.calls[0][0].data.akun.create.username).toBe('klinik.a');
+    expect(hasil.akunBaru).toEqual({ username: 'klinik.a', passwordAwal: '123456' });
   });
 
   it('mengizinkan jadi terkoneksi kalau sudah punya akunId dari sebelumnya', async () => {
@@ -96,7 +117,7 @@ describe('McuKlinikService.ubah', () => {
     await service.ubah(1, { terkoneksi: true, akunId: 9 } as any);
 
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ terkoneksi: true, akunId: 9 }) }),
+      expect.objectContaining({ data: expect.objectContaining({ terkoneksi: true, akun: { connect: { id: 9 } } }) }),
     );
   });
 });
