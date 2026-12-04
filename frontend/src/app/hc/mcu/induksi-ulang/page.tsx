@@ -447,6 +447,16 @@ export default function InduksiUlangPage() {
 
                     <td>
                       <BadgeStatus nilai={item.status} />
+                      {item.status === 'SELESAI' && item.karyawan.tanggalMcuBerikutnya ? (
+                        <div
+                          style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#56637a', whiteSpace: 'normal' }}
+                          title="Masa berlaku MCU yang tersimpan di Data Karyawan"
+                        >
+                          MCU berikutnya: {formatTanggal(item.karyawan.tanggalMcuBerikutnya)}
+                          <br />
+                          Berlaku s/d {formatTanggal(item.karyawan.tanggalMcuExpired ?? null)}
+                        </div>
+                      ) : null}
                     </td>
 
                     <td>

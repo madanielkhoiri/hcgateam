@@ -67,6 +67,8 @@ const INDUKSI_INCLUDE = {
       akunId: true,
       statusKerja: true,
       statusKesehatanDirumahkan: true,
+      tanggalMcuExpired: true,
+      tanggalMcuBerikutnya: true,
     },
   },
   departemen: {
@@ -332,7 +334,7 @@ export class McuInduksiService {
 
     const tanggalMcu = induksi.rekomendasiPemic.hasilMcu.jadwalMcu.tanggalMcu;
 
-    const diperbarui = await this.prisma.$transaction(async (tx) => {
+    const hasilTx = await this.prisma.$transaction(async (tx) => {
       const hasil = await tx.induksiUlang.update({
         where: { id },
         data: {
@@ -346,7 +348,7 @@ export class McuInduksiService {
         include: INDUKSI_INCLUDE,
       });
 
-      await this.karyawanService.perbaruiMasaBerlaku(
+      const masaBerlaku = await this.karyawanService.perbaruiMasaBerlaku(
         hasil.karyawanId,
         tanggalMcu,
         tx,
@@ -363,8 +365,12 @@ export class McuInduksiService {
         });
       }
 
-      return hasil;
+      return { ...hasil, masaBerlaku };
     });
+
+    const { masaBerlaku, ...diperbarui } = hasilTx;
+    const berlakuSampai = formatTanggalIndonesia(masaBerlaku?.tanggalMcuExpired ?? null);
+    const mcuBerikutnya = formatTanggalIndonesia(masaBerlaku?.tanggalMcuBerikutnya ?? null);
 
     const target = [
       {
@@ -372,6 +378,7 @@ export class McuInduksiService {
         penerimaEmail: diperbarui.karyawan.email,
       },
       ...(await this.notifikasi.penerimaPeran(UserRole.HC)),
+      ...(await this.notifikasi.penerimaAdminDept(diperbarui.departemen.namaDepartemen)),
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
@@ -382,8 +389,9 @@ export class McuInduksiService {
           refId: diperbarui.id,
           judul: `Induksi ulang selesai: ${diperbarui.karyawan.nama}`,
           pesan:
-            'Induksi ulang K3 telah dilaksanakan. Masa berlaku MCU dan ' +
-            'jadwal siklus periodik berikutnya sudah diperbarui.',
+            'Induksi ulang K3 telah dilaksanakan. MCU berlaku sampai ' +
+            `${berlakuSampai}; MCU periodik berikutnya mulai dijadwalkan ` +
+            `${mcuBerikutnya} (pengingat otomatis dikirim pada tanggal tersebut).`,
           ...item,
         }),
       ),

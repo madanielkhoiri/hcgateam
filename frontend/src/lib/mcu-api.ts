@@ -294,7 +294,14 @@ export type InduksiUlang = {
   tanggalPelaksanaan: string | null;
   status: StatusInduksiUlang;
   catatan: string | null;
-  karyawan: { id: number; nik: string; nama: string; statusKerja: StatusKerja };
+  karyawan: {
+    id: number;
+    nik: string;
+    nama: string;
+    statusKerja: StatusKerja;
+    tanggalMcuExpired?: string | null;
+    tanggalMcuBerikutnya?: string | null;
+  };
   departemen: { id: number; namaDepartemen: string };
   rekomendasiPemic: { id: number; tanggalSubmit: string; siklusKe: number };
   she: { id: number; name: string } | null;
