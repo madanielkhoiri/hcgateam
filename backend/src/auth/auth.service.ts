@@ -107,6 +107,10 @@ export class AuthService {
         role: user.role,
         accessKeys: user.accessKeys,
         vendorId: user.vendorId,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        jabatan: user.jabatan,
+        departemen: user.departemen,
       },
     };
   }
@@ -130,10 +134,29 @@ export class AuthService {
   // ==================================================
 
   async updateProfile(userId: number, updateProfileDto: UpdateProfileDto) {
+    const sebelum = await this.usersService.findById(userId);
     const user = await this.usersService.updateProfile(
       userId,
       updateProfileDto,
     );
+
+    const berubah = (['name', 'username', 'email', 'phoneNumber'] as const).filter(
+      (kolom) => (sebelum?.[kolom] ?? null) !== (user[kolom] ?? null),
+    );
+    if (berubah.length) {
+      await this.auditLog.catat({
+        actorId: user.id,
+        actorUsername: user.username,
+        actorName: user.name,
+        actorNrp: user.nrp,
+        aksi: 'PROFIL_DIUBAH_SENDIRI',
+        entitas: 'User',
+        entitasId: user.id,
+        detail: Object.fromEntries(
+          berubah.map((kolom) => [kolom, { dari: sebelum?.[kolom] ?? null, ke: user[kolom] ?? null }]),
+        ),
+      });
+    }
 
     const payload = {
       sub: user.id,

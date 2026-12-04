@@ -1,0 +1,272 @@
+/* Dialog Akun Saya: permukaan kalem (tanpa putih silau), cocok dengan
+   tema navy/slate modul. Di HP tampil sebagai lembar dari bawah. */
+
+.latar {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 26, 43, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.panel {
+  width: min(520px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: #f3f6fa;
+  color: #172235;
+  border: 1px solid #d3dce7;
+  box-shadow: 0 24px 60px rgba(15, 26, 43, 0.3);
+  font-family: inherit;
+}
+
+.kepala {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 10px;
+}
+
+.kepala h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.kepala p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #4b5b72;
+}
+
+.tutup {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #c3cfdd;
+  border-radius: 10px;
+  background: #edf1f6;
+  color: #2a3a52;
+  cursor: pointer;
+}
+
+.tutup svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 20px;
+  border-bottom: 1px solid #d3dce7;
+}
+
+.tab,
+.tabAktif {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #4b5b72;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tabAktif {
+  color: #1d3456;
+  border-bottom-color: #2457a8;
+}
+
+.tab svg,
+.tabAktif svg {
+  width: 16px;
+  height: 16px;
+}
+
+.isi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 18px;
+}
+
+.medan {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.medan span {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2a3a52;
+}
+
+.medan input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #c3cfdd;
+  border-radius: 10px;
+  background: #edf1f6;
+  color: #172235;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.medan input:focus {
+  border-color: #2457a8;
+  box-shadow: 0 0 0 3px #dbe6f5;
+}
+
+.medan input:disabled {
+  opacity: 0.7;
+}
+
+.duaKolom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.catatan {
+  margin: -4px 0 0;
+  font-size: 11.5px;
+  color: #4b5b72;
+}
+
+.lihat {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2457a8;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lihat svg {
+  width: 15px;
+  height: 15px;
+}
+
+.galat,
+.sukses {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.galat {
+  background: #f1dcd9;
+  color: #7a1d16;
+  border: 1px solid #e3c3bf;
+}
+
+.sukses {
+  background: #d3e6da;
+  color: #1d5e3a;
+  border: 1px solid #b9d3c2;
+}
+
+.kaki {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tombol,
+.tombolSekunder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tombol {
+  border: 0;
+  background: #2457a8;
+  color: #eef3fa;
+}
+
+.tombol:hover:not(:disabled) {
+  background: #1d4a91;
+}
+
+.tombolSekunder {
+  border: 1px solid #c3cfdd;
+  background: #edf1f6;
+  color: #2a3a52;
+}
+
+.tombol:disabled,
+.tombolSekunder:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tombol svg,
+.tombolSekunder svg {
+  width: 16px;
+  height: 16px;
+}
+
+.putar {
+  animation: putar 0.9s linear infinite;
+}
+
+@keyframes putar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .latar {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .panel {
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    max-height: 94dvh;
+  }
+
+  .duaKolom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kaki > * {
+    flex: 1;
+  }
+}

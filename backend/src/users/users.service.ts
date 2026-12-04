@@ -537,14 +537,33 @@ export class UsersService {
     data: {
       name: string;
       username: string;
+      email?: string;
+      phoneNumber?: string;
     },
   ) {
+    const email = data.email === undefined ? undefined : data.email.trim() || null;
+    const phoneNumber =
+      data.phoneNumber === undefined
+        ? undefined
+        : data.phoneNumber.replace(/[\s-]/g, '') || null;
+
+    await this.pastikanIdentitasUnik(
+      {
+        username: data.username,
+        email: email ?? undefined,
+        phoneNumber: phoneNumber ?? undefined,
+      },
+      id,
+    );
+
     try {
       return await this.prisma.user.update({
         where: { id },
         data: {
           name: data.name.trim(),
           username: data.username.trim(),
+          ...(email !== undefined ? { email } : {}),
+          ...(phoneNumber !== undefined ? { phoneNumber } : {}),
         },
         select: publicUserSelect,
       });

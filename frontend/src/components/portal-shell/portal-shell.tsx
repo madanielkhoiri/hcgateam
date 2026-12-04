@@ -28,6 +28,7 @@ import {
 } from '@/lib/access-control';
 import styles from './portal-shell.module.css';
 import { WebPushPrompt } from '../web-push-prompt';
+import { AkunSayaDialog, type TabAkun } from '../profile-menu/akun-saya-dialog';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -81,6 +82,7 @@ export default function PortalShell({
   const pathname = usePathname();
   const [user, setUser] = useState<PortalUser | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [dialogAkun, setDialogAkun] = useState<TabAkun | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -291,13 +293,20 @@ export default function PortalShell({
               <div className={styles.profileDropdown}>
                 <div className={styles.profileDropdownHeader}><UsersRound size={22} /><span><strong>{user.name}</strong><small>{user.jabatan || formatRole(user.role)}</small></span></div>
                 <div className={styles.profileDivider} />
-                <Link href="/dashboard" onClick={() => setProfileOpen(false)}><UserCog size={18} /><span><strong>Akun Saya</strong><small>Edit nama dan username</small></span></Link>
+                <button type="button" onClick={(event) => { event.stopPropagation(); setProfileOpen(false); setDialogAkun('profil'); }}><UserCog size={18} /><span><strong>Akun Saya</strong><small>Nama, username, email, nomor telepon</small></span></button>
                 {ADMIN_ONLY_ROLES.includes(user.role) && <Link href="/admin/manajemen-akun" onClick={() => setProfileOpen(false)}><UsersRound size={18} /><span><strong>Manajemen Akun</strong><small>Atur role dan akses menu akun</small></span></Link>}
                 {ADMIN_ONLY_ROLES.includes(user.role) && <Link href="/admin/audit-log" onClick={() => setProfileOpen(false)}><ScrollText size={18} /><span><strong>Audit Log</strong><small>Riwayat siapa mengubah apa</small></span></Link>}
-                <Link href="/dashboard" onClick={() => setProfileOpen(false)}><KeyRound size={18} /><span><strong>Ubah Password</strong><small>Perbarui keamanan akun</small></span></Link>
+                <button type="button" onClick={(event) => { event.stopPropagation(); setProfileOpen(false); setDialogAkun('password'); }}><KeyRound size={18} /><span><strong>Ubah Password</strong><small>Perbarui keamanan akun</small></span></button>
                 <div className={styles.profileDivider} />
                 <button type="button" className={styles.logoutDropdown} onClick={() => { clearSession(); router.replace('/'); }}><span><strong>Keluar</strong><small>Kembali ke halaman login</small></span></button>
               </div>
+            )}
+            {dialogAkun && (
+              <AkunSayaDialog
+                tabAwal={dialogAkun}
+                onTutup={() => setDialogAkun(null)}
+                onTersimpan={(baru) => setUser((lama) => (lama ? { ...lama, ...baru } : baru))}
+              />
             )}
           </div>
         </header>

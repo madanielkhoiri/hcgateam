@@ -293,3 +293,57 @@ describe('UsersService.create — error mapping duplikat', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 });
+
+describe('UsersService.updateProfile — ubah profil sendiri', () => {
+  it('menyimpan email & nomor telepon (spasi/strip di nomor dibuang)', async () => {
+    const { service, prisma } = buatService();
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.update as jest.Mock).mockResolvedValue({ id: 7 });
+
+    await service.updateProfile(7, {
+      name: ' Klinik Primera ',
+      username: 'klinik.primera',
+      email: ' admin@primera.id ',
+      phoneNumber: '0812-3456 7890',
+    });
+
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 7 },
+        data: {
+          name: 'Klinik Primera',
+          username: 'klinik.primera',
+          email: 'admin@primera.id',
+          phoneNumber: '081234567890',
+        },
+      }),
+    );
+  });
+
+  it('string kosong menghapus email/nomor, field yang tidak dikirim tidak disentuh', async () => {
+    const { service, prisma } = buatService();
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.update as jest.Mock).mockResolvedValue({ id: 7 });
+
+    await service.updateProfile(7, { name: 'A', username: 'aaa', email: '' });
+
+    const data = (prisma.user.update as jest.Mock).mock.calls[0][0].data;
+    expect(data.email).toBeNull();
+    expect(data).not.toHaveProperty('phoneNumber');
+  });
+
+  it('menolak email yang sudah dipakai akun lain', async () => {
+    const { service, prisma } = buatService();
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+      username: 'lain',
+      email: 'dipakai@x.id',
+      nrp: null,
+      phoneNumber: null,
+    });
+
+    await expect(
+      service.updateProfile(7, { name: 'A', username: 'aaa', email: 'Dipakai@x.id' }),
+    ).rejects.toThrow('Email sudah digunakan');
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+});

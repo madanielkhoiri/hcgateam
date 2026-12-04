@@ -60,6 +60,8 @@ const API_URL =
 // ==================================================
 
 interface LoginUser {
+  email?: string | null;
+  phoneNumber?: string | null;
   id: number;
   name: string;
   username: string;
@@ -191,6 +193,8 @@ export default function DashboardPage() {
 
   const [profileName, setProfileName] = useState('');
   const [profileUsername, setProfileUsername] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -402,6 +406,8 @@ export default function DashboardPage() {
     clearMessages();
     setProfileName(user.name);
     setProfileUsername(user.username);
+    setProfileEmail(user.email || '');
+    setProfilePhone(user.phoneNumber || '');
     setProfileMenuOpen(false);
     setProfileModalOpen(true);
   }
@@ -452,6 +458,8 @@ export default function DashboardPage() {
           body: JSON.stringify({
             name: profileName,
             username: profileUsername,
+            email: profileEmail.trim(),
+            phoneNumber: profilePhone.trim(),
           }),
         },
       );
@@ -468,7 +476,7 @@ export default function DashboardPage() {
         );
       }
 
-      saveLoginData(result.user, result.accessToken);
+      saveLoginData({ ...user, ...result.user }, result.accessToken);
       setAccountMessage('Profil berhasil diperbarui');
     } catch (error) {
       setAccountError(
@@ -1280,6 +1288,31 @@ export default function DashboardPage() {
                     setProfileUsername(event.target.value)
                   }
                   required
+                />
+              </label>
+
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={profileEmail}
+                  onChange={(event) =>
+                    setProfileEmail(event.target.value)
+                  }
+                  placeholder="nama@contoh.com"
+                />
+              </label>
+
+              <label>
+                Nomor telepon / WA
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={profilePhone}
+                  onChange={(event) =>
+                    setProfilePhone(event.target.value)
+                  }
+                  placeholder="08xxxxxxxxxx"
                 />
               </label>
 

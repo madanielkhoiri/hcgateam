@@ -40,6 +40,7 @@ import { MenuTree, type MenuTreeNode } from '@/components/menu-tree/menu-tree';
 import { ambilRingkasanApproval, type RingkasanApproval } from '@/lib/approval-summary-api';
 import { mcuApi, type RingkasanMcu } from '@/lib/mcu-api';
 import styles from './hc.module.css';
+import { AkunSayaDialog, type TabAkun } from '@/components/profile-menu/akun-saya-dialog';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -258,6 +259,7 @@ function buatHcTree(approval: RingkasanApproval | null, mcuRingkasan: RingkasanM
 export default function HcPage() {
   const router = useRouter();
   const [profilTerbuka, setProfilTerbuka] = useState(false);
+  const [dialogAkun, setDialogAkun] = useState<TabAkun | null>(null);
   const [user, setUser] = useState<PortalUser | null>(null);
   const [approval, setApproval] = useState<RingkasanApproval | null>(null);
   const [mcuRingkasan, setMcuRingkasan] = useState<RingkasanMcu | null>(null);
@@ -352,13 +354,20 @@ export default function HcPage() {
             <span className={styles.profileDropdown}>
               <span className={styles.profileDropdownHeader}><span className={styles.profileDropdownAvatar}><UsersRound size={22}/></span><span><b>{user.name}</b><small>{user.jabatan || formatRole(user.role)}</small></span></span>
               <span className={styles.profileDivider} />
-              <Link href="/hc/akun" onClick={() => setProfilTerbuka(false)}><UserCog size={18}/><span><b>Akun Saya</b><small>Edit nama dan username</small></span></Link>
+              <button type="button" onClick={(event) => { event.stopPropagation(); setProfilTerbuka(false); setDialogAkun('profil'); }}><UserCog size={18}/><span><b>Akun Saya</b><small>Nama, username, email, nomor telepon</small></span></button>
               {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'SECTION_HEAD') && <Link href="/admin/manajemen-akun" onClick={() => setProfilTerbuka(false)}><UsersRound size={18}/><span><b>Manajemen Akun</b><small>Atur role dan akses menu akun</small></span></Link>}
               {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'SECTION_HEAD') && <Link href="/admin/audit-log" onClick={() => setProfilTerbuka(false)}><ScrollText size={18}/><span><b>Audit Log</b><small>Riwayat siapa mengubah apa</small></span></Link>}
-              <Link href="/dashboard" onClick={() => setProfilTerbuka(false)}><KeyRound size={18}/><span><b>Ubah Password</b><small>Perbarui keamanan akun</small></span></Link>
+              <button type="button" onClick={(event) => { event.stopPropagation(); setProfilTerbuka(false); setDialogAkun('password'); }}><KeyRound size={18}/><span><b>Ubah Password</b><small>Perbarui keamanan akun</small></span></button>
               <span className={styles.profileDivider} />
               <button type="button" onClick={() => { clearSession(); router.replace('/'); }}><LogOut size={18}/><span><b>Keluar</b><small>Kembali ke halaman login</small></span></button>
             </span>
+          )}
+          {dialogAkun && (
+            <AkunSayaDialog
+              tabAwal={dialogAkun}
+              onTutup={() => setDialogAkun(null)}
+              onTersimpan={(baru) => setUser((lama) => (lama ? { ...lama, ...baru } : baru))}
+            />
           )}
         </div>
       </header>
