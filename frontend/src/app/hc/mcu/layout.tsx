@@ -22,7 +22,7 @@ import {
   ShieldAlert,
   Users,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   useContext,
@@ -175,6 +175,19 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
       aktif = false;
     };
   }, [router]);
+
+  const pathname = usePathname();
+
+  // Penjaga URL langsung: halaman menu yang bukan hak peran akun ini
+  // (mis. Dokter membuka /hc/mcu/pantauan) diarahkan ke halaman utama
+  // perannya, alih-alih tampil kosong dengan error 403 dari server.
+  useEffect(() => {
+    if (!user || !profil || profil.peran.length === 0) return;
+    const item = MENU_MCU.find((menu) => pathname === menu.href || pathname.startsWith(`${menu.href}/`));
+    if (!item) return;
+    const diizinkan = menuUntukPeran(profil.peran, user.role).some((menu) => menu.href === item.href);
+    if (!diizinkan) router.replace('/hc/mcu');
+  }, [pathname, profil, user, router]);
 
   if (!user) {
     return <main className={styles.memuat}>Memuat modul MCU Periodik...</main>;

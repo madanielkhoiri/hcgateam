@@ -28,6 +28,10 @@ export default function McuRootPage() {
       router.replace('/hc/mcu/induksi-ulang');
     } else if (punyaPeran('KLINIK')) {
       router.replace('/hc/mcu/hasil');
+    } else if (punyaPeran('HC')) {
+      router.replace('/hc/mcu/pantauan');
+    } else if (punyaPeran('DOKTER')) {
+      router.replace('/hc/mcu/rekomendasi');
     } else {
       router.replace('/hc/mcu/notifikasi');
     }

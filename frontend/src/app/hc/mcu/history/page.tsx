@@ -19,6 +19,7 @@ import {
 } from '@/components/mcu/mcu-ui';
 import { formatTanggal, mcuApi, type Karyawan } from '@/lib/mcu-api';
 import styles from '../mcu.module.css';
+import { useMcu } from '../layout';
 
 type HistoryKaryawan = {
   karyawan: {
@@ -101,6 +102,10 @@ export default function HistoryMcuPage() {
 
 function HistoryMcuContent() {
   const searchParams = useSearchParams();
+  const { user } = useMcu();
+  // Durasi proses dihitung dari data lintas tahapan dan hanya dibuka untuk
+  // Admin/Super Admin (sama seperti Dashboard) - backend menolak role lain.
+  const bolehLihatDurasi = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
   const karyawanIdAwal = searchParams.get('karyawanId') ?? '';
 
   const [daftarKaryawan, setDaftarKaryawan] = useState<Karyawan[]>([]);
@@ -123,11 +128,13 @@ function HistoryMcuContent() {
       .catch((error: Error) => setGalat(error.message))
       .finally(() => setMemuatKaryawan(false));
 
-    mcuApi
-      .ambil<DurasiBaris[]>('/durasi-proses')
-      .then(setDurasi)
-      .catch(() => undefined);
-  }, []);
+    if (bolehLihatDurasi) {
+      mcuApi
+        .ambil<DurasiBaris[]>('/durasi-proses')
+        .then(setDurasi)
+        .catch(() => undefined);
+    }
+  }, [bolehLihatDurasi]);
 
   const muatHistory = useCallback(async (id: string) => {
     if (!id) {
@@ -384,6 +391,7 @@ function HistoryMcuContent() {
         ) : null}
       </Panel>
 
+      {bolehLihatDurasi ? (
       <Panel
         judul="Durasi Tiap Tahapan Proses"
         keterangan="50 kasus terakhir - satuan hari, dihitung antar tanggal tiap tahapan."
@@ -480,6 +488,7 @@ function HistoryMcuContent() {
           </div>
         )}
       </Panel>
+      ) : null}
     </>
   );
 }

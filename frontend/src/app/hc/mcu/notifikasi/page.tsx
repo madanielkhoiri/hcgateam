@@ -57,7 +57,8 @@ export default function NotifikasiMcuPage() {
 
     try {
       const [daftarNotif, daftarDept] = await Promise.all([
-        mcuApi.ambil<LogNotifikasi[]>('/notifikasi'),
+        // HC melihat seluruh log; peran lain hanya notifikasi miliknya.
+        mcuApi.ambil<LogNotifikasi[]>(adalahHc ? '/notifikasi' : '/notifikasi/saya'),
         mcuApi.ambil<Departemen[]>('/departemen'),
       ]);
 
@@ -68,7 +69,7 @@ export default function NotifikasiMcuPage() {
     } finally {
       setMemuat(false);
     }
-  }, []);
+  }, [adalahHc]);
 
   useEffect(() => {
     void muat();
@@ -171,8 +172,8 @@ export default function NotifikasiMcuPage() {
 
       {!adalahHc ? (
         <Pesan jenis="info">
-          Pengaturan departemen adalah wewenang HC. Anda dapat melihat log
-          notifikasi terkirim di bawah ini.
+          Pengaturan departemen adalah wewenang HC. Di bawah ini adalah
+          notifikasi yang dikirim ke akun Anda.
         </Pesan>
       ) : null}
 
