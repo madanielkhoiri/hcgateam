@@ -69,6 +69,8 @@ export default function JadwalMcuPage() {
 
   const [jadwal, setJadwal] = useState<JadwalMcu[]>([]);
   const [karyawan, setKaryawan] = useState<Karyawan[]>([]);
+  const [memuatReferensi, setMemuatReferensi] = useState(true);
+  const [galatReferensi, setGalatReferensi] = useState<string | null>(null);
   const [klinik, setKlinik] = useState<Klinik[]>([]);
   const [departemen, setDepartemen] = useState<Departemen[]>([]);
 
@@ -144,19 +146,12 @@ export default function JadwalMcuPage() {
       parameter.set('halaman', String(halaman));
       parameter.set('ukuranHalaman', String(UKURAN_HALAMAN));
 
-      const [hasilJadwal, daftarKaryawan, daftarKlinik, daftarDept] =
-        await Promise.all([
-          mcuApi.ambil<HasilHalaman<JadwalMcu>>(`/jadwal?${parameter.toString()}`),
-          mcuApi.ambil<Karyawan[]>('/karyawan?statusKerja=AKTIF'),
-          mcuApi.ambil<Klinik[]>('/klinik?hanyaAktif=true'),
-          mcuApi.ambil<Departemen[]>('/departemen'),
-        ]);
+      const hasilJadwal = await mcuApi.ambil<HasilHalaman<JadwalMcu>>(
+        `/jadwal?${parameter.toString()}`,
+      );
 
       setJadwal(hasilJadwal.data);
       setTotalJadwal(hasilJadwal.total);
-      setKaryawan(daftarKaryawan);
-      setKlinik(daftarKlinik);
-      setDepartemen(daftarDept);
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -164,9 +159,36 @@ export default function JadwalMcuPage() {
     }
   }, [cari, filterStatus, filterDept, filterBulan, filterTahun, halaman]);
 
+  // Data referensi (karyawan, klinik, departemen) dimuat terpisah dari tabel:
+  // tabel tidak menunggu daftar karyawan yang besar, dan tidak diambil ulang
+  // setiap filter berubah. Dimuat ulang setelah jadwal baru dibuat (status
+  // jatuh tempo karyawan bisa berubah).
+  const muatReferensi = useCallback(async () => {
+    setMemuatReferensi(true);
+    setGalatReferensi(null);
+    try {
+      const [daftarKaryawan, daftarKlinik, daftarDept] = await Promise.all([
+        mcuApi.ambil<Karyawan[]>('/karyawan?statusKerja=AKTIF'),
+        mcuApi.ambil<Klinik[]>('/klinik?hanyaAktif=true'),
+        mcuApi.ambil<Departemen[]>('/departemen'),
+      ]);
+      setKaryawan(daftarKaryawan);
+      setKlinik(daftarKlinik);
+      setDepartemen(daftarDept);
+    } catch (error) {
+      setGalatReferensi((error as Error).message);
+    } finally {
+      setMemuatReferensi(false);
+    }
+  }, []);
+
   useEffect(() => {
     void muat();
   }, [muat]);
+
+  useEffect(() => {
+    void muatReferensi();
+  }, [muatReferensi]);
 
   // Balik ke halaman 1 tiap kali filter berubah.
   useEffect(() => {
@@ -220,6 +242,7 @@ export default function JadwalMcuPage() {
       setDialogBuat(false);
       resetForm();
       await muat();
+      void muatReferensi();
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -369,7 +392,6 @@ export default function JadwalMcuPage() {
               type="button"
               className={styles.tombol}
               onClick={bukaBuat}
-              disabled={karyawan.length === 0}
             >
               <Plus size={15} />
               Buat Jadwal
@@ -675,7 +697,14 @@ export default function JadwalMcuPage() {
               <PilihCari
                 nilai={formKaryawanId}
                 onPilih={setFormKaryawanId}
-                placeholder="Ketik nama, NIK, atau departemen karyawan..."
+                disabled={memuatReferensi || karyawan.length === 0}
+                placeholder={
+                  memuatReferensi
+                    ? 'Memuat daftar karyawan...'
+                    : karyawan.length === 0
+                      ? 'Belum ada karyawan aktif'
+                      : 'Ketik nama, NIK, atau departemen karyawan...'
+                }
                 kosong="Karyawan tidak ditemukan"
                 opsi={karyawan.map((item) => ({
                   value: String(item.id),
@@ -683,6 +712,29 @@ export default function JadwalMcuPage() {
                   keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}${item.sudahJatuhTempo ? ' · jatuh tempo' : ''}`,
                 }))}
               />
+              {!memuatReferensi && galatReferensi ? (
+                <small style={{ display: 'block', marginTop: 6, color: '#9b2c22' }}>
+                  Daftar karyawan gagal dimuat: {galatReferensi}{' '}
+                  <button
+                    type="button"
+                    onClick={() => void muatReferensi()}
+                    style={{ padding: 0, border: 0, background: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}
+                  >
+                    Coba lagi
+                  </button>
+                </small>
+              ) : null}
+              {!memuatReferensi && !galatReferensi && karyawan.length === 0 ? (
+                <small style={{ display: 'block', marginTop: 6, color: '#56637a' }}>
+                  Belum ada karyawan berstatus Aktif di Data Karyawan MCU
+                  {adalahHc ? (
+                    <>
+                      {' '}- <Link href="/hc/mcu/karyawan" style={{ textDecoration: 'underline' }}>tambah atau impor data karyawan</Link>
+                    </>
+                  ) : ', hubungi Admin HC'}
+                  .
+                </small>
+              ) : null}
             </Field>
 
             <Field label="Jenis MCU">
