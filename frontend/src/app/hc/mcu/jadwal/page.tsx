@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   XCircle,
+  Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -244,6 +245,28 @@ export default function JadwalMcuPage() {
 
       setSukses('Jadwal MCU berhasil diperbarui.');
       setJadwalDiedit(null);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusJadwal(item: JadwalMcu) {
+    if (
+      !confirm(
+        `Hapus permanen jadwal MCU ${item.karyawan.nama} tanggal ${formatTanggal(item.tanggalMcu)}? ` +
+          'Gunakan ini hanya untuk jadwal yang salah input.',
+      )
+    ) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/jadwal/${item.id}`);
+      setSukses('Jadwal MCU dihapus.');
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -571,6 +594,21 @@ export default function JadwalMcuPage() {
                             >
                               <XCircle size={12} />
                               Batalkan
+                            </button>
+                          ) : null}
+
+                          {(bolehUbah || adalahHc) &&
+                          item.statusPendaftaran !== 'SELESAI' &&
+                          !item.suratPengantar ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              onClick={() => void hapusJadwal(item)}
+                              disabled={proses}
+                              title="Hapus jadwal yang salah input"
+                            >
+                              <Trash2 size={12} />
+                              Hapus
                             </button>
                           ) : null}
                         </div>

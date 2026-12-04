@@ -456,6 +456,14 @@ export const mcuApi = {
     return request<T>(path, { method: 'POST', body: form });
   },
 
+  /** Ganti file (PATCH multipart) mis. hasil MCU/FU yang salah upload. */
+  gantiFile: <T>(path: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+
+    return request<T>(path, { method: 'PATCH', body: form });
+  },
+
   /** URL berkas yang perlu header Authorization - dibuka via unduhBerkas. */
   urlBerkas: (path: string) => `${API_URL}/mcu${path}`,
 };

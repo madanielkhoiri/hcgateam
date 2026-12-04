@@ -6,6 +6,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -50,6 +51,11 @@ export class McuSuratController {
   @Post(':id/cetak-ulang')
   cetakUlang(@Param('id', ParseIntPipe) id: number) {
     return this.service.cetakUlang(id);
+  }
+
+  @Delete(':id')
+  hapus(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.service.hapus(id, aktor);
   }
 
   @Post(':id/kirim')

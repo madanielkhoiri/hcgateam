@@ -11,8 +11,10 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Download,
+  Pencil,
   Send,
   Stethoscope,
+  Trash2,
   UploadCloud,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -246,6 +248,9 @@ function RekomendasiAdminPage() {
   const bolehTeruskan = punyaPeran('ADMIN_DEPT', 'HC');
   // Nama penyakit = data medis: hanya HC & Dokter (backend juga mengosongkannya untuk peran lain).
   const bolehLihatPenyakit = punyaPeran('HC', 'DOKTER');
+  // Dokter & HC boleh mengoreksi/menghapus rekomendasi yang salah input.
+  const bolehKoreksi = punyaPeran('HC', 'DOKTER');
+  const [rekomEdit, setRekomEdit] = useState<Rekomendasi | null>(null);
 
   const [rekomendasi, setRekomendasi] = useState<Rekomendasi[]>([]);
   const [antrean, setAntrean] = useState<AntreanHasil[]>([]);
@@ -329,6 +334,7 @@ function RekomendasiAdminPage() {
     nama: string,
     idHasilFuAsal?: number,
   ) {
+    setRekomEdit(null);
     setHasilMcuId(idHasilMcu);
     setHasilFuAsalId(idHasilFuAsal ?? null);
     setNamaPasien(nama);
@@ -369,7 +375,70 @@ function RekomendasiAdminPage() {
     }
   }
 
+  /** Buka dialog review dalam mode koreksi (status FIT/FU tidak bisa diganti). */
+  function bukaEdit(item: Rekomendasi) {
+    setRekomEdit(item);
+    setHasilMcuId(item.hasilMcu.id);
+    setHasilFuAsalId(null);
+    setNamaPasien(item.hasilMcu.jadwalMcu.karyawan.nama);
+    setStatus(item.status);
+    setCatatan(item.catatanMedisTerbatas ?? '');
+    setPenyakit(item.penyakit ?? '');
+    // null = tetap memakai berkas lama; terisi = berkas pengganti yang baru diupload.
+    setFilePdfRekomendasi(null);
+    setSuratRujukanFu(null);
+    setReviewTerbuka(true);
+  }
+
+  async function simpanEdit(item: Rekomendasi) {
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.ubah(`/rekomendasi/${item.id}`, {
+        catatanMedisTerbatas: catatan.trim(),
+        ...(item.status === 'FOLLOW_UP' ? { penyakit: penyakit.trim() } : {}),
+        ...(filePdfRekomendasi ? { filePdfRekomendasi } : {}),
+        ...(item.status === 'FOLLOW_UP' && suratRujukanFu ? { suratRujukanFu } : {}),
+      });
+      setSukses(`Rekomendasi ${namaPasien} berhasil dikoreksi.`);
+      setReviewTerbuka(false);
+      setRekomEdit(null);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusRekomendasi(item: Rekomendasi) {
+    if (
+      !confirm(
+        `Hapus rekomendasi ${item.status === 'FIT' ? 'FIT' : 'Follow Up'} untuk ` +
+          `${item.hasilMcu.jadwalMcu.karyawan.nama}? Hasilnya akan kembali ke antrean review Dokter ` +
+          'sehingga bisa direkomendasikan ulang.',
+      )
+    ) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/rekomendasi/${item.id}`);
+      setSukses(`Rekomendasi ${item.hasilMcu.jadwalMcu.karyawan.nama} dihapus. Hasil kembali ke antrean review.`);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
   async function submitRekomendasi() {
+    if (rekomEdit) {
+      await simpanEdit(rekomEdit);
+      return;
+    }
     if (!hasilMcuId) {
       return;
     }
@@ -744,6 +813,31 @@ function RekomendasiAdminPage() {
                             Teruskan
                           </button>
                         ) : null}
+
+                        {bolehKoreksi ? (
+                          <>
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              onClick={() => bukaEdit(item)}
+                              disabled={proses}
+                              title="Koreksi isi rekomendasi"
+                            >
+                              <Pencil size={12} />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              onClick={() => void hapusRekomendasi(item)}
+                              disabled={proses}
+                              title="Hapus rekomendasi yang salah (mis. salah pilih FIT/Follow Up)"
+                            >
+                              <Trash2 size={12} />
+                              Hapus
+                            </button>
+                          </>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -763,9 +857,11 @@ function RekomendasiAdminPage() {
       {reviewTerbuka ? (
         <Dialog
           judul={
-            hasilFuAsalId
-              ? `Review Ulang Hasil FU - ${namaPasien}`
-              : `Review Hasil MCU - ${namaPasien}`
+            rekomEdit
+              ? `Koreksi Rekomendasi - ${namaPasien}`
+              : hasilFuAsalId
+                ? `Review Ulang Hasil FU - ${namaPasien}`
+                : `Review Hasil MCU - ${namaPasien}`
           }
           keterangan="Catatan medis terbatas hanya terlihat oleh HC, Dokter, dan Admin Dept. Karyawan hanya menerima status FIT/Follow Up."
           onTutup={() => setReviewTerbuka(false)}
@@ -786,13 +882,13 @@ function RekomendasiAdminPage() {
                 onClick={submitRekomendasi}
                 disabled={
                   proses ||
-                  !filePdfRekomendasi ||
-                  (status === 'FOLLOW_UP' && !suratRujukanFu) ||
+                  (!rekomEdit && !filePdfRekomendasi) ||
+                  (!rekomEdit && status === 'FOLLOW_UP' && !suratRujukanFu) ||
                   (status === 'FOLLOW_UP' && !penyakit.trim()) ||
                   mengunggah !== null
                 }
               >
-                {proses ? 'Menyimpan...' : 'Submit Rekomendasi'}
+                {proses ? 'Menyimpan...' : rekomEdit ? 'Simpan Koreksi' : 'Submit Rekomendasi'}
               </button>
             </>
           }
@@ -802,6 +898,8 @@ function RekomendasiAdminPage() {
               <select
                 className={styles.select}
                 value={status}
+                disabled={Boolean(rekomEdit)}
+                title={rekomEdit ? 'Keputusan FIT/Follow Up tidak bisa diubah. Hapus rekomendasi lalu review ulang bila salah pilih.' : undefined}
                 onChange={(event) =>
                   setStatus(event.target.value as StatusRekomendasi)
                 }
@@ -822,7 +920,7 @@ function RekomendasiAdminPage() {
               />
             </Field>
 
-            <Field label="PDF Rekomendasi Dokter (wajib)" lebar>
+            <Field label={rekomEdit ? 'PDF Rekomendasi Dokter (kosongkan bila tidak diganti)' : 'PDF Rekomendasi Dokter (wajib)'} lebar>
               <input
                 className={styles.input}
                 type="file"
@@ -862,7 +960,7 @@ function RekomendasiAdminPage() {
             ) : null}
 
             {status === 'FOLLOW_UP' ? (
-              <Field label="Surat Rujukan FU dari Dokter (wajib)" lebar>
+              <Field label={rekomEdit ? 'Surat Rujukan FU (kosongkan bila tidak diganti)' : 'Surat Rujukan FU dari Dokter (wajib)'} lebar>
                 <input
                   className={styles.input}
                   type="file"

@@ -21,7 +21,7 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import {
@@ -266,6 +266,42 @@ export class McuSuratService {
    * Klinik non-terkoneksi: HC mengunduh lalu mengirim manual,
    * status tetap dicatat terkirim untuk pelacakan durasi proses.
    */
+  /**
+   * Hapus surat pengantar yang salah. Jadwal di dalamnya dilepas sehingga
+   * bisa diterbitkan ulang dalam surat baru. Ditolak bila salah satu
+   * karyawan di surat ini sudah punya hasil MCU.
+   */
+  async hapus(id: number, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+
+    const surat = await this.prisma.suratPengantar.findUnique({
+      where: { id },
+      include: { jadwalMcu: { select: { id: true, hasilMcu: { select: { id: true } } } } },
+    });
+    if (!surat) {
+      throw new NotFoundException('Surat pengantar tidak ditemukan');
+    }
+    if (surat.jadwalMcu.some((jadwal) => jadwal.hasilMcu)) {
+      throw new BadRequestException(
+        'Sudah ada hasil MCU dari karyawan di surat ini. Surat tidak dapat dihapus.',
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.jadwalMcu.updateMany({ where: { suratPengantarId: id }, data: { suratPengantarId: null } }),
+      this.prisma.suratPengantar.delete({ where: { id } }),
+    ]);
+
+    if (surat.filePdf) {
+      try {
+        unlinkSync(join(process.cwd(), 'uploads', surat.filePdf));
+      } catch {
+        // file sudah tidak ada
+      }
+    }
+    return { message: 'Surat pengantar berhasil dihapus. Jadwal di dalamnya bisa diterbitkan ulang.' };
+  }
+
   async kirim(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
 

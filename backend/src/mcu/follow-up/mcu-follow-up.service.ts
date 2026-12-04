@@ -492,6 +492,78 @@ export class McuFollowUpService {
     return hasil;
   }
 
+  /**
+   * Hasil FU boleh diganti/dihapus selama belum direview ulang Dokter.
+   * Petugas (HC/Admin Dept/Klinik) atau karyawan pengunggahnya sendiri.
+   */
+  private async hasilFuBolehDiubah(hasilId: number, aktor: AktorMcu) {
+    const hasil = await this.prisma.hasilFollowUp.findUnique({
+      where: { id: hasilId },
+      include: { rekomendasiBaru: { select: { id: true } }, followUp: true },
+    });
+    if (!hasil) {
+      throw new NotFoundException('Hasil Follow Up tidak ditemukan');
+    }
+
+    const peran = this.akses.peranAktor(aktor);
+    const petugas = [UserRole.HC, UserRole.ADMIN_DEPT, UserRole.KLINIK].some((p) => peran.includes(p));
+    if (!petugas && hasil.diunggahOlehId !== aktor.id) {
+      throw new ForbiddenException('Anda hanya dapat mengubah hasil Follow Up yang Anda upload sendiri');
+    }
+
+    if (hasil.rekomendasiBaru || hasil.statusReview === StatusReview.SELESAI) {
+      throw new BadRequestException(
+        'Hasil Follow Up sudah direview ulang Dokter. Hapus rekomendasinya dulu bila hasil perlu diganti.',
+      );
+    }
+    return hasil;
+  }
+
+  async gantiFileHasil(hasilId: number, file: Express.Multer.File, aktor: AktorMcu) {
+    const hasil = await this.hasilFuBolehDiubah(hasilId, aktor);
+    if (!file) {
+      throw new BadRequestException('File hasil Follow Up wajib diupload');
+    }
+    const path = this.berkas.simpan(file, 'hasil-follow-up');
+    const tanggalSubmit = new Date();
+    const diperbarui = await this.prisma.hasilFollowUp.update({
+      where: { id: hasilId },
+      data: {
+        fileHasilFu: path,
+        namaFileAsli: file.originalname ?? null,
+        tanggalSubmit,
+        diunggahOlehId: aktor.id,
+        tipePengunggah: this.akses.tipePengunggah(aktor),
+        statusReview: StatusReview.MENUNGGU,
+        retensiHapusAt: tambahBulan(tanggalSubmit, BULAN_RETENSI_DOKUMEN),
+        fileDihapusAt: null,
+      },
+    });
+    this.berkas.hapus(hasil.fileHasilFu);
+    return diperbarui;
+  }
+
+  /** Hapus hasil FU salah upload; status Follow Up dikembalikan bila tidak ada hasil lain. */
+  async hapusHasil(hasilId: number, aktor: AktorMcu) {
+    const hasil = await this.hasilFuBolehDiubah(hasilId, aktor);
+    const followUp = hasil.followUp;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hasilFollowUp.delete({ where: { id: hasilId } });
+      const sisa = await tx.hasilFollowUp.count({ where: { followUpId: followUp.id } });
+      if (sisa === 0 && followUp.status === StatusFollowUp.TERLAKSANA) {
+        await tx.followUp.update({
+          where: { id: followUp.id },
+          data: {
+            status: followUp.tanggalPilihanKaryawan ? StatusFollowUp.TERJADWAL : StatusFollowUp.MENUNGGU_TANGGAL,
+          },
+        });
+      }
+    });
+    this.berkas.hapus(hasil.fileHasilFu);
+    return { message: 'Hasil Follow Up berhasil dihapus' };
+  }
+
   /** File hasil FU mentah hanya untuk HC & Dokter. */
   async pathFileHasil(hasilId: number, aktor: AktorMcu) {
     this.akses.wajibBolehLihatFileMedis(aktor);

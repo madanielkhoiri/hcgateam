@@ -323,6 +323,84 @@ export class McuHasilService {
     return this.berkas.resolveAbsolut(hasil.fileHasilMcu);
   }
 
+  /**
+   * Hasil hanya boleh diubah/dihapus selama Dokter belum menerbitkan
+   * rekomendasi. HC boleh semua; Klinik hanya hasil di jadwal kliniknya.
+   */
+  private async hasilBolehDiubah(id: number, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.KLINIK);
+
+    const hasil = await this.prisma.hasilMcu.findUnique({
+      where: { id },
+      include: { jadwalMcu: true, _count: { select: { rekomendasi: true } } },
+    });
+    if (!hasil) {
+      throw new NotFoundException('Hasil MCU tidak ditemukan');
+    }
+
+    const peran = this.akses.peranAktor(aktor);
+    if (!peran.includes(UserRole.HC)) {
+      const klinik = await this.akses.klinikDariAkun(aktor);
+      if (!klinik || klinik.id !== hasil.jadwalMcu.klinikId) {
+        throw new ForbiddenException('Klinik hanya dapat mengubah hasil MCU miliknya sendiri');
+      }
+    }
+
+    if (hasil._count.rekomendasi > 0) {
+      throw new BadRequestException(
+        'Hasil MCU sudah dibuatkan rekomendasi Dokter. Hapus rekomendasinya dulu bila hasil perlu diganti.',
+      );
+    }
+    return hasil;
+  }
+
+  /** Ganti file hasil MCU yang salah upload (sebelum direkomendasikan Dokter). */
+  async gantiFile(id: number, file: Express.Multer.File, aktor: AktorMcu) {
+    const hasil = await this.hasilBolehDiubah(id, aktor);
+    if (!file) {
+      throw new BadRequestException('File hasil MCU wajib diupload');
+    }
+
+    const path = this.berkas.simpan(file, 'hasil-mcu');
+    const tanggalUpload = new Date();
+    const diperbarui = await this.prisma.hasilMcu.update({
+      where: { id },
+      data: {
+        fileHasilMcu: path,
+        namaFileAsli: file.originalname ?? null,
+        tanggalUpload,
+        diunggahOlehId: aktor.id,
+        tipePengunggah: this.akses.tipePengunggah(aktor),
+        statusReview: StatusReview.MENUNGGU,
+        retensiHapusAt: tambahBulan(tanggalUpload, BULAN_RETENSI_DOKUMEN),
+        fileDihapusAt: null,
+      },
+      include: HASIL_INCLUDE,
+    });
+    this.berkas.hapus(hasil.fileHasilMcu);
+    return diperbarui;
+  }
+
+  /**
+   * Hapus hasil MCU yang salah input. Jadwal dikembalikan ke status sebelum
+   * hasil diupload (terkunci bila sudah lewat tanggal lock) agar bisa
+   * diupload ulang.
+   */
+  async hapus(id: number, aktor: AktorMcu) {
+    const hasil = await this.hasilBolehDiubah(id, aktor);
+    const sudahLock = hasil.jadwalMcu.tanggalLock.getTime() <= Date.now();
+
+    await this.prisma.$transaction([
+      this.prisma.hasilMcu.delete({ where: { id } }),
+      this.prisma.jadwalMcu.update({
+        where: { id: hasil.jadwalMcuId },
+        data: { statusPendaftaran: sudahLock ? StatusPendaftaran.TERKUNCI : StatusPendaftaran.DRAFT },
+      }),
+    ]);
+    this.berkas.hapus(hasil.fileHasilMcu);
+    return { message: 'Hasil MCU berhasil dihapus' };
+  }
+
   /** Dokter menandai hasil sedang direview. */
   async tandaiDireview(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.DOKTER, UserRole.HC);

@@ -67,6 +67,26 @@ export class SubmitRekomendasiDto {
   hasilFollowUpAsalId?: number;
 }
 
+/** Koreksi rekomendasi: status FIT/FU tidak diubah di sini (hapus lalu submit ulang). */
+export class UbahRekomendasiDto {
+  @IsOptional()
+  @IsString()
+  catatanMedisTerbatas?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, { message: 'Nama penyakit maksimal 300 karakter' })
+  penyakit?: string;
+
+  @IsOptional()
+  @IsString()
+  filePdfRekomendasi?: string;
+
+  @IsOptional()
+  @IsString()
+  suratRujukanFu?: string;
+}
+
 const REKOMENDASI_INCLUDE = {
   hasilMcu: {
     include: {
@@ -403,6 +423,126 @@ export class McuRekomendasiService {
     }
 
     return rekomendasi;
+  }
+
+  /**
+   * Rekomendasi hanya boleh dikoreksi/dihapus oleh Dokter atau HC, dan
+   * hanya siklus terakhir (rekomendasi lama yang sudah dilanjutkan siklus
+   * berikutnya tidak boleh diubah).
+   */
+  private async rekomendasiBolehDiubah(id: number, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.DOKTER, UserRole.HC);
+
+    const rekomendasi = await this.prisma.rekomendasiMcu.findUnique({
+      where: { id },
+      include: {
+        followUp: { include: { _count: { select: { hasilFollowUp: true } } } },
+        induksiUlang: { select: { id: true } },
+      },
+    });
+    if (!rekomendasi) {
+      throw new NotFoundException('Rekomendasi tidak ditemukan');
+    }
+
+    const lebihBaru = await this.prisma.rekomendasiMcu.count({
+      where: { hasilMcuId: rekomendasi.hasilMcuId, siklusKe: { gt: rekomendasi.siklusKe } },
+    });
+    if (lebihBaru > 0) {
+      throw new BadRequestException(
+        'Rekomendasi ini sudah dilanjutkan ke siklus berikutnya, tidak dapat diubah atau dihapus',
+      );
+    }
+    return rekomendasi;
+  }
+
+  /** Koreksi isi rekomendasi (catatan, penyakit, PDF, surat rujukan). */
+  async ubah(id: number, dto: UbahRekomendasiDto, aktor: AktorMcu) {
+    const rekomendasi = await this.rekomendasiBolehDiubah(id, aktor);
+    const fu = rekomendasi.status === StatusRekomendasi.FOLLOW_UP;
+
+    if (dto.filePdfRekomendasi !== undefined && !dto.filePdfRekomendasi) {
+      throw new BadRequestException('PDF rekomendasi Dokter tidak boleh dikosongkan');
+    }
+    if (fu && dto.suratRujukanFu !== undefined && !dto.suratRujukanFu) {
+      throw new BadRequestException('Surat rujukan FU tidak boleh dikosongkan');
+    }
+    const penyakit = dto.penyakit !== undefined ? rapikanPenyakit(dto.penyakit) : undefined;
+    if (fu && penyakit !== undefined && !penyakit) {
+      throw new BadRequestException('Nama penyakit wajib diisi untuk rekomendasi Follow Up');
+    }
+
+    const diperbarui = await this.prisma.rekomendasiMcu.update({
+      where: { id },
+      data: {
+        ...(dto.catatanMedisTerbatas !== undefined ? { catatanMedisTerbatas: dto.catatanMedisTerbatas.trim() || null } : {}),
+        ...(fu && penyakit !== undefined ? { penyakit } : {}),
+        ...(dto.filePdfRekomendasi ? { filePdfRekomendasi: dto.filePdfRekomendasi } : {}),
+        ...(fu && dto.suratRujukanFu ? { suratRujukanFu: dto.suratRujukanFu } : {}),
+      },
+      include: REKOMENDASI_INCLUDE,
+    });
+
+    // Berkas lama yang diganti dibuang.
+    if (dto.filePdfRekomendasi && dto.filePdfRekomendasi !== rekomendasi.filePdfRekomendasi) {
+      this.berkas.hapus(rekomendasi.filePdfRekomendasi);
+    }
+    if (fu && dto.suratRujukanFu && dto.suratRujukanFu !== rekomendasi.suratRujukanFu) {
+      this.berkas.hapus(rekomendasi.suratRujukanFu);
+    }
+    return this.saringPenyakit(diperbarui, aktor);
+  }
+
+  /**
+   * Hapus rekomendasi yang salah (mis. salah pilih FIT/FU). Hasil MCU / hasil
+   * FU asal kembali ke antrean review Dokter. Ditolak bila tahap berikutnya
+   * sudah berjalan: hasil Follow Up sudah diupload atau induksi ulang sudah
+   * didaftarkan.
+   */
+  async hapus(id: number, aktor: AktorMcu) {
+    const rekomendasi = await this.rekomendasiBolehDiubah(id, aktor);
+
+    if (rekomendasi.followUp && rekomendasi.followUp._count.hasilFollowUp > 0) {
+      throw new BadRequestException(
+        'Hasil Follow Up untuk rekomendasi ini sudah diupload. Hapus hasil Follow Up dulu.',
+      );
+    }
+    if (rekomendasi.induksiUlang) {
+      throw new BadRequestException(
+        'Induksi ulang untuk rekomendasi ini sudah didaftarkan. Hapus pendaftaran induksi dulu.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      if (rekomendasi.followUp) {
+        await tx.followUp.delete({ where: { id: rekomendasi.followUp.id } });
+      }
+      await tx.rekomendasiMcu.delete({ where: { id } });
+
+      if (rekomendasi.hasilFollowUpAsalId) {
+        // Rekomendasi hasil review ulang FU: hasil FU kembali menunggu review,
+        // dan Follow Up asal yang sempat ditutup (FIT) dibuka lagi.
+        const hasilFu = await tx.hasilFollowUp.update({
+          where: { id: rekomendasi.hasilFollowUpAsalId },
+          data: { statusReview: StatusReview.MENUNGGU },
+          select: { followUpId: true },
+        });
+        if (rekomendasi.status === StatusRekomendasi.FIT) {
+          await tx.followUp.update({
+            where: { id: hasilFu.followUpId },
+            data: { status: StatusFollowUp.TERLAKSANA, ditutupAt: null },
+          });
+        }
+      } else {
+        await tx.hasilMcu.update({
+          where: { id: rekomendasi.hasilMcuId },
+          data: { statusReview: StatusReview.MENUNGGU },
+        });
+      }
+    });
+
+    this.berkas.hapus(rekomendasi.filePdfRekomendasi);
+    this.berkas.hapus(rekomendasi.suratRujukanFu);
+    return { message: 'Rekomendasi berhasil dihapus. Hasil kembali ke antrean review Dokter.' };
   }
 
   /**

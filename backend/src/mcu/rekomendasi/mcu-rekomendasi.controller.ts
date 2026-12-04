@@ -6,9 +6,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -24,6 +26,7 @@ import type { AktorMcu } from '../common/mcu-aktor';
 import {
   McuRekomendasiService,
   SubmitRekomendasiDto,
+  UbahRekomendasiDto,
 } from './mcu-rekomendasi.service';
 
 @Controller('mcu/rekomendasi')
@@ -82,6 +85,20 @@ export class McuRekomendasiController {
     @Body() dto: SubmitRekomendasiDto,
   ) {
     return this.service.submit(hasilMcuId, dto, aktor);
+  }
+
+  @Patch(':id')
+  ubah(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UbahRekomendasiDto,
+  ) {
+    return this.service.ubah(id, dto, aktor);
+  }
+
+  @Delete(':id')
+  hapus(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.service.hapus(id, aktor);
   }
 
   @Post(':id/teruskan')

@@ -406,7 +406,7 @@
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.3px;
-  text-align: left;
+  text-align: center;
   text-transform: uppercase;
 }
 
@@ -414,6 +414,7 @@
   padding: 11px 13px;
   border-bottom: 1px solid #d0d8e1;
   vertical-align: middle;
+  text-align: center;
 }
 
 .table tbody tr:last-child td {
@@ -427,6 +428,7 @@
 .tableNama {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
 }
 
@@ -441,6 +443,7 @@
 
 .rowAksi {
   display: flex;
+  justify-content: center;
   gap: 6px;
   flex-wrap: wrap;
 }

@@ -12,8 +12,10 @@ import {
   ArrowLeft,
   CalendarCheck,
   Download,
+  FileUp,
   Repeat2,
   Timer,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -236,6 +238,37 @@ export default function FollowUpPage() {
       setSukses(
         `${hasil.diproses} kasus FU melewati batas ditandai dan Admin Dept sudah di-reminder.`,
       );
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  /** Ganti/hapus hasil FU salah upload - selama belum direview ulang Dokter. */
+  async function gantiHasilFu(idHasil: number, file: File | undefined) {
+    if (!file) return;
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.gantiFile(`/follow-up/hasil/${idHasil}/file`, file);
+      setSukses('File hasil Follow Up berhasil diganti.');
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusHasilFu(idHasil: number) {
+    if (!confirm('Hapus hasil Follow Up ini? Hasil bisa diupload ulang setelahnya.')) return;
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/follow-up/hasil/${idHasil}`);
+      setSukses('Hasil Follow Up dihapus.');
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -541,6 +574,41 @@ export default function FollowUpPage() {
                             >
                               <Download size={12} />
                             </button>
+                          ) : null}
+
+                          {bolehUnggah &&
+                          hasilTerakhir &&
+                          hasilTerakhir.statusReview !== 'SELESAI' &&
+                          !hasilTerakhir.rekomendasiBaru ? (
+                            <>
+                              <label
+                                className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                                title="Ganti file hasil Follow Up yang salah upload"
+                                style={{ cursor: proses ? 'not-allowed' : 'pointer' }}
+                              >
+                                <FileUp size={12} />
+                                Ganti
+                                <input
+                                  type="file"
+                                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                  hidden
+                                  disabled={proses}
+                                  onChange={(event) => {
+                                    void gantiHasilFu(hasilTerakhir.id, event.target.files?.[0]);
+                                    event.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                                onClick={() => void hapusHasilFu(hasilTerakhir.id)}
+                                disabled={proses}
+                                title="Hapus hasil Follow Up yang salah upload"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </>
                           ) : null}
                         </div>
                       </td>

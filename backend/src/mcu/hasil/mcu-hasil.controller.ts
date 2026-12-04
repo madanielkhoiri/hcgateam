@@ -5,9 +5,11 @@
 
 import {
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -91,6 +93,21 @@ export class McuHasilController {
   ) {
     const path = await this.service.pathFile(id, aktor);
     return response.sendFile(path);
+  }
+
+  @Patch(':id/file')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  gantiFile(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.service.gantiFile(id, file, aktor);
+  }
+
+  @Delete(':id')
+  hapus(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.service.hapus(id, aktor);
   }
 
   @Post(':id/tandai-direview')

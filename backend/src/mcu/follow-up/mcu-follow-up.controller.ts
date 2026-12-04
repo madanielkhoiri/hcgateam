@@ -6,9 +6,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -119,6 +121,21 @@ export class McuFollowUpController {
     @Body() dto: ReminderFuDto,
   ) {
     return this.service.reminderFuTerlambat(id, dto, aktor);
+  }
+
+  @Patch('hasil/:hasilId/file')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  gantiFileHasil(
+    @Aktor() aktor: AktorMcu,
+    @Param('hasilId', ParseIntPipe) hasilId: number,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.service.gantiFileHasil(hasilId, file, aktor);
+  }
+
+  @Delete('hasil/:hasilId')
+  hapusHasil(@Aktor() aktor: AktorMcu, @Param('hasilId', ParseIntPipe) hasilId: number) {
+    return this.service.hapusHasil(hasilId, aktor);
   }
 
   /** File hasil FU mentah - hanya HC & Dokter. */

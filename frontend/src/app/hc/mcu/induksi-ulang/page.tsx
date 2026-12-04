@@ -12,6 +12,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   ShieldCheck,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -152,6 +153,27 @@ export default function InduksiUlangPage() {
       );
       setDialogDaftar(null);
       setInputCatatan('');
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusInduksi(item: InduksiUlang) {
+    if (
+      !confirm(
+        `Hapus pendaftaran induksi ulang ${item.karyawan.nama}? Rekomendasi FIT-nya bisa didaftarkan ulang.`,
+      )
+    ) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/induksi-ulang/${item.id}`);
+      setSukses(`Pendaftaran induksi ulang ${item.karyawan.nama} dihapus.`);
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -421,12 +443,12 @@ export default function InduksiUlangPage() {
                               className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
                               onClick={() => {
                                 setDialogJadwal(item);
-                                setInputTanggal('');
+                                setInputTanggal(item.tanggalPelaksanaan ? item.tanggalPelaksanaan.slice(0, 10) : '');
                                 setInputCatatan(item.catatan ?? '');
                               }}
                             >
                               <CalendarPlus size={12} />
-                              Jadwalkan
+                              {item.tanggalPelaksanaan ? 'Ubah jadwal' : 'Jadwalkan'}
                             </button>
 
                             <button
@@ -441,6 +463,19 @@ export default function InduksiUlangPage() {
                               Selesai
                             </button>
                           </>
+                        ) : null}
+
+                        {(bolehDaftarkan || adalahShe) && item.status !== 'SELESAI' ? (
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                            onClick={() => void hapusInduksi(item)}
+                            disabled={proses}
+                            title="Hapus pendaftaran induksi yang salah"
+                          >
+                            <Trash2 size={12} />
+                            Hapus
+                          </button>
                         ) : null}
                       </div>
                     </td>

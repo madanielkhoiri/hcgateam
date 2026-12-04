@@ -21,7 +21,7 @@ import styles from '../mcu.module.css';
 
 type DataMacet = { batas: Record<string, number>; daftar: ProsesMacetMcu[] };
 
-const angka = { textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' as const };
+const angka = { textAlign: 'center' as const, fontVariantNumeric: 'tabular-nums' as const };
 
 /** Warna persen patuh: ≥90 hijau, ≥75 kuning, di bawahnya merah. */
 function nadaPatuh(persen: number) {

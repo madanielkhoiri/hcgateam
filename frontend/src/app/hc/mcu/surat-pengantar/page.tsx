@@ -11,7 +11,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Download, FileSignature, RefreshCw, Send } from 'lucide-react';
+import { ArrowLeft, Download, FileSignature, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -206,6 +206,28 @@ export default function SuratPengantarPage() {
     try {
       await mcuApi.kirim(`/surat-pengantar/${item.id}/cetak-ulang`);
       setSukses(`PDF surat ${item.nomorSurat} berhasil dicetak ulang.`);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusSurat(item: SuratPengantar) {
+    if (
+      !confirm(
+        `Hapus surat pengantar ${item.nomorSurat}? Jadwal karyawan di dalamnya akan dilepas ` +
+          'dan bisa diterbitkan ulang dalam surat baru.',
+      )
+    ) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/surat-pengantar/${item.id}`);
+      setSukses(`Surat ${item.nomorSurat} dihapus. Jadwalnya bisa diterbitkan ulang.`);
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -503,6 +525,19 @@ export default function SuratPengantarPage() {
                           >
                             <Send size={12} />
                             Kirim
+                          </button>
+                        ) : null}
+
+                        {adalahHc ? (
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                            onClick={() => void hapusSurat(item)}
+                            disabled={proses}
+                            title="Hapus surat yang salah terbit"
+                          >
+                            <Trash2 size={12} />
+                            Hapus
                           </button>
                         ) : null}
                       </div>

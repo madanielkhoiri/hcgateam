@@ -416,6 +416,45 @@ export class McuJadwalService {
   }
 
   /** Pembatalan jadwal terkunci hanya boleh oleh HC. */
+  /**
+   * Hapus permanen jadwal yang salah input. Ditolak bila hasil MCU sudah
+   * diupload atau jadwal sudah masuk surat pengantar (hapus suratnya dulu).
+   * Admin Dept hanya jadwal departemennya yang belum terkunci; HC semua.
+   */
+  async hapus(id: number, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+
+    const jadwal = await this.prisma.jadwalMcu.findUnique({
+      where: { id },
+      include: { hasilMcu: { select: { id: true } } },
+    });
+    if (!jadwal) {
+      throw new NotFoundException('Jadwal MCU tidak ditemukan');
+    }
+    if (jadwal.hasilMcu) {
+      throw new BadRequestException(
+        'Hasil MCU untuk jadwal ini sudah diupload. Hapus hasil MCU dulu bila jadwal salah.',
+      );
+    }
+    if (jadwal.suratPengantarId) {
+      throw new BadRequestException(
+        'Jadwal ini sudah masuk surat pengantar. Hapus surat pengantarnya dulu, lalu hapus jadwal.',
+      );
+    }
+
+    if (!this.akses.punyaPeran(aktor, UserRole.HC)) {
+      await this.akses.wajibDepartemenSendiri(aktor, jadwal.departemenId);
+      if (this.sudahTerkunci(jadwal)) {
+        throw new ForbiddenException(
+          'Jadwal sudah terkunci (H-3 hari). Hanya akun HC yang dapat menghapus.',
+        );
+      }
+    }
+
+    await this.prisma.jadwalMcu.delete({ where: { id } });
+    return { message: 'Jadwal MCU berhasil dihapus' };
+  }
+
   async batalkan(id: number, dto: BatalkanJadwalDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
 

@@ -6,6 +6,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -60,6 +61,11 @@ export class McuInduksiController {
     @Body() dto: DaftarInduksiDto,
   ) {
     return this.service.daftarkan(rekomendasiId, dto, aktor);
+  }
+
+  @Delete(':id')
+  hapus(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.service.hapus(id, aktor);
   }
 
   @Post(':id/jadwalkan')

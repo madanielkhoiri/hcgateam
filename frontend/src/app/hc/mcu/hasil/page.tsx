@@ -8,7 +8,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Download, FlaskConical, Upload } from 'lucide-react';
+import { ArrowLeft, Download, FileUp, FlaskConical, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -301,6 +301,44 @@ function HasilAdminPage() {
     }
   }
 
+  /** Ganti file hasil yang salah upload (sebelum Dokter membuat rekomendasi). */
+  async function gantiFile(item: HasilMcu, file: File | undefined) {
+    if (!file) return;
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.gantiFile(`/hasil/${item.id}/file`, file);
+      setSukses(`File hasil MCU ${item.jadwalMcu.karyawan.nama} berhasil diganti.`);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusHasil(item: HasilMcu) {
+    if (
+      !confirm(
+        `Hapus hasil MCU ${item.jadwalMcu.karyawan.nama}? Jadwalnya akan kembali ke daftar ` +
+          '"Menunggu Upload Hasil" sehingga bisa diupload ulang.',
+      )
+    ) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.hapus(`/hasil/${item.id}`);
+      setSukses(`Hasil MCU ${item.jadwalMcu.karyawan.nama} dihapus.`);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
   async function unduh(item: HasilMcu) {
     setGalat(null);
 
@@ -538,6 +576,39 @@ function HasilAdminPage() {
                             {item.fileDihapusAt ? 'Retensi habis' : 'Terbatas'}
                           </span>
                         )}
+
+                        {bolehUnggah && item.statusReview !== 'SELESAI' ? (
+                          <div className={styles.rowAksi} style={{ marginTop: 6 }}>
+                            <label
+                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              title="Ganti file yang salah upload"
+                              style={{ cursor: proses ? 'not-allowed' : 'pointer' }}
+                            >
+                              <FileUp size={12} />
+                              Ganti file
+                              <input
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                hidden
+                                disabled={proses}
+                                onChange={(event) => {
+                                  void gantiFile(item, event.target.files?.[0]);
+                                  event.target.value = '';
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              onClick={() => void hapusHasil(item)}
+                              disabled={proses}
+                              title="Hapus hasil yang salah upload"
+                            >
+                              <Trash2 size={12} />
+                              Hapus
+                            </button>
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   );

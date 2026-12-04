@@ -212,6 +212,27 @@ export class McuInduksiService {
     return induksi;
   }
 
+  /**
+   * Hapus pendaftaran induksi yang salah (belum selesai). Rekomendasi FIT
+   * pemicunya bisa didaftarkan ulang.
+   */
+  async hapus(id: number, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC, UserRole.SHE);
+    const induksi = await this.detail(id);
+
+    if (induksi.status === StatusInduksiUlang.SELESAI) {
+      throw new BadRequestException(
+        'Induksi ulang sudah selesai dan masa berlaku MCU sudah diperbarui, tidak dapat dihapus',
+      );
+    }
+    if (!this.akses.punyaPeran(aktor, UserRole.HC) && !this.akses.punyaPeran(aktor, UserRole.SHE)) {
+      await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+    }
+
+    await this.prisma.induksiUlang.delete({ where: { id } });
+    return { message: 'Pendaftaran induksi ulang berhasil dihapus' };
+  }
+
   /** SHE menjadwalkan pelaksanaan induksi ulang. */
   async jadwalkan(id: number, dto: JadwalkanInduksiDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.SHE);
