@@ -442,7 +442,7 @@ export default function FollowUpPage() {
                       <td>Ke-{item.siklusKe}</td>
                       <td>
                         {item.posBiaya === 'DITANGGUNG_HCGA' ? (
-                          <BadgeStatus nilai="SELESAI" teks="Ditanggung HCGA" />
+                          <BadgeStatus nilai="SELESAI" teks="Ditanggung Perusahaan" />
                         ) : (
                           <BadgeStatus nilai="netral" teks="Mandiri" />
                         )}
@@ -693,7 +693,7 @@ export default function FollowUpPage() {
                 }
               >
                 <option value="MANDIRI">Mandiri oleh karyawan</option>
-                <option value="DITANGGUNG_HCGA">Ditanggung HCGA</option>
+                <option value="DITANGGUNG_HCGA">Ditanggung Perusahaan</option>
               </select>
             </Field>
           </div>
@@ -758,7 +758,7 @@ export default function FollowUpPage() {
               Surat rujukan FU sudah diterbitkan Dokter pada tahap rekomendasi
               dan dapat diunduh dari halaman Rekomendasi. Pembiayaan mengikuti
               keputusan HC: {dialogTanggal.posBiaya === 'DITANGGUNG_HCGA'
-                ? 'ditanggung HCGA'
+                ? 'ditanggung perusahaan'
                 : 'mandiri oleh karyawan'}.
             </Pesan>
           </div>
