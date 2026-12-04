@@ -17,6 +17,7 @@ import { diskStorage } from 'multer';
 import { extname } from 'path';
 
 import { NotaService } from './nota.service';
+import { DeklarasiAksesService } from '../bantuan/deklarasi-akses.service';
 import { SnakeCaseInterceptor } from '../bantuan/snake-case.interceptor';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
@@ -84,14 +85,19 @@ const opsiUploadNota = {
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('HC_DEKLARASI')
 export class NotaController {
-  constructor(private readonly notaService: NotaService) {}
+  constructor(
+    private readonly notaService: NotaService,
+    private readonly akses: DeklarasiAksesService,
+  ) {}
 
   // <--- menyimpan nominal OCR sementara / koreksi manual --->
   @Post('ocr-sementara/:idNota')
-  isiNominalOcrSementara(
+  async isiNominalOcrSementara(
     @Param('idNota') idNota: string,
     @Body('nominal') nominal: number,
+    @Req() req: any,
   ) {
+    await this.akses.wajibAksesNota(req.user, Number(idNota));
     return this.notaService.isiNominalOcrSementara(
       Number(idNota),
       Number(nominal),
@@ -119,7 +125,8 @@ export class NotaController {
   // <--- karyawan mengubah nota: ganti foto (otomatis OCR ulang) dan/atau data settlement --->
   @Patch(':idNota')
   @UseInterceptors(FileInterceptor('file_nota', opsiUploadNota))
-  ubahNota(
+  async ubahNota(
+    @Req() req: any,
     @Param('idNota') idNota: string,
     @Body('kategori_nota') kategoriNota: string | undefined,
     @Body('barang_jasa') barangJasa: string | undefined,
@@ -128,6 +135,7 @@ export class NotaController {
     @Body('jumlah_item_settlement') jumlahItemSettlement: string | undefined,
     @UploadedFile() file?: Express.Multer.File,
   ) {
+    await this.akses.denganBuangFile(file, () => this.akses.wajibAksesNota(req.user, Number(idNota)));
     return this.notaService.ubahNota(Number(idNota), file, {
       kategoriNota,
       barangJasa,
@@ -144,7 +152,8 @@ export class NotaController {
   // <--- upload gambar nota satu per satu + kategori nota, tanpa batas MB dari kode aplikasi --->
   @Post('upload/:idDeklarasi')
   @UseInterceptors(FileInterceptor('file_nota', opsiUploadNota))
-  uploadNota(
+  async uploadNota(
+    @Req() req: any,
     @Param('idDeklarasi') idDeklarasi: string,
     @Body('kategori_nota') kategoriNota: string,
     @Body('id_nota_revisi') idNotaRevisi: string,
@@ -154,6 +163,7 @@ export class NotaController {
     @Body('jumlah_item_settlement') jumlahItemSettlement: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    await this.akses.denganBuangFile(file, () => this.akses.wajibAksesDeklarasi(req.user, Number(idDeklarasi)));
     return this.notaService.simpanNotaUpload(
       Number(idDeklarasi),
       file,
@@ -169,14 +179,16 @@ export class NotaController {
 
   // <--- mengambil nota deklarasi --->
   @Get('deklarasi/:idDeklarasi')
-  ambilNotaBerdasarkanDeklarasi(@Param('idDeklarasi') idDeklarasi: string) {
+  async ambilNotaBerdasarkanDeklarasi(@Param('idDeklarasi') idDeklarasi: string, @Req() req: any) {
+    await this.akses.wajibAksesDeklarasi(req.user, Number(idDeklarasi));
     return this.notaService.ambilNotaBerdasarkanDeklarasi(Number(idDeklarasi));
   }
   // <--- end --->
 
   // <--- menghapus nota --->
   @Delete(':idNota')
-  hapusNota(@Param('idNota') idNota: string) {
+  async hapusNota(@Param('idNota') idNota: string, @Req() req: any) {
+    await this.akses.wajibAksesNota(req.user, Number(idNota));
     return this.notaService.hapusNota(Number(idNota));
   }
   // <--- end --->

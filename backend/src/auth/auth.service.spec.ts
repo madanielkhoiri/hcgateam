@@ -153,3 +153,44 @@ describe('AuthService.changePassword', () => {
     expect(await bcrypt.compare('baru123456', hashBaru)).toBe(true);
   });
 });
+
+describe('AuthService.updateProfile', () => {
+  it('mengembalikan email & nomor telepon terbaru dan mencatat audit perubahan', async () => {
+    const sebelum = { ...buatUser(), email: null, phoneNumber: '0811', jabatan: null, departemen: null };
+    const sesudah = { ...sebelum, email: 'budi@contoh.id', phoneNumber: '0822' };
+    const { service, auditLog } = buatService({
+      findById: jest.fn().mockResolvedValue(sebelum),
+      updateProfile: jest.fn().mockResolvedValue(sesudah),
+    });
+
+    const hasil = await service.updateProfile(1, {
+      name: 'Budi',
+      username: 'budi',
+      email: 'budi@contoh.id',
+      phoneNumber: '0822',
+    });
+
+    expect(hasil.user).toEqual(expect.objectContaining({ email: 'budi@contoh.id', phoneNumber: '0822' }));
+    expect(auditLog.catat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aksi: 'PROFIL_DIUBAH_SENDIRI',
+        detail: {
+          email: { dari: null, ke: 'budi@contoh.id' },
+          phoneNumber: { dari: '0811', ke: '0822' },
+        },
+      }),
+    );
+  });
+
+  it('tidak mencatat audit bila tidak ada yang berubah', async () => {
+    const sama = { ...buatUser(), email: 'a@b.id', phoneNumber: '0811', jabatan: null, departemen: null };
+    const { service, auditLog } = buatService({
+      findById: jest.fn().mockResolvedValue(sama),
+      updateProfile: jest.fn().mockResolvedValue(sama),
+    });
+
+    await service.updateProfile(1, { name: 'Budi', username: 'budi' });
+
+    expect(auditLog.catat).not.toHaveBeenCalled();
+  });
+});

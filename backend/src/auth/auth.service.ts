@@ -179,6 +179,10 @@ export class AuthService {
         role: user.role,
         accessKeys: user.accessKeys,
         vendorId: user.vendorId,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        jabatan: user.jabatan,
+        departemen: user.departemen,
       },
     };
   }

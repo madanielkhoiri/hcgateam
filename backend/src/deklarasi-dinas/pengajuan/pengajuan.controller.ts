@@ -24,6 +24,7 @@ import { extname } from 'path';
 import { BuatPengajuanDto } from './dto/buat-pengajuan.dto';
 import { UpdateStatusPengajuanDto } from './dto/update-status-pengajuan.dto';
 import { PengajuanService } from './pengajuan.service';
+import { DeklarasiAksesService } from '../bantuan/deklarasi-akses.service';
 import { SnakeCaseInterceptor } from '../bantuan/snake-case.interceptor';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
@@ -83,7 +84,10 @@ function filterFileDokumenDanGambar(
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('HC_DEKLARASI')
 export class PengajuanController {
-  constructor(private readonly pengajuanService: PengajuanService) {}
+  constructor(
+    private readonly pengajuanService: PengajuanService,
+    private readonly akses: DeklarasiAksesService,
+  ) {}
 
   // <--- membuat pengajuan baru dengan upload file STD dan RAB --->
   @Post()
@@ -126,16 +130,22 @@ export class PengajuanController {
       },
     ),
   )
-  buatPengajuan(
+  async buatPengajuan(
     @Body() data: BuatPengajuanDto,
     @UploadedFiles()
     files: {
       file_std?: Express.Multer.File[];
       file_rab?: Express.Multer.File[];
     },
+    @Req() req: any,
   ) {
-    const fileStd = files.file_std?.[0];
-    const fileRab = files.file_rab?.[0];
+    const fileStd = files?.file_std?.[0];
+    const fileRab = files?.file_rab?.[0];
+
+    // Pengajuan dana dibuat pengelola (Admin), bukan karyawan sendiri.
+    await this.akses.denganBuangFile(fileStd, () =>
+      this.akses.denganBuangFile(fileRab, () => this.akses.wajibPenyetuju(req.user)),
+    );
 
     return this.pengajuanService.buatPengajuan(data, fileStd, fileRab);
   }
@@ -192,14 +202,16 @@ export class PengajuanController {
 
   // <--- mengambil semua pengajuan --->
   @Get()
-  ambilSemuaPengajuan() {
+  ambilSemuaPengajuan(@Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.pengajuanService.ambilSemuaPengajuan();
   }
   // <--- end --->
 
   // <--- mengambil pengajuan berdasarkan pengguna --->
   @Get('pengguna/:idPengguna')
-  ambilPengajuanBerdasarkanPengguna(@Param('idPengguna') idPengguna: string) {
+  ambilPengajuanBerdasarkanPengguna(@Param('idPengguna') idPengguna: string, @Req() req: any) {
+    this.akses.wajibAksesPengguna(req.user, Number(idPengguna));
     return this.pengajuanService.ambilPengajuanBerdasarkanPengguna(
       Number(idPengguna),
     );
@@ -212,7 +224,9 @@ export class PengajuanController {
     @Param('idPengguna') idPengguna: string,
     @Query('tanggalMulai') tanggalMulai?: string,
     @Query('tanggalSelesai') tanggalSelesai?: string,
+    @Req() req?: any,
   ) {
+    this.akses.wajibPenyetuju(req?.user);
     return this.pengajuanService.ambilStdOtomatis(
       Number(idPengguna),
       tanggalMulai,
@@ -222,7 +236,8 @@ export class PengajuanController {
 
   // <--- mengambil detail pengajuan --->
   @Get(':idPengajuan')
-  ambilPengajuanBerdasarkanId(@Param('idPengajuan') idPengajuan: string) {
+  async ambilPengajuanBerdasarkanId(@Param('idPengajuan') idPengajuan: string, @Req() req: any) {
+    await this.akses.wajibAksesPengajuan(req.user, Number(idPengajuan));
     return this.pengajuanService.ambilPengajuanBerdasarkanId(
       Number(idPengajuan),
     );

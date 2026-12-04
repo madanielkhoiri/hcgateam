@@ -1,4 +1,5 @@
-import { Controller, Get, Param, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Param, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { DeklarasiAksesService } from '../bantuan/deklarasi-akses.service';
 
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
@@ -13,15 +14,20 @@ import { SnakeCaseInterceptor } from '../bantuan/snake-case.interceptor';
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('HC_DEKLARASI')
 export class PenggunaController {
-  constructor(private readonly penggunaService: PenggunaService) {}
+  constructor(
+    private readonly penggunaService: PenggunaService,
+    private readonly akses: DeklarasiAksesService,
+  ) {}
 
   @Get()
-  ambilSemuaPengguna() {
+  ambilSemuaPengguna(@Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.penggunaService.ambilSemuaPengguna();
   }
 
   @Get(':id')
-  ambilPenggunaBerdasarkanId(@Param('id') id: string) {
+  ambilPenggunaBerdasarkanId(@Param('id') id: string, @Req() req: any) {
+    this.akses.wajibAksesPengguna(req.user, Number(id));
     return this.penggunaService.ambilPenggunaBerdasarkanId(Number(id));
   }
 }

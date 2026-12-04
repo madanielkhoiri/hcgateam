@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -267,6 +268,14 @@ export class PengajuanService {
       );
     }
 
+    // SELESAI hanya lewat upload bukti transfer (yang sekaligus membuat
+    // saldo karyawan). Mengubah status langsung akan membuat pengajuan
+    // tampak selesai padahal saldonya tidak pernah masuk.
+    if (data.status_pengajuan === 'SELESAI' || data.status_pengajuan === 'DISETUJUI') {
+      throw new BadRequestException(
+        'Pengajuan diselesaikan dengan upload bukti transfer oleh FA, bukan dengan mengubah status.',
+      );
+    }
     if (
       pengajuan.statusPengajuan === 'MENUNGGU_TRANSFER' &&
       data.status_pengajuan !== 'MENUNGGU_TRANSFER'
@@ -293,6 +302,9 @@ export class PengajuanService {
     }
 
     if (data.status_pengajuan === 'MENUNGGU_TRANSFER') {
+      if (aktor.role !== UserRole.FA) {
+        throw new ForbiddenException('Persetujuan pengajuan dana dilakukan oleh FA.');
+      }
       if (pengajuan.statusPengajuan !== 'DIAJUKAN') {
         throw new BadRequestException(
           'Hanya pengajuan berstatus Diajukan yang dapat disetujui FA.',
@@ -336,6 +348,9 @@ export class PengajuanService {
     aktor: { role: UserRole },
   ) {
     wajibPenyetujuDeklarasi(aktor.role);
+    if (aktor.role !== UserRole.FA) {
+      throw new ForbiddenException('Bukti transfer diupload oleh FA.');
+    }
 
     let pengajuan = await this.ambilPengajuanBerdasarkanId(idPengajuan);
 

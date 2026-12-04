@@ -17,6 +17,7 @@ import { extname } from 'path';
 
 import { BuatSaldoDto } from './buat-saldo.dto';
 import { SaldoService } from './saldo.service';
+import { DeklarasiAksesService } from '../bantuan/deklarasi-akses.service';
 import { SnakeCaseInterceptor } from '../bantuan/snake-case.interceptor';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
@@ -67,25 +68,32 @@ function filterFileGambar(
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('HC_DEKLARASI')
 export class SaldoController {
-  constructor(private readonly saldoService: SaldoService) {}
+  constructor(
+    private readonly saldoService: SaldoService,
+    private readonly akses: DeklarasiAksesService,
+  ) {}
 
   @Post()
-  buatSaldo(@Body() data: BuatSaldoDto) {
+  buatSaldo(@Body() data: BuatSaldoDto, @Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.saldoService.buatSaldo(data);
   }
 
   @Get()
-  ambilSemuaSaldo() {
+  ambilSemuaSaldo(@Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.saldoService.ambilSemuaSaldo();
   }
 
   @Get('pengguna/:idPengguna')
-  ambilSaldoBerdasarkanPengguna(@Param('idPengguna') idPengguna: string) {
+  ambilSaldoBerdasarkanPengguna(@Param('idPengguna') idPengguna: string, @Req() req: any) {
+    this.akses.wajibAksesPengguna(req.user, Number(idPengguna));
     return this.saldoService.ambilSaldoBerdasarkanPengguna(Number(idPengguna));
   }
 
   @Get('pengguna/:idPengguna/aktif')
-  ambilSaldoAktifPengguna(@Param('idPengguna') idPengguna: string) {
+  ambilSaldoAktifPengguna(@Param('idPengguna') idPengguna: string, @Req() req: any) {
+    this.akses.wajibAksesPengguna(req.user, Number(idPengguna));
     return this.saldoService.ambilSaldoAktifPengguna(Number(idPengguna));
   }
 
@@ -118,11 +126,13 @@ export class SaldoController {
        */
     }),
   )
-  uploadBuktiPengembalian(
+  async uploadBuktiPengembalian(
     @Param('idSaldo') idSaldo: string,
     @Body('nominal_pengembalian') nominalPengembalian: string,
     @UploadedFile() file: Express.Multer.File,
+    @Req() req: any,
   ) {
+    await this.akses.denganBuangFile(file, () => this.akses.wajibAksesSaldo(req.user, Number(idSaldo)));
     return this.saldoService.uploadBuktiPengembalian(
       Number(idSaldo),
       file,
@@ -150,7 +160,8 @@ export class SaldoController {
   // <--- end --->
 
   @Get(':idSaldo')
-  ambilSaldoBerdasarkanId(@Param('idSaldo') idSaldo: string) {
+  async ambilSaldoBerdasarkanId(@Param('idSaldo') idSaldo: string, @Req() req: any) {
+    await this.akses.wajibAksesSaldo(req.user, Number(idSaldo));
     return this.saldoService.ambilSaldoBerdasarkanId(Number(idSaldo));
   }
 }

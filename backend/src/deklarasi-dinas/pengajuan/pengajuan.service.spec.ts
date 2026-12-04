@@ -395,7 +395,7 @@ describe('PengajuanService.updateStatusPengajuan', () => {
   it('MENUNGGU_TRANSFER hanya boleh dari status DIAJUKAN', async () => {
     const { service } = buatService({ pengajuanDetail: pengajuanFixture({ statusPengajuan: 'DITOLAK' }) });
 
-    await expect(service.updateStatusPengajuan(1, { status_pengajuan: 'MENUNGGU_TRANSFER' } as any, aktor())).rejects.toThrow(
+    await expect(service.updateStatusPengajuan(1, { status_pengajuan: 'MENUNGGU_TRANSFER' } as any, aktor(UserRole.FA))).rejects.toThrow(
       'Hanya pengajuan berstatus Diajukan',
     );
   });
@@ -403,7 +403,7 @@ describe('PengajuanService.updateStatusPengajuan', () => {
   it('MENUNGGU_TRANSFER memberi catatan default kalau tidak diisi', async () => {
     const { service, update } = buatService();
 
-    await service.updateStatusPengajuan(1, { status_pengajuan: 'MENUNGGU_TRANSFER' } as any, aktor());
+    await service.updateStatusPengajuan(1, { status_pengajuan: 'MENUNGGU_TRANSFER' } as any, aktor(UserRole.FA));
 
     expect(update).toHaveBeenCalledWith({
       where: { id: 1 },
@@ -427,7 +427,7 @@ describe('PengajuanService.uploadBuktiTransfer', () => {
   it('menolak tanpa file bukti transfer', async () => {
     const { service } = buatService({ pengajuanDetail: pengajuanFixture({ statusPengajuan: 'MENUNGGU_TRANSFER' }) });
 
-    await expect(service.uploadBuktiTransfer(1, undefined, { nominal_transfer: 1000 }, aktor())).rejects.toThrow(
+    await expect(service.uploadBuktiTransfer(1, undefined, { nominal_transfer: 1000 }, aktor(UserRole.FA))).rejects.toThrow(
       'Bukti transfer wajib diupload',
     );
   });
@@ -435,7 +435,7 @@ describe('PengajuanService.uploadBuktiTransfer', () => {
   it('menolak kalau status bukan MENUNGGU_TRANSFER', async () => {
     const { service } = buatService({ pengajuanDetail: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
 
-    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 1000 }, aktor())).rejects.toThrow(
+    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 1000 }, aktor(UserRole.FA))).rejects.toThrow(
       'hanya dapat diupload ketika status pengajuan Menunggu Transfer',
     );
   });
@@ -445,7 +445,7 @@ describe('PengajuanService.uploadBuktiTransfer', () => {
       pengajuanDetail: pengajuanFixture({ statusPengajuan: 'MENUNGGU_TRANSFER', idSaldo: 5 }),
     });
 
-    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 1000 }, aktor())).rejects.toThrow(
+    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 1000 }, aktor(UserRole.FA))).rejects.toThrow(
       'sudah memiliki saldo transfer',
     );
   });
@@ -453,7 +453,7 @@ describe('PengajuanService.uploadBuktiTransfer', () => {
   it('menolak nominal transfer <= 0 atau bukan angka', async () => {
     const { service } = buatService({ pengajuanDetail: pengajuanFixture({ statusPengajuan: 'MENUNGGU_TRANSFER' }) });
 
-    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 0 }, aktor())).rejects.toThrow(
+    await expect(service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 0 }, aktor(UserRole.FA))).rejects.toThrow(
       'Nominal transfer wajib lebih dari 0',
     );
   });
@@ -463,7 +463,7 @@ describe('PengajuanService.uploadBuktiTransfer', () => {
       pengajuanDetail: pengajuanFixture({ statusPengajuan: 'MENUNGGU_TRANSFER' }),
     });
 
-    await service.uploadBuktiTransfer(1, fileFixture('bukti.jpg'), { nominal_transfer: 50000, tanggal_transfer: '2026-01-05' }, aktor());
+    await service.uploadBuktiTransfer(1, fileFixture('bukti.jpg'), { nominal_transfer: 50000, tanggal_transfer: '2026-01-05' }, aktor(UserRole.FA));
 
     expect(saldoService.buatSaldo).toHaveBeenCalledWith(
       expect.objectContaining({ id_pengguna: 1, nominal_transfer: 50000 }),
@@ -538,5 +538,39 @@ describe('PengajuanService — role penyetuju wajib dicek (sebelumnya tidak ada 
     const { service } = buatService({ pengajuanDetail: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
 
     await expect(service.hapusPengajuan(1, aktor(UserRole.KARYAWAN))).rejects.toThrow(ForbiddenException);
+  });
+});
+
+describe('PengajuanService — aturan status (perbaikan celah)', () => {
+  it('menolak status SELESAI langsung (harus lewat upload bukti transfer)', async () => {
+    const { service } = buatService({ pengajuan: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
+
+    await expect(
+      service.updateStatusPengajuan(1, { status_pengajuan: 'SELESAI' } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow('upload bukti transfer');
+  });
+
+  it('menolak status DISETUJUI langsung', async () => {
+    const { service } = buatService({ pengajuan: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
+
+    await expect(
+      service.updateStatusPengajuan(1, { status_pengajuan: 'DISETUJUI' } as any, aktor()),
+    ).rejects.toThrow('upload bukti transfer');
+  });
+
+  it('MENUNGGU_TRANSFER hanya boleh oleh FA', async () => {
+    const { service } = buatService({ pengajuan: pengajuanFixture({ statusPengajuan: 'DIAJUKAN' }) });
+
+    await expect(
+      service.updateStatusPengajuan(1, { status_pengajuan: 'MENUNGGU_TRANSFER' } as any, aktor(UserRole.ADMIN)),
+    ).rejects.toThrow('oleh FA');
+  });
+
+  it('upload bukti transfer hanya oleh FA', async () => {
+    const { service } = buatService({ pengajuan: pengajuanFixture({ statusPengajuan: 'MENUNGGU_TRANSFER' }) });
+
+    await expect(
+      service.uploadBuktiTransfer(1, fileFixture(), { nominal_transfer: 1000 }, aktor(UserRole.ADMIN)),
+    ).rejects.toThrow('oleh FA');
   });
 });

@@ -2,6 +2,7 @@ import { UseInterceptors, Body, Controller, Delete, Get, Param, Patch, Post, Req
 
 import { BuatDeklarasiDto } from './dto/buat-deklarasi.dto';
 import { DeklarasiService } from './deklarasi.service';
+import { DeklarasiAksesService } from '../bantuan/deklarasi-akses.service';
 import { EditDeklarasiDto } from './dto/edit-deklarasi.dto';
 import { UbahStatusDeklarasiDto } from './dto/ubah-status-deklarasi.dto';
 import { SnakeCaseInterceptor } from '../bantuan/snake-case.interceptor';
@@ -15,41 +16,51 @@ import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('HC_DEKLARASI')
 export class DeklarasiController {
-  constructor(private readonly deklarasiService: DeklarasiService) {}
+  constructor(
+    private readonly deklarasiService: DeklarasiService,
+    private readonly akses: DeklarasiAksesService,
+  ) {}
 
   @Post()
-  buatDeklarasi(@Body() data: BuatDeklarasiDto) {
+  buatDeklarasi(@Body() data: BuatDeklarasiDto, @Req() req: any) {
+    // Karyawan hanya boleh membuat deklarasi untuk dirinya sendiri.
+    this.akses.wajibAksesPengguna(req.user, Number(data.id_pengguna));
     return this.deklarasiService.buatDeklarasi(data);
   }
 
   @Get()
-  ambilSemuaDeklarasi() {
+  ambilSemuaDeklarasi(@Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.deklarasiService.ambilSemuaDeklarasi();
   }
 
   @Get('admin/ringkasan')
-  ambilRingkasanAdmin() {
+  ambilRingkasanAdmin(@Req() req: any) {
+    this.akses.wajibPenyetuju(req.user);
     return this.deklarasiService.ambilRingkasanAdmin();
   }
 
   @Get('pengguna/:idPengguna')
-  ambilDeklarasiBerdasarkanPengguna(@Param('idPengguna') idPengguna: string) {
+  ambilDeklarasiBerdasarkanPengguna(@Param('idPengguna') idPengguna: string, @Req() req: any) {
+    this.akses.wajibAksesPengguna(req.user, Number(idPengguna));
     return this.deklarasiService.ambilDeklarasiBerdasarkanPengguna(
       Number(idPengguna),
     );
   }
 
   @Get(':id')
-  ambilDetailDeklarasi(@Param('id') id: string) {
+  async ambilDetailDeklarasi(@Param('id') id: string, @Req() req: any) {
+    await this.akses.wajibAksesDeklarasi(req.user, Number(id));
     return this.deklarasiService.ambilDetailDeklarasi(Number(id));
   }
 
   @Patch(':idDeklarasi/edit')
-  editDeklarasi(
+  async editDeklarasi(
     @Param('idDeklarasi') idDeklarasi: string,
     @Body() data: EditDeklarasiDto,
     @Req() req: any,
   ) {
+    await this.akses.wajibAksesDeklarasi(req.user, Number(idDeklarasi));
     return this.deklarasiService.editDeklarasi(Number(idDeklarasi), data, req.user);
   }
 
@@ -62,7 +73,8 @@ export class DeklarasiController {
   }
 
   @Patch(':idDeklarasi/ajukan')
-  ajukanDeklarasi(@Param('idDeklarasi') idDeklarasi: string) {
+  async ajukanDeklarasi(@Param('idDeklarasi') idDeklarasi: string, @Req() req: any) {
+    await this.akses.wajibAksesDeklarasi(req.user, Number(idDeklarasi));
     return this.deklarasiService.ajukanDeklarasi(Number(idDeklarasi));
   }
 
