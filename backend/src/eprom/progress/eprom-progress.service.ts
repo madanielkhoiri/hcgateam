@@ -10,6 +10,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromAksesService } from '../common/eprom-akses.service';
+import { PERPANJANGAN_TERAKHIR, tanggalSelesaiEfektif } from '../kontrak/kontrak-periode';
 import { EpromFileService } from '../common/eprom-file.service';
 import { EpromReportPdfService } from '../reports/eprom-report-pdf.service';
 import { AktorEprom } from '../common/eprom-aktor';
@@ -476,7 +477,7 @@ export class EpromProgressService {
 
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      select: { kontrak: { select: { tanggalMulai: true, tanggalSelesai: true } } },
+      select: { kontrak: { select: { tanggalMulai: true, tanggalSelesai: true, perpanjangan: PERPANJANGAN_TERAKHIR } } },
     });
     if (!project?.kontrak?.tanggalMulai) {
       throw new BadRequestException('Tanggal mulai project belum tersedia');
@@ -489,7 +490,7 @@ export class EpromProgressService {
       if (dto.mingguKe === undefined) {
         throw new BadRequestException('Week laporan wajib dipilih');
       }
-      const totalMinggu = jumlahMingguProyek(project.kontrak.tanggalMulai, project.kontrak.tanggalSelesai);
+      const totalMinggu = jumlahMingguProyek(project.kontrak.tanggalMulai, tanggalSelesaiEfektif(project.kontrak));
       if (dto.mingguKe > totalMinggu) {
         throw new BadRequestException(`Week laporan harus antara 1 sampai ${totalMinggu}`);
       }
@@ -618,12 +619,12 @@ export class EpromProgressService {
 
       const project = await this.prisma.project.findUnique({
         where: { id: item.projectId },
-        select: { kontrak: { select: { tanggalMulai: true, tanggalSelesai: true } } },
+        select: { kontrak: { select: { tanggalMulai: true, tanggalSelesai: true, perpanjangan: PERPANJANGAN_TERAKHIR } } },
       });
       if (!project?.kontrak?.tanggalMulai || !project.kontrak.tanggalSelesai) {
         throw new BadRequestException('Periode project belum lengkap');
       }
-      const totalMinggu = jumlahMingguProyek(project.kontrak.tanggalMulai, project.kontrak.tanggalSelesai);
+      const totalMinggu = jumlahMingguProyek(project.kontrak.tanggalMulai, tanggalSelesaiEfektif(project.kontrak));
       if (dto.mingguKe > totalMinggu) {
         throw new BadRequestException(`Week laporan harus antara 1 sampai ${totalMinggu}`);
       }

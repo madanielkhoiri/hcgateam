@@ -8,6 +8,7 @@ import { StatusApprovalEprom } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromAksesService } from '../common/eprom-akses.service';
 import { AktorEprom } from '../common/eprom-aktor';
+import { denganTanggalEfektif, PERPANJANGAN_TERAKHIR } from '../kontrak/kontrak-periode';
 
 const HANYA_PENDING = { where: { status: StatusApprovalEprom.PENDING } };
 
@@ -36,6 +37,7 @@ export class EpromProjectService {
             nomorKontrak: true,
             tanggalMulai: true,
             tanggalSelesai: true,
+            perpanjangan: PERPANJANGAN_TERAKHIR,
             tender: { select: { id: true, namaTender: true } },
             vendor: { select: { id: true, namaVendor: true, internal: true, menuNonaktif: true } },
           },
@@ -128,6 +130,7 @@ export class EpromProjectService {
 
     return projects.map((p) => ({
       ...p,
+      kontrak: p.kontrak ? denganTanggalEfektif(p.kontrak) : p.kontrak,
       approvalStatusEngineer: engineerStatus.get(p.id) ?? ringkasanKosong(),
       approvalStatusKonstruksi: konstruksiStatus.get(p.id) ?? ringkasanKosong(),
       approvalStatusPerTipe: statusPerTipe.get(p.id) ?? {},
@@ -169,6 +172,7 @@ export class EpromProjectService {
             nomorKontrak: true,
             tanggalMulai: true,
             tanggalSelesai: true,
+            perpanjangan: PERPANJANGAN_TERAKHIR,
             tender: { select: { id: true, namaTender: true } },
             vendor: { select: { id: true, namaVendor: true, internal: true, menuNonaktif: true } },
           },
@@ -180,6 +184,6 @@ export class EpromProjectService {
       throw new NotFoundException('Project tidak ditemukan');
     }
 
-    return project;
+    return { ...project, kontrak: project.kontrak ? denganTanggalEfektif(project.kontrak) : project.kontrak };
   }
 }

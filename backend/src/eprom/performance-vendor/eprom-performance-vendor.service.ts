@@ -3,6 +3,7 @@ import { StatusApprovalEprom } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromAksesService } from '../common/eprom-akses.service';
 import { AktorEprom } from '../common/eprom-aktor';
+import { PERPANJANGAN_TERAKHIR, tanggalSelesaiEfektif } from '../kontrak/kontrak-periode';
 
 const MS_HARI = 24 * 60 * 60 * 1000;
 const TARGET_TTA_KTA_BULANAN = 8;
@@ -76,9 +77,14 @@ function batasWita(tanggal: string, jam: string): Date {
   return new Date(Date.UTC(tahun, bulan - 1, hari, pukul - 8, menit));
 }
 
-function periodeProyek(kontrak: { tanggalMulai: Date; tanggalSelesai: Date }) {
+function periodeProyek(kontrak: {
+  tanggalMulai: Date;
+  tanggalSelesai: Date;
+  perpanjangan?: { tanggalSelesaiBaru: Date }[] | null;
+}) {
   const mulai = tanggalKontrak(kontrak.tanggalMulai);
-  const selesai = tanggalKontrak(kontrak.tanggalSelesai);
+  // Masa perpanjangan ikut dinilai: periode berakhir di batas efektif.
+  const selesai = tanggalKontrak(tanggalSelesaiEfektif(kontrak));
   return {
     mulai,
     selesai,
@@ -287,6 +293,7 @@ export class EpromPerformanceVendorService {
           include: {
             tender: { select: { id: true, namaTender: true } },
             vendor: { select: { id: true, namaVendor: true, menuNonaktif: true } },
+            perpanjangan: PERPANJANGAN_TERAKHIR,
           },
         },
       },
@@ -308,6 +315,7 @@ export class EpromPerformanceVendorService {
           include: {
             tender: { select: { id: true, namaTender: true } },
             vendor: { select: { id: true, namaVendor: true, menuNonaktif: true } },
+            perpanjangan: PERPANJANGAN_TERAKHIR,
           },
         },
       },
@@ -324,7 +332,7 @@ export class EpromPerformanceVendorService {
   ) {
     const kontrakMulai = tanggalKontrak(project.kontrak.tanggalMulai);
     const menuAktif = (key: string) => !(project.kontrak.vendor.menuNonaktif ?? []).includes(key);
-    const kontrakSelesai = tanggalKontrak(project.kontrak.tanggalSelesai);
+    const kontrakSelesai = tanggalKontrak(tanggalSelesaiEfektif(project.kontrak));
     const mulaiAktif = new Date(Math.max(kontrakMulai.getTime(), periode.mulai.getTime()));
     const selesaiAktif = new Date(Math.min(kontrakSelesai.getTime(), periode.selesai.getTime()));
     const hariKerja = mulaiAktif <= selesaiAktif ? daftarHariKerja(mulaiAktif, selesaiAktif) : [];
@@ -599,7 +607,8 @@ export class EpromPerformanceVendorService {
           id: project.kontrak.id,
           nomorKontrak: project.kontrak.nomorKontrak,
           tanggalMulai: project.kontrak.tanggalMulai,
-          tanggalSelesai: project.kontrak.tanggalSelesai,
+          tanggalSelesai: tanggalSelesaiEfektif(project.kontrak),
+          tanggalSelesaiAwal: project.kontrak.tanggalSelesai,
         },
       },
       nilaiAkhir,
@@ -622,6 +631,7 @@ export class EpromPerformanceVendorService {
           include: {
             tender: { select: { id: true, namaTender: true } },
             vendor: { select: { id: true, namaVendor: true, menuNonaktif: true } },
+            perpanjangan: PERPANJANGAN_TERAKHIR,
           },
         },
       },
