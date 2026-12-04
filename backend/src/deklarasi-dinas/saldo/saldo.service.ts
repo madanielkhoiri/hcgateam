@@ -208,17 +208,46 @@ export class SaldoService {
 
   // <--- mengambil semua transaksi saldo --->
   async ambilSemuaSaldo() {
-    return this.prisma.saldo.findMany({
+    const daftar = await this.prisma.saldo.findMany({
       orderBy: {
         createdAt: 'desc',
       },
     });
+    return this.buangSaldoDeklarasiDihapus(daftar);
+  }
+
+  /**
+   * Saldo yang deklarasinya sudah dihapus ditutup (SELESAI, pemakaian 0) dan
+   * tidak lagi punya deklarasi. Saldo seperti ini bukan dana yang masih
+   * dipegang karyawan, jadi tidak ditampilkan / dihitung di laporan & riwayat.
+   */
+  private async buangSaldoDeklarasiDihapus<
+    T extends { id: number; statusSaldo: string; totalPenggunaan: unknown },
+  >(daftar: T[]): Promise<T[]> {
+    const kandidat = daftar.filter(
+      (saldo) => saldo.statusSaldo === 'SELESAI' && Number(saldo.totalPenggunaan ?? 0) === 0,
+    );
+    if (kandidat.length === 0) {
+      return daftar;
+    }
+    const masihPunyaDeklarasi = new Set(
+      (
+        await this.prisma.deklarasi.findMany({
+          where: { idSaldo: { in: kandidat.map((saldo) => saldo.id) } },
+          select: { idSaldo: true },
+        })
+      ).map((item) => item.idSaldo),
+    );
+    const dibuang = new Set(
+      kandidat.filter((saldo) => !masihPunyaDeklarasi.has(saldo.id)).map((saldo) => saldo.id),
+    );
+    return daftar.filter((saldo) => !dibuang.has(saldo.id));
   }
   // <--- end --->
 
   // <--- mengambil semua saldo pengguna --->
   async ambilSaldoBerdasarkanPengguna(idPengguna: number) {
-    return this.prisma.saldo.findMany({
+    const daftar = await this.prisma.saldo.findMany({
       where: {
         idPengguna: idPengguna,
       },
@@ -226,6 +255,7 @@ export class SaldoService {
         createdAt: 'desc',
       },
     });
+    return this.buangSaldoDeklarasiDihapus(daftar);
   }
   // <--- end --->
 

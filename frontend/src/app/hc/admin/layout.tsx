@@ -4,7 +4,6 @@ import "../(app)/hc-globals.css";
 import {
  BarChart3,
  ClipboardList,
- Database,
  FileText,
  Home,
  LayoutDashboard,
@@ -70,7 +69,6 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
   { label: "Pengajuan", href: "/hc/admin/pengajuan", initial: "PJ", icon: <FileText />, group: "Transaksi", count: jumlah.pengajuan },
   { label: "Data Deklarasi", href: "/hc/admin/deklarasi", initial: "DD", icon: <ClipboardList />, group: "Transaksi", count: jumlah.deklarasi },
   { label: "Laporan", href: "/hc/admin/laporan", initial: "LP", icon: <BarChart3 />, group: "Laporan" },
-  { label: "Database Settlement", href: "/hc/admin/database-settlement", initial: "DS", icon: <Database />, group: "Laporan" },
  ];
 
  return (

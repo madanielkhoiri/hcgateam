@@ -8,7 +8,6 @@ import {
  ChevronRight,
  ClipboardCheck,
  Clock3,
- Database,
  Eye,
  FileText,
  Pencil,
@@ -841,7 +840,6 @@ export default function HalamanAdmin() {
         ikon: <FileText />,
         href: "/hc/admin/pengajuan",
        },
-       { judul: "Database Settlement", ket: "Uang operasional", ikon: <Database />, href: "/hc/admin/database-settlement" },
        { judul: "Laporan & export", ket: "Rekap data deklarasi", ikon: <BarChart3 />, href: "/hc/admin/laporan" },
       ].map((p) => (
        <button key={p.href} type="button" className={s.pintasan} onClick={() => router.push(p.href)}>
