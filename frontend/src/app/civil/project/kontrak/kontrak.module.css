@@ -320,3 +320,117 @@
   border: 1px solid #c3d1e0;
   border-radius: 14px;
 }
+
+/* ---------- Perpanjangan waktu & denda ---------- */
+.perpanjanganInfo {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.chipWaktu {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.chipWaktu.chipBerjalan {
+  color: #1d4f91;
+  background: #dbe7f6;
+}
+
+.chipWaktu.chipSelesai {
+  color: #1d5e3a;
+  background: #d3e6da;
+}
+
+.chipWaktu.chipTerlambat {
+  color: #8a1c14;
+  background: #f4dbd7;
+}
+
+.stackedText .teksDenda {
+  color: #8a1c14;
+  font-weight: 700;
+}
+
+.perpanjanganBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ringkasWaktu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.ringkasWaktu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  background: #eef3f9;
+  border: 1px solid #d3deea;
+  border-radius: 10px;
+}
+
+.ringkasWaktu span {
+  color: #6a7f99;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ringkasWaktu strong {
+  color: #10244a;
+  font-size: 13px;
+}
+
+.riwayatPerpanjangan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.riwayatPerpanjangan > strong {
+  color: #10244a;
+  font-size: 13px;
+}
+
+.riwayatPerpanjangan > small {
+  color: #6a7f99;
+}
+
+.itemPerpanjangan {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d3deea;
+  border-radius: 10px;
+}
+
+.itemPerpanjangan > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: #34506f;
+}
+
+.itemPerpanjangan b {
+  color: #10244a;
+}
+
+.fileList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

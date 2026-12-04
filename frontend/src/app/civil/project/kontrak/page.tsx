@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileText, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarPlus, FileText, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
+  formatRupiah,
   formatTanggal,
   isEpromOwner,
   urlFileEprom,
   type Kontrak,
   type TenderProcess,
+  type WaktuKontrak,
 } from "@/lib/eprom-api";
 import { FolderExplorer } from "@/components/civil-project/folder-explorer";
 import { Modal } from "@/components/civil-project/modal";
@@ -41,8 +43,22 @@ export default function KontrakPage() {
 
   const [dokumenModal, setDokumenModal] = useState<Kontrak | null>(null);
 
+  const [perpanjanganModal, setPerpanjanganModal] = useState<Kontrak | null>(null);
+  const [tanggalPerpanjangan, setTanggalPerpanjangan] = useState("");
+  const [keteranganPerpanjangan, setKeteranganPerpanjangan] = useState("");
+  const [filePerpanjangan, setFilePerpanjangan] = useState<File[]>([]);
+  const [prosesPerpanjangan, setProsesPerpanjangan] = useState(false);
+  const [galatPerpanjangan, setGalatPerpanjangan] = useState<string | null>(null);
+
   function muatUlang() {
-    epromApi.kontrak.daftar().then(setKontrakList).catch(() => setKontrakList([]));
+    epromApi.kontrak
+      .daftar()
+      .then((list) => {
+        setKontrakList(list);
+        // Segarkan isi dialog perpanjangan yang sedang terbuka.
+        setPerpanjanganModal((buka) => (buka ? list.find((k) => k.id === buka.id) ?? null : null));
+      })
+      .catch(() => setKontrakList([]));
     epromApi.tender
       .daftar()
       .then((list) =>
@@ -132,6 +148,50 @@ export default function KontrakPage() {
       muatUlang();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menghapus kontrak");
+    }
+  }
+
+  function bukaPerpanjangan(kontrak: Kontrak) {
+    setPerpanjanganModal(kontrak);
+    setTanggalPerpanjangan("");
+    setKeteranganPerpanjangan("");
+    setFilePerpanjangan([]);
+    setGalatPerpanjangan(null);
+  }
+
+  async function simpanPerpanjangan(event: React.FormEvent) {
+    event.preventDefault();
+    if (!perpanjanganModal) return;
+    if (filePerpanjangan.length === 0) {
+      setGalatPerpanjangan("Upload dokumen perpanjangan terlebih dahulu");
+      return;
+    }
+    setProsesPerpanjangan(true);
+    setGalatPerpanjangan(null);
+    try {
+      await epromApi.kontrak.tambahPerpanjangan(
+        perpanjanganModal.id,
+        { tanggalSelesaiBaru: tanggalPerpanjangan, keterangan: keteranganPerpanjangan.trim() || undefined },
+        filePerpanjangan,
+      );
+      setTanggalPerpanjangan("");
+      setKeteranganPerpanjangan("");
+      setFilePerpanjangan([]);
+      muatUlang();
+    } catch (err) {
+      setGalatPerpanjangan(err instanceof Error ? err.message : "Gagal menyimpan perpanjangan");
+    } finally {
+      setProsesPerpanjangan(false);
+    }
+  }
+
+  async function hapusPerpanjangan(kontrakId: number, perpanjanganId: number, urutan: number) {
+    if (!confirm(`Hapus perpanjangan ke-${urutan}?`)) return;
+    try {
+      await epromApi.kontrak.hapusPerpanjangan(kontrakId, perpanjanganId);
+      muatUlang();
+    } catch (err) {
+      setGalatPerpanjangan(err instanceof Error ? err.message : "Gagal menghapus perpanjangan");
     }
   }
 
@@ -258,6 +318,7 @@ export default function KontrakPage() {
                 <th>Vendor</th>
                 <th>Tanggal Mulai</th>
                 <th>Tanggal Selesai</th>
+                <th>Status Waktu</th>
                 <th>Dokumen</th>
                 <th>Project</th>
                 {boleh && <th>Aksi</th>}
@@ -288,6 +349,7 @@ export default function KontrakPage() {
                           min={editTanggalMulai || undefined}
                         />
                       </td>
+                      <td>-</td>
                       <td>
                         <input
                           type="file"
@@ -322,7 +384,19 @@ export default function KontrakPage() {
                       <td>{kontrak.tender.namaTender}</td>
                       <td>{kontrak.vendor.namaVendor}</td>
                       <td>{formatTanggal(kontrak.tanggalMulai)}</td>
-                      <td>{formatTanggal(kontrak.tanggalSelesai)}</td>
+                      <td>
+                        <div className={styles.stackedText}>
+                          <span>{formatTanggal(kontrak.tanggalSelesai)}</span>
+                          {kontrak.waktu && kontrak.waktu.jumlahPerpanjangan > 0 && (
+                            <small className={styles.perpanjanganInfo}>
+                              Diperpanjang s/d {formatTanggal(kontrak.waktu.batasSelesai)} (ke-{kontrak.waktu.jumlahPerpanjangan})
+                            </small>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <StatusWaktu waktu={kontrak.waktu} />
+                      </td>
                       <td>
                         <div className={styles.stackedText}>
                           {(kontrak.fileKontrakFiles?.length
@@ -382,6 +456,14 @@ export default function KontrakPage() {
                             <button
                               type="button"
                               className={styles.iconButton}
+                              onClick={() => bukaPerpanjangan(kontrak)}
+                              title="Perpanjangan waktu"
+                            >
+                              <CalendarPlus size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.iconButton}
                               onClick={() => mulaiEdit(kontrak)}
                               title="Edit kontrak"
                             >
@@ -409,7 +491,7 @@ export default function KontrakPage() {
               ))}
               {kontrakTampil.length === 0 && (
                 <tr>
-                  <td colSpan={boleh ? 8 : 7} className={styles.emptyText}>
+                  <td colSpan={boleh ? 9 : 8} className={styles.emptyText}>
                     Belum ada kontrak.
                   </td>
                 </tr>
@@ -419,10 +501,164 @@ export default function KontrakPage() {
         </div>
       </section>
 
+      {perpanjanganModal && (
+        <Modal
+          title={`Perpanjangan Waktu - ${perpanjanganModal.nomorKontrak}`}
+          onClose={() => setPerpanjanganModal(null)}
+        >
+          <div className={styles.perpanjanganBody}>
+            <div className={styles.ringkasWaktu}>
+              <div>
+                <span>Tanggal selesai kontrak</span>
+                <strong>{formatTanggal(perpanjanganModal.tanggalSelesai)}</strong>
+              </div>
+              <div>
+                <span>Batas selesai saat ini</span>
+                <strong>{formatTanggal(perpanjanganModal.waktu?.batasSelesai ?? perpanjanganModal.tanggalSelesai)}</strong>
+              </div>
+              <div>
+                <span>Nilai project</span>
+                <strong>{formatRupiah(perpanjanganModal.waktu?.nilaiProject ?? null)}</strong>
+              </div>
+              <div>
+                <span>Denda per hari (nilai / 1000)</span>
+                <strong>{formatRupiah(perpanjanganModal.waktu?.dendaPerHari ?? null)}</strong>
+              </div>
+            </div>
+
+            <StatusWaktu waktu={perpanjanganModal.waktu} lengkap />
+
+            <div className={styles.riwayatPerpanjangan}>
+              <strong>Riwayat perpanjangan</strong>
+              {(perpanjanganModal.perpanjangan ?? []).length === 0 ? (
+                <small>Belum pernah diperpanjang.</small>
+              ) : (
+                (perpanjanganModal.perpanjangan ?? []).map((p, index, semua) => (
+                  <div key={p.id} className={styles.itemPerpanjangan}>
+                    <div>
+                      <b>Perpanjangan ke-{p.urutan}</b>
+                      <span>
+                        {formatTanggal(p.tanggalSelesaiLama)} → {formatTanggal(p.tanggalSelesaiBaru)}
+                      </span>
+                      {p.keterangan && <small>{p.keterangan}</small>}
+                      <div className={styles.fileList}>
+                        {p.files.map((file, i) => (
+                          <a key={file} href={urlFileEprom(file)} target="_blank" rel="noreferrer" className={styles.linkButton}>
+                            <FileText size={14} /> Dokumen {i + 1}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                    {boleh && index === semua.length - 1 && (
+                      <button
+                        type="button"
+                        className={styles.iconButtonDanger}
+                        onClick={() => hapusPerpanjangan(perpanjanganModal.id, p.id, p.urutan)}
+                        title="Hapus perpanjangan terakhir"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {boleh && (
+              <form className={styles.formCard} onSubmit={simpanPerpanjangan}>
+                <label>
+                  Diperpanjang sampai tanggal
+                  <input
+                    type="date"
+                    value={tanggalPerpanjangan}
+                    onChange={(e) => setTanggalPerpanjangan(e.target.value)}
+                    min={besokDari(perpanjanganModal.waktu?.batasSelesai ?? perpanjanganModal.tanggalSelesai)}
+                    required
+                  />
+                </label>
+                <label>
+                  Keterangan / alasan
+                  <input
+                    value={keteranganPerpanjangan}
+                    onChange={(e) => setKeteranganPerpanjangan(e.target.value)}
+                    placeholder="Contoh: cuaca ekstrem, adendum no. ..."
+                  />
+                </label>
+                <label>
+                  Dokumen perpanjangan (wajib)
+                  <input
+                    type="file"
+                    multiple
+                    accept="*/*"
+                    onChange={(e) => setFilePerpanjangan(Array.from(e.target.files ?? []))}
+                  />
+                </label>
+                {galatPerpanjangan && <p className={styles.errorText}>{galatPerpanjangan}</p>}
+                <button type="submit" className={styles.primaryButton} disabled={prosesPerpanjangan}>
+                  <CalendarPlus size={16} />
+                  {prosesPerpanjangan ? "Menyimpan..." : "Simpan perpanjangan"}
+                </button>
+              </form>
+            )}
+          </div>
+        </Modal>
+      )}
+
       {dokumenModal && (
         <Modal title={`Dokumen Tender - ${dokumenModal.tender.namaTender}`} onClose={() => setDokumenModal(null)}>
           <FolderExplorer scope="TENDER_DOKUMEN" tenderId={dokumenModal.tenderId} />
         </Modal>
+      )}
+    </div>
+  );
+}
+
+/** Tanggal sehari setelah "YYYY-MM-DD" (batas minimal tanggal perpanjangan). */
+function besokDari(tanggal: string) {
+  const d = new Date(`${tanggal.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function StatusWaktu({ waktu, lengkap = false }: { waktu?: WaktuKontrak; lengkap?: boolean }) {
+  if (!waktu) return <span>-</span>;
+  const progres = waktu.progressPersen === null ? "Progres belum ada" : `Progres ${waktu.progressPersen}%`;
+  const denda =
+    waktu.totalDenda === null
+      ? "Nilai project (SPH pemenang) belum diisi"
+      : lengkap
+        ? `Denda ${formatRupiah(waktu.totalDenda)} (${formatRupiah(waktu.dendaPerHari)}/hari)`
+        : `Denda ${formatRupiah(waktu.totalDenda)}`;
+
+  if (waktu.status === "BERJALAN") {
+    return (
+      <div className={styles.stackedText}>
+        <span className={`${styles.chipWaktu} ${styles.chipBerjalan}`}>Sisa {waktu.sisaHari} hari</span>
+        <small>{progres}</small>
+      </div>
+    );
+  }
+  if (waktu.status === "SELESAI") {
+    return (
+      <div className={styles.stackedText}>
+        <span className={`${styles.chipWaktu} ${styles.chipSelesai}`}>Selesai 100%</span>
+        {lengkap && waktu.tanggalSelesai100 && <small>Tercapai {formatTanggal(waktu.tanggalSelesai100)}</small>}
+      </div>
+    );
+  }
+  return (
+    <div className={styles.stackedText}>
+      <span className={`${styles.chipWaktu} ${styles.chipTerlambat}`}>
+        {waktu.status === "SELESAI_TERLAMBAT" ? "Selesai, terlambat" : "Terlambat"} {waktu.hariTerlambat} hari
+      </span>
+      <small className={styles.teksDenda}>{denda}</small>
+      {waktu.status === "TERLAMBAT" ? (
+        <small>
+          {progres}
+          {lengkap && " · denda bertambah tiap hari sampai progres 100% atau kontrak diperpanjang"}
+        </small>
+      ) : (
+        waktu.tanggalSelesai100 && <small>100% tercapai {formatTanggal(waktu.tanggalSelesai100)}</small>
       )}
     </div>
   );

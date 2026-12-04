@@ -26,6 +26,7 @@ import type { AktorEprom } from '../common/eprom-aktor';
 import {
   BukaProjectDto,
   BuatKontrakDto,
+  BuatPerpanjanganDto,
   EpromKontrakService,
   UbahKontrakDto,
 } from './eprom-kontrak.service';
@@ -78,6 +79,28 @@ export class EpromKontrakController {
   hapus(@Aktor() aktor: AktorEprom, @Param('id', ParseIntPipe) id: number) {
     this.akses.wajibOwner(aktor);
     return this.service.hapus(id);
+  }
+
+  @Post(':id/perpanjangan')
+  @UseInterceptors(FilesInterceptor('file', 20, { storage: memoryStorage() }))
+  tambahPerpanjangan(
+    @Aktor() aktor: AktorEprom,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: BuatPerpanjanganDto,
+    @UploadedFiles() files?: Express.Multer.File[],
+  ) {
+    this.akses.wajibOwner(aktor);
+    return this.service.tambahPerpanjangan(id, dto, files ?? [], aktor.id);
+  }
+
+  @Delete(':id/perpanjangan/:perpanjanganId')
+  hapusPerpanjangan(
+    @Aktor() aktor: AktorEprom,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('perpanjanganId', ParseIntPipe) perpanjanganId: number,
+  ) {
+    this.akses.wajibOwner(aktor);
+    return this.service.hapusPerpanjangan(id, perpanjanganId);
   }
 
   @Post(':id/buka-project')

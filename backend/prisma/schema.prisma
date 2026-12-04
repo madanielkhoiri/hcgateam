@@ -2429,11 +2429,32 @@ model Kontrak {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  tender  TenderProcess @relation(fields: [tenderId], references: [id], onDelete: Restrict)
-  vendor  Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  project Project[]
+  tender       TenderProcess         @relation(fields: [tenderId], references: [id], onDelete: Restrict)
+  vendor       Vendor                @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  project      Project[]
+  perpanjangan KontrakPerpanjangan[]
 
   @@map("eprom_kontrak")
+}
+
+/// Perpanjangan waktu kontrak bila project belum 100% pada tanggal selesai.
+/// Batas selesai efektif = tanggalSelesaiBaru perpanjangan terakhir. Lewat
+/// dari batas itu tanpa perpanjangan lagi -> denda per hari (nilai / 1000).
+model KontrakPerpanjangan {
+  id                 Int      @id @default(autoincrement())
+  kontrakId          Int      @map("kontrak_id")
+  urutan             Int
+  tanggalSelesaiLama DateTime @map("tanggal_selesai_lama") @db.Date
+  tanggalSelesaiBaru DateTime @map("tanggal_selesai_baru") @db.Date
+  keterangan         String?
+  files              String[] @default([])
+  dibuatOlehId       Int?     @map("dibuat_oleh_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  kontrak Kontrak @relation(fields: [kontrakId], references: [id], onDelete: Cascade)
+
+  @@unique([kontrakId, urutan])
+  @@map("eprom_kontrak_perpanjangan")
 }
 
 // --------------------------------------------------

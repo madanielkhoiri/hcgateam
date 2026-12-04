@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { StatusTender } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromFileService } from '../common/eprom-file.service';
+import { EpromProgressService } from '../progress/eprom-progress.service';
 import { EpromKontrakService } from './eprom-kontrak.service';
 
 function tenderSiapKontrakFixture(overrides: Partial<{ status: StatusTender; sph: unknown[]; kontrak: unknown }> = {}) {
@@ -47,13 +48,24 @@ function buatService(overrides: {
     project: {
       create: projectCreate,
     },
+    kontrakPerpanjangan: {
+      create: jest.fn(({ data }) => Promise.resolve({ id: 9, ...data })),
+      findFirst: jest.fn().mockResolvedValue(null),
+      delete: jest.fn().mockResolvedValue({}),
+    },
+    tenderSPH: { findFirst: jest.fn().mockResolvedValue({ hargaPenawaran: 1_000_000_000 }) },
   } as unknown as PrismaService;
 
   const file = {
     simpanDokumen: jest.fn().mockReturnValue('eprom/tender/1/kontrak/a.pdf'),
   } as unknown as EpromFileService;
 
-  const service = new EpromKontrakService(prisma, file);
+  const progress = {
+    progresFisikProject: jest.fn().mockResolvedValue(null),
+    trendMingguan: jest.fn().mockResolvedValue([]),
+  } as unknown as EpromProgressService;
+
+  const service = new EpromKontrakService(prisma, file, progress);
 
   return { service, prisma, file, create, update, deleteFn, projectCreate };
 }
@@ -187,5 +199,55 @@ describe('EpromKontrakService.bukaProject', () => {
     expect(projectCreate).toHaveBeenCalledWith({
       data: { kontrakId: 1, namaProject: 'Project A' },
     });
+  });
+});
+
+describe('EpromKontrakService.tambahPerpanjangan', () => {
+  const fileUji = { buffer: Buffer.from('x'), originalname: 'perpanjangan.pdf' } as Express.Multer.File;
+
+  it('wajib ada dokumen perpanjangan', async () => {
+    const { service } = buatService({ kontrakDetail: { id: 1, tenderId: 1, tanggalSelesai: new Date('2026-06-01'), perpanjangan: [] } });
+    await expect(service.tambahPerpanjangan(1, { tanggalSelesaiBaru: '2026-07-01' }, [])).rejects.toThrow('wajib diupload');
+  });
+
+  it('tanggal baru harus setelah batas selesai saat ini (perpanjangan terakhir)', async () => {
+    const { service } = buatService({
+      kontrakDetail: {
+        id: 1,
+        tenderId: 1,
+        tanggalSelesai: new Date('2026-06-01'),
+        perpanjangan: [{ urutan: 1, tanggalSelesaiBaru: new Date('2026-07-01') }],
+      },
+    });
+    await expect(service.tambahPerpanjangan(1, { tanggalSelesaiBaru: '2026-06-20' }, [fileUji])).rejects.toThrow('2026-07-01');
+  });
+
+  it('menyimpan perpanjangan ke-2 dengan batas lama dari perpanjangan sebelumnya', async () => {
+    const { service, prisma } = buatService({
+      kontrakDetail: {
+        id: 1,
+        tenderId: 1,
+        tanggalSelesai: new Date('2026-06-01'),
+        perpanjangan: [{ urutan: 1, tanggalSelesaiBaru: new Date('2026-07-01') }],
+      },
+    });
+    await service.tambahPerpanjangan(1, { tanggalSelesaiBaru: '2026-08-15', keterangan: ' cuaca ' }, [fileUji], 7);
+    expect(prisma.kontrakPerpanjangan.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        kontrakId: 1,
+        urutan: 2,
+        tanggalSelesaiLama: new Date('2026-07-01'),
+        tanggalSelesaiBaru: new Date('2026-08-15'),
+        keterangan: 'cuaca',
+        dibuatOlehId: 7,
+      }),
+    });
+  });
+
+  it('hanya perpanjangan terakhir yang boleh dihapus', async () => {
+    const { service, prisma } = buatService();
+    (prisma.kontrakPerpanjangan.findFirst as jest.Mock).mockResolvedValue({ id: 3, urutan: 2 });
+    await expect(service.hapusPerpanjangan(1, 2)).rejects.toThrow('terakhir');
+    await expect(service.hapusPerpanjangan(1, 3)).resolves.toEqual({ message: 'Perpanjangan berhasil dihapus' });
   });
 });

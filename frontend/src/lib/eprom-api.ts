@@ -240,6 +240,33 @@ export type Kontrak = {
   tender: { id: number; namaTender: string };
   vendor: { id: number; namaVendor: string };
   project: { id: number; namaProject: string }[];
+  perpanjangan?: KontrakPerpanjangan[];
+  waktu?: WaktuKontrak;
+};
+
+export type KontrakPerpanjangan = {
+  id: number;
+  kontrakId: number;
+  urutan: number;
+  tanggalSelesaiLama: string;
+  tanggalSelesaiBaru: string;
+  keterangan: string | null;
+  files: string[];
+  createdAt: string;
+};
+
+/** Status waktu & denda keterlambatan (denda per hari = nilai project / 1000). */
+export type WaktuKontrak = {
+  batasSelesai: string;
+  jumlahPerpanjangan: number;
+  nilaiProject: number | null;
+  dendaPerHari: number | null;
+  progressPersen: number | null;
+  tanggalSelesai100: string | null;
+  sisaHari: number | null;
+  hariTerlambat: number;
+  totalDenda: number | null;
+  status: 'BERJALAN' | 'TERLAMBAT' | 'SELESAI' | 'SELESAI_TERLAMBAT';
 };
 
 export type DashboardRingkasanEprom = {
@@ -939,6 +966,15 @@ export const epromApi = {
       return request<Kontrak>(`/kontrak/${id}`, { method: 'PATCH', body: form });
     },
     hapus: (id: number) => request<{ message: string }>(`/kontrak/${id}`, { method: 'DELETE' }),
+    tambahPerpanjangan: (id: number, data: { tanggalSelesaiBaru: string; keterangan?: string }, files: File[]) => {
+      const form = new FormData();
+      form.append('tanggalSelesaiBaru', data.tanggalSelesaiBaru);
+      if (data.keterangan) form.append('keterangan', data.keterangan);
+      files.forEach((file) => form.append('file', file));
+      return request<KontrakPerpanjangan>(`/kontrak/${id}/perpanjangan`, { method: 'POST', body: form });
+    },
+    hapusPerpanjangan: (id: number, perpanjanganId: number) =>
+      request<{ message: string }>(`/kontrak/${id}/perpanjangan/${perpanjanganId}`, { method: 'DELETE' }),
     bukaProject: (id: number, namaProject: string) =>
       request<{ id: number; namaProject: string }>(`/kontrak/${id}/buka-project`, {
         method: 'POST',
