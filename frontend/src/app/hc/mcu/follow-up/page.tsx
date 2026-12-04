@@ -441,7 +441,11 @@ export default function FollowUpPage() {
 
                       <td>Ke-{item.siklusKe}</td>
                       <td>
-                        <BadgeStatus nilai="netral" teks="Mandiri" />
+                        {item.posBiaya === 'DITANGGUNG_HCGA' ? (
+                          <BadgeStatus nilai="SELESAI" teks="Ditanggung HCGA" />
+                        ) : (
+                          <BadgeStatus nilai="netral" teks="Mandiri" />
+                        )}
                       </td>
 
                       <td>
