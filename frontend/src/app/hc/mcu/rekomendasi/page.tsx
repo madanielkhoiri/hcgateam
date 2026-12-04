@@ -96,7 +96,7 @@ function RekomendasiSayaPage() {
     setGalat(null);
 
     try {
-      await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`);
+      await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`, 'Surat Rujukan MCU');
     } catch (error) {
       setGalat((error as Error).message);
     }
@@ -426,7 +426,7 @@ function RekomendasiAdminPage() {
     setGalat(null);
 
     try {
-      await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`);
+      await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`, 'Surat Rujukan MCU');
     } catch (error) {
       setGalat((error as Error).message);
     }

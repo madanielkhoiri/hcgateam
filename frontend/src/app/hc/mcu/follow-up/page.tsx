@@ -248,7 +248,7 @@ export default function FollowUpPage() {
     setGalat(null);
 
     try {
-      await unduhBerkas(`/follow-up/hasil/${idHasil}/file`);
+      await unduhBerkas(`/follow-up/hasil/${idHasil}/file`, 'Hasil Follow Up MCU');
     } catch (error) {
       setGalat((error as Error).message);
     }

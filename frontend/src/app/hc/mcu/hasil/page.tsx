@@ -305,7 +305,7 @@ function HasilAdminPage() {
     setGalat(null);
 
     try {
-      await unduhBerkas(`/hasil/${item.id}/file`);
+      await unduhBerkas(`/hasil/${item.id}/file`, `Hasil MCU - ${item.jadwalMcu?.karyawan?.nama ?? item.id}`);
     } catch (error) {
       setGalat((error as Error).message);
     }

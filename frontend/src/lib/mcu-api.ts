@@ -462,12 +462,34 @@ export const mcuApi = {
 
 /**
  * Buka file terproteksi (hasil MCU/FU, surat rujukan) di tab baru untuk
- * PREVIEW dulu lewat PDF viewer bawaan browser (seperti Chrome) - bukan
- * langsung memaksa save-as. Popup dibuka SEBELUM fetch supaya tidak
- * diblokir popup blocker (fetch-nya asinkron).
+ * PREVIEW lewat PDF viewer bawaan browser. Tab dibuka SEBELUM fetch supaya
+ * tidak diblokir popup blocker; selama file diunduh tab menampilkan
+ * "Memuat dokumen..." (file scan bisa puluhan MB), lalu PDF ditampilkan
+ * dalam viewer + tombol Unduh cadangan. Bila gagal, pesannya tampil di tab
+ * itu juga, bukan tab kosong.
  */
-export async function unduhBerkas(path: string) {
+export async function unduhBerkas(path: string, judul = 'Dokumen MCU') {
   const popup = window.open('', '_blank');
+  const aman = (teks: string) =>
+    teks.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const tulis = (isi: string) => {
+    if (!popup) return;
+    popup.document.open();
+    popup.document.write(
+      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${aman(judul)}</title>` +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<style>html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#525659;color:#eef2f7}' +
+        '.info{display:grid;place-items:center;height:100%;text-align:center;padding:24px;box-sizing:border-box}' +
+        '.bar{position:fixed;right:16px;bottom:16px;display:flex;gap:8px}' +
+        '.bar a{padding:9px 14px;border-radius:10px;background:#1d3456;color:#fff;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}' +
+        'iframe{border:0;width:100%;height:100%;display:block}</style></head><body>' +
+        isi +
+        '</body></html>',
+    );
+    popup.document.close();
+  };
+
+  tulis('<div class="info"><div><b>Memuat dokumen…</b><br><small>File berukuran besar bisa butuh beberapa detik.</small></div></div>');
 
   try {
     const response = await fetch(mcuApi.urlBerkas(path), {
@@ -479,18 +501,30 @@ export async function unduhBerkas(path: string) {
       throw new McuApiError(await bacaError(response), response.status);
     }
 
-    const blob = await response.blob();
+    const mentah = await response.blob();
+    // Pastikan tipe PDF dikenali walau server mengirim tipe umum.
+    const awal = new Uint8Array(await mentah.slice(0, 5).arrayBuffer());
+    const pdf = String.fromCharCode(...awal) === '%PDF-';
+    const blob = pdf && mentah.type !== 'application/pdf' ? new Blob([mentah], { type: 'application/pdf' }) : mentah;
     const url = URL.createObjectURL(blob);
+    const namaUnduh = `${judul.replace(/[^\w\- ]+/g, '').trim() || 'dokumen'}${pdf ? '.pdf' : ''}`;
 
     if (popup) {
-      popup.location.href = url;
+      tulis(
+        (pdf || blob.type.startsWith('image/') || blob.type === 'text/plain'
+          ? `<iframe src="${url}" title="${aman(judul)}"></iframe>`
+          : '<div class="info"><div><b>Pratinjau tidak tersedia untuk jenis file ini.</b><br><small>Gunakan tombol Unduh.</small></div></div>') +
+          `<div class="bar"><a href="${url}" download="${aman(namaUnduh)}">Unduh</a></div>`,
+      );
     } else {
       window.location.href = url;
     }
 
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    // Tab preview memakai URL ini selama terbuka; dilepas setelah 10 menit.
+    window.setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
   } catch (error) {
-    popup?.close();
+    const pesan = error instanceof Error ? error.message : 'Dokumen gagal dibuka';
+    tulis(`<div class="info"><div><b>Dokumen gagal dibuka</b><br><small>${aman(pesan)}</small></div></div>`);
     throw error;
   }
 }
