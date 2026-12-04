@@ -11,7 +11,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { IsDateString, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
 import {
   Prisma,
   StatusInduksiUlang,
@@ -36,6 +37,25 @@ export class DaftarInduksiDto {
   /** Tanggal pelaksanaan induksi ditentukan saat pendaftaran (SHE masih bisa mengubahnya). */
   @IsDateString()
   tanggalPelaksanaan: string;
+
+  @IsOptional()
+  @IsString()
+  catatan?: string;
+}
+
+/** Induksi ulang tambahan tanpa MCU baru (Admin HC). */
+export class DaftarInduksiTambahanDto {
+  @Type(() => Number)
+  @IsInt()
+  karyawanId: number;
+
+  @IsDateString()
+  tanggalPelaksanaan: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Alasan induksi ulang tambahan wajib diisi' })
+  @MaxLength(500)
+  alasan: string;
 
   @IsOptional()
   @IsString()
@@ -244,6 +264,89 @@ export class McuInduksiService {
   }
 
   /**
+   * Induksi ulang tambahan: tanpa MCU baru / rekomendasi FIT (mis. setelah
+   * MCU Khusus, kembali dari cuti panjang, pindah area kerja). Hanya Admin HC
+   * & Admin Utama. Langsung terjadwal; saat selesai TIDAK mengubah masa
+   * berlaku MCU.
+   */
+  async daftarkanTambahan(dto: DaftarInduksiTambahanDto, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+
+    const karyawan = await this.prisma.karyawan.findUnique({
+      where: { id: dto.karyawanId },
+      include: { departemen: true },
+    });
+    if (!karyawan) {
+      throw new NotFoundException('Karyawan tidak ditemukan');
+    }
+    if (karyawan.statusKerja === StatusKerja.RESIGN) {
+      throw new BadRequestException('Karyawan berstatus resign tidak dapat didaftarkan induksi ulang');
+    }
+
+    const alasan = dto.alasan?.trim();
+    if (!alasan) {
+      throw new BadRequestException('Alasan induksi ulang tambahan wajib diisi');
+    }
+    if (!dto.tanggalPelaksanaan) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang wajib diisi');
+    }
+    const tanggalPelaksanaan = tanggalSaja(dto.tanggalPelaksanaan);
+    if (tanggalPelaksanaan.getTime() < hariIni().getTime()) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
+    }
+
+    const berjalan = await this.prisma.induksiUlang.findFirst({
+      where: { karyawanId: karyawan.id, status: { not: StatusInduksiUlang.SELESAI } },
+      select: { id: true },
+    });
+    if (berjalan) {
+      throw new BadRequestException(
+        `${karyawan.nama} masih memiliki induksi ulang yang belum selesai`,
+      );
+    }
+
+    const induksi = await this.prisma.induksiUlang.create({
+      data: {
+        karyawanId: karyawan.id,
+        departemenId: karyawan.departemenId,
+        tambahan: true,
+        alasanTambahan: alasan,
+        status: StatusInduksiUlang.TERJADWAL,
+        tanggalPelaksanaan,
+        catatan: dto.catatan?.trim() || null,
+      },
+      include: INDUKSI_INCLUDE,
+    });
+
+    const tanggalTeks = formatTanggalIndonesia(tanggalPelaksanaan);
+
+    await this.notifikasi.kirimBanyak([
+      ...(await this.notifikasi.untukPeran(UserRole.SHE, {
+        tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
+        refTabel: 'induksi_ulang',
+        refId: induksi.id,
+        judul: `Induksi ulang tambahan: ${karyawan.nama}`,
+        pesan:
+          `${karyawan.nama} (NIK ${karyawan.nik}, ${karyawan.departemen.namaDepartemen}) ` +
+          `didaftarkan induksi ulang K3 tambahan pada ${tanggalTeks}. Alasan: ${alasan}.`,
+      })),
+      ...(karyawan.akunId
+        ? this.notifikasi.duaKanal({
+            tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
+            refTabel: 'induksi_ulang',
+            refId: induksi.id,
+            judul: 'Jadwal induksi ulang K3',
+            pesan: `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`,
+            penerimaId: karyawan.akunId,
+            penerimaEmail: karyawan.email,
+          })
+        : []),
+    ]);
+
+    return induksi;
+  }
+
+  /**
    * Hapus pendaftaran induksi yang salah (belum selesai). Rekomendasi FIT
    * pemicunya bisa didaftarkan ulang.
    */
@@ -332,7 +435,8 @@ export class McuInduksiService {
       throw new BadRequestException('Induksi ulang sudah selesai');
     }
 
-    const tanggalMcu = induksi.rekomendasiPemic.hasilMcu.jadwalMcu.tanggalMcu;
+    // Induksi tambahan tidak punya MCU pemicu -> masa berlaku MCU tetap.
+    const tanggalMcu = induksi.rekomendasiPemic?.hasilMcu.jadwalMcu.tanggalMcu ?? null;
 
     const hasilTx = await this.prisma.$transaction(async (tx) => {
       const hasil = await tx.induksiUlang.update({
@@ -347,6 +451,10 @@ export class McuInduksiService {
         },
         include: INDUKSI_INCLUDE,
       });
+
+      if (!tanggalMcu) {
+        return { ...hasil, masaBerlaku: null };
+      }
 
       const masaBerlaku = await this.karyawanService.perbaruiMasaBerlaku(
         hasil.karyawanId,
@@ -388,10 +496,11 @@ export class McuInduksiService {
           refTabel: 'induksi_ulang',
           refId: diperbarui.id,
           judul: `Induksi ulang selesai: ${diperbarui.karyawan.nama}`,
-          pesan:
-            'Induksi ulang K3 telah dilaksanakan. MCU berlaku sampai ' +
-            `${berlakuSampai}; MCU periodik berikutnya mulai dijadwalkan ` +
-            `${mcuBerikutnya} (pengingat otomatis dikirim pada tanggal tersebut).`,
+          pesan: diperbarui.tambahan
+            ? 'Induksi ulang K3 tambahan telah dilaksanakan. Masa berlaku MCU tidak berubah.'
+            : 'Induksi ulang K3 telah dilaksanakan. MCU berlaku sampai ' +
+              `${berlakuSampai}; MCU periodik berikutnya mulai dijadwalkan ` +
+              `${mcuBerikutnya} (pengingat otomatis dikirim pada tanggal tersebut).`,
           ...item,
         }),
       ),

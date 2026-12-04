@@ -22,6 +22,7 @@ import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
 import {
   DaftarInduksiDto,
+  DaftarInduksiTambahanDto,
   JadwalkanInduksiDto,
   McuInduksiService,
   SelesaikanInduksiDto,
@@ -61,6 +62,12 @@ export class McuInduksiController {
     @Body() dto: DaftarInduksiDto,
   ) {
     return this.service.daftarkan(rekomendasiId, dto, aktor);
+  }
+
+  /** Induksi ulang tambahan tanpa MCU baru - khusus Admin HC & Admin Utama. */
+  @Post('tambahan')
+  daftarkanTambahan(@Aktor() aktor: AktorMcu, @Body() dto: DaftarInduksiTambahanDto) {
+    return this.service.daftarkanTambahan(dto, aktor);
   }
 
   @Delete(':id')

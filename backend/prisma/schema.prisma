@@ -1761,8 +1761,12 @@ model HasilFollowUp {
 model InduksiUlang {
   id                 Int                @id @default(autoincrement())
   karyawanId         Int                @map("karyawan_id")
-  rekomendasiPemicId Int                @unique @map("rekomendasi_pemicu_id")
+  /// Null untuk induksi ulang tambahan (tanpa MCU baru, mis. setelah MCU Khusus/cuti panjang).
+  rekomendasiPemicId Int?               @unique @map("rekomendasi_pemicu_id")
   departemenId       Int                @map("departemen_id")
+  /// Induksi ulang tambahan didaftarkan Admin HC tanpa rekomendasi FIT; tidak mengubah masa berlaku MCU.
+  tambahan           Boolean            @default(false)
+  alasanTambahan     String?            @map("alasan_tambahan") @db.Text
   tanggalDaftar      DateTime           @default(now()) @map("tanggal_daftar")
   tanggalPelaksanaan DateTime?          @map("tanggal_pelaksanaan") @db.Date
   status             StatusInduksiUlang @default(MENUNGGU)
@@ -1773,7 +1777,7 @@ model InduksiUlang {
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
   karyawan         Karyawan       @relation(fields: [karyawanId], references: [id], onDelete: Cascade)
-  rekomendasiPemic RekomendasiMcu @relation(fields: [rekomendasiPemicId], references: [id], onDelete: Cascade)
+  rekomendasiPemic RekomendasiMcu? @relation(fields: [rekomendasiPemicId], references: [id], onDelete: Cascade)
   departemen       Departemen     @relation(fields: [departemenId], references: [id], onDelete: Restrict)
   she              User?          @relation("PicSheInduksi", fields: [sheId], references: [id], onDelete: SetNull)
 

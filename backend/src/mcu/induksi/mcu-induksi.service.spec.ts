@@ -48,6 +48,7 @@ function buatService(overrides: {
   karyawan?: unknown;
   /** Karyawan yang tertaut ke akun aktor (default: tidak tertaut). */
   karyawanAkun?: unknown;
+  induksiBerjalan?: unknown;
   karyawanUpdate?: jest.Mock;
   induksiUpdateDalamTx?: jest.Mock;
   karyawanUpdateDalamTx?: jest.Mock;
@@ -64,6 +65,7 @@ function buatService(overrides: {
     },
     induksiUlang: {
       findUnique: jest.fn().mockResolvedValue('induksi' in overrides ? overrides.induksi : induksiFixture()),
+      findFirst: jest.fn().mockResolvedValue(overrides.induksiBerjalan ?? null),
       create,
       update,
     },
@@ -305,5 +307,60 @@ describe('McuInduksiService.tandaiFitSakit', () => {
         data: { statusKesehatanDirumahkan: StatusKesehatanDirumahkan.FIT_SAKIT },
       }),
     );
+  });
+});
+
+describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => {
+  const karyawanSiti = { id: 7, nik: '25001482', nama: 'Siti', email: null, akunId: null, departemenId: 3, statusKerja: StatusKerja.AKTIF, departemen: { namaDepartemen: 'HCGA' } };
+  const dto = { karyawanId: 7, tanggalPelaksanaan: '2099-02-01', alasan: 'Setelah MCU Khusus' };
+
+  it('hanya Admin HC / Admin Utama', async () => {
+    const { service } = buatService({ karyawan: karyawanSiti });
+    await expect(service.daftarkanTambahan(dto as any, aktor(UserRole.SHE))).rejects.toThrow(ForbiddenException);
+    await expect(service.daftarkanTambahan(dto as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
+  });
+
+  it('alasan wajib diisi', async () => {
+    const { service, create } = buatService({ karyawan: karyawanSiti });
+    await expect(service.daftarkanTambahan({ ...dto, alasan: '  ' } as any, aktor(UserRole.HC))).rejects.toThrow('Alasan');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('ditolak bila masih ada induksi yang belum selesai', async () => {
+    const { service, create } = buatService({ karyawan: karyawanSiti, induksiBerjalan: { id: 3 } });
+    await expect(service.daftarkanTambahan(dto as any, aktor(UserRole.HC))).rejects.toThrow('belum selesai');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('karyawan resign ditolak', async () => {
+    const { service } = buatService({ karyawan: { ...karyawanSiti, statusKerja: StatusKerja.RESIGN } });
+    await expect(service.daftarkanTambahan(dto as any, aktor(UserRole.HC))).rejects.toThrow('resign');
+  });
+
+  it('berhasil -> tambahan, tanpa rekomendasi, langsung TERJADWAL', async () => {
+    const { service, create } = buatService({ karyawan: karyawanSiti });
+    await service.daftarkanTambahan(dto as any, aktor(UserRole.HC));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          karyawanId: 7,
+          tambahan: true,
+          alasanTambahan: 'Setelah MCU Khusus',
+          status: StatusInduksiUlang.TERJADWAL,
+        }),
+      }),
+    );
+    expect(create.mock.calls[0][0].data.rekomendasiPemicId).toBeUndefined();
+  });
+
+  it('menyelesaikan induksi tambahan TIDAK mengubah masa berlaku MCU', async () => {
+    const tambahan = { ...induksiFixture({ status: StatusInduksiUlang.TERJADWAL }), tambahan: true, rekomendasiPemic: null };
+    const { service, karyawanService, induksiUpdateDalamTx } = buatService({
+      induksi: tambahan,
+      induksiUpdateDalamTx: jest.fn(({ data }) => Promise.resolve({ ...tambahan, ...data })),
+    });
+    await service.selesaikan(1, {} as any, aktor(UserRole.SHE, 8));
+    expect(induksiUpdateDalamTx).toHaveBeenCalled();
+    expect(karyawanService.perbaruiMasaBerlaku).not.toHaveBeenCalled();
   });
 });

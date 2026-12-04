@@ -303,7 +303,10 @@ export type InduksiUlang = {
     tanggalMcuBerikutnya?: string | null;
   };
   departemen: { id: number; namaDepartemen: string };
-  rekomendasiPemic: { id: number; tanggalSubmit: string; siklusKe: number };
+  /** Null untuk induksi ulang tambahan (tanpa MCU baru). */
+  rekomendasiPemic: { id: number; tanggalSubmit: string; siklusKe: number } | null;
+  tambahan?: boolean;
+  alasanTambahan?: string | null;
   she: { id: number; name: string } | null;
 };
 

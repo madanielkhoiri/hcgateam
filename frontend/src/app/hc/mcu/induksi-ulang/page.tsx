@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   CalendarPlus,
   CheckCircle2,
+  Plus,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -24,12 +25,14 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihCari,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
   formatWaktu,
   mcuApi,
   type InduksiUlang,
+  type Karyawan,
 } from '@/lib/mcu-api';
 import { useMcu } from '../layout';
 
@@ -67,6 +70,12 @@ export default function InduksiUlangPage() {
   const [menunggu, setMenunggu] = useState<RekomFitMenunggu[]>([]);
   const [memuat, setMemuat] = useState(true);
   const [proses, setProses] = useState(false);
+  // Induksi ulang tambahan (tanpa MCU baru) - khusus Admin HC & Admin Utama.
+  const bolehTambahan = punyaPeran('HC');
+  const [dialogTambahan, setDialogTambahan] = useState(false);
+  const [daftarKaryawan, setDaftarKaryawan] = useState<Karyawan[] | null>(null);
+  const [tambahanKaryawanId, setTambahanKaryawanId] = useState('');
+  const [tambahanAlasan, setTambahanAlasan] = useState('');
   const [galat, setGalat] = useState<string | null>(null);
   const [sukses, setSukses] = useState<string | null>(null);
 
@@ -188,6 +197,48 @@ export default function InduksiUlangPage() {
     try {
       await mcuApi.hapus(`/induksi-ulang/${item.id}`);
       setSukses(`Pendaftaran induksi ulang ${item.karyawan.nama} dihapus.`);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function bukaTambahan() {
+    setTambahanKaryawanId('');
+    setTambahanAlasan('');
+    setInputTanggal('');
+    setInputCatatan('');
+    setDialogTambahan(true);
+    if (daftarKaryawan === null) {
+      try {
+        const semua = await mcuApi.ambil<Karyawan[]>('/karyawan');
+        setDaftarKaryawan(semua.filter((item) => item.statusKerja !== 'RESIGN'));
+      } catch (error) {
+        setGalat((error as Error).message);
+        setDaftarKaryawan([]);
+      }
+    }
+  }
+
+  async function daftarkanTambahan() {
+    const karyawanDipilih = daftarKaryawan?.find((item) => String(item.id) === tambahanKaryawanId);
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.kirim('/induksi-ulang/tambahan', {
+        karyawanId: Number(tambahanKaryawanId),
+        tanggalPelaksanaan: inputTanggal,
+        alasan: tambahanAlasan.trim(),
+        catatan: inputCatatan.trim() || undefined,
+      });
+      setSukses(
+        `Induksi ulang tambahan ${karyawanDipilih?.nama ?? ''} terdaftar untuk tanggal ${formatTanggal(inputTanggal)} dan diteruskan ke akun SHE.`,
+      );
+      setDialogTambahan(false);
+      setInputTanggal('');
+      setInputCatatan('');
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -355,6 +406,19 @@ export default function InduksiUlangPage() {
       <Panel
         judul="Daftar Induksi Ulang"
         keterangan={`${induksiTampil.length} dari ${induksi.length} pendaftaran tercatat.`}
+        aksi={
+          bolehTambahan ? (
+            <button
+              type="button"
+              className={styles.tombol}
+              onClick={() => void bukaTambahan()}
+              title="Induksi ulang tanpa MCU baru, mis. setelah MCU Khusus, kembali dari cuti panjang, atau pindah area kerja"
+            >
+              <Plus size={14} />
+              Induksi Ulang Tambahan
+            </button>
+          ) : null
+        }
       >
         <div className={styles.filterBar}>
           <input
@@ -437,6 +501,15 @@ export default function InduksiUlangPage() {
                       <div className={styles.tableNama}>
                         <strong>{item.karyawan.nama}</strong>
                         <span>{item.karyawan.nik}</span>
+                        {item.tambahan ? (
+                          <span
+                            className={styles.badge}
+                            style={{ marginTop: 3 }}
+                            title={item.alasanTambahan ? `Alasan: ${item.alasanTambahan}` : undefined}
+                          >
+                            Tambahan{item.alasanTambahan ? ` - ${item.alasanTambahan}` : ''}
+                          </span>
+                        ) : null}
                       </div>
                     </td>
 
@@ -447,9 +520,9 @@ export default function InduksiUlangPage() {
 
                     <td>
                       <BadgeStatus nilai={item.status} />
-                      {item.status === 'SELESAI' && item.karyawan.tanggalMcuBerikutnya ? (
+                      {item.status === 'SELESAI' && !item.tambahan && item.karyawan.tanggalMcuBerikutnya ? (
                         <div
-                          style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#56637a', whiteSpace: 'normal' }}
+                          style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#56637a', whiteSpace: 'nowrap' }}
                           title="Masa berlaku MCU yang tersimpan di Data Karyawan"
                         >
                           MCU berikutnya: {formatTanggal(item.karyawan.tanggalMcuBerikutnya)}
@@ -569,6 +642,79 @@ export default function InduksiUlangPage() {
           <p style={{ margin: '10px 0 0', fontSize: 11, color: '#56637a' }}>
             Induksi langsung berstatus Terjadwal. SHE masih bisa mengubah tanggalnya bila perlu.
           </p>
+        </Dialog>
+      ) : null}
+
+      {dialogTambahan ? (
+        <Dialog
+          judul="Induksi Ulang Tambahan"
+          keterangan="Induksi ulang tanpa MCU baru (mis. setelah MCU Khusus, kembali dari cuti panjang, pindah area kerja). Masa berlaku MCU karyawan tidak berubah."
+          onTutup={() => setDialogTambahan(false)}
+          aksi={
+            <>
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolNetral}`}
+                onClick={() => setDialogTambahan(false)}
+                disabled={proses}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className={styles.tombol}
+                onClick={daftarkanTambahan}
+                disabled={proses || !tambahanKaryawanId || !inputTanggal || !tambahanAlasan.trim()}
+              >
+                {proses ? 'Mendaftarkan...' : 'Daftarkan ke SHE'}
+              </button>
+            </>
+          }
+        >
+          <div className={styles.formGrid}>
+            <Field label="Karyawan" lebar>
+              <PilihCari
+                nilai={tambahanKaryawanId}
+                onPilih={setTambahanKaryawanId}
+                disabled={daftarKaryawan === null}
+                placeholder={daftarKaryawan === null ? 'Memuat daftar karyawan...' : 'Ketik nama, NIK, atau departemen karyawan...'}
+                kosong="Karyawan tidak ditemukan"
+                opsi={(daftarKaryawan ?? []).map((item) => ({
+                  value: String(item.id),
+                  label: item.nama,
+                  keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}`,
+                }))}
+              />
+            </Field>
+
+            <Field label="Tanggal Pelaksanaan Induksi (wajib)">
+              <input
+                className={styles.input}
+                type="date"
+                min={hariIniLokal()}
+                value={inputTanggal}
+                onChange={(event) => setInputTanggal(event.target.value)}
+              />
+            </Field>
+
+            <Field label="Alasan (wajib)" lebar>
+              <input
+                className={styles.input}
+                value={tambahanAlasan}
+                maxLength={500}
+                onChange={(event) => setTambahanAlasan(event.target.value)}
+                placeholder="Contoh: Setelah MCU Khusus / kembali dari cuti panjang / pindah area kerja"
+              />
+            </Field>
+
+            <Field label="Catatan (opsional)" lebar>
+              <textarea
+                className={styles.textarea}
+                value={inputCatatan}
+                onChange={(event) => setInputCatatan(event.target.value)}
+              />
+            </Field>
+          </div>
         </Dialog>
       ) : null}
 
