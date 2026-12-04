@@ -396,6 +396,15 @@ export default function KontrakPage() {
                       </td>
                       <td>
                         <StatusWaktu waktu={kontrak.waktu} />
+                        {boleh && kontrak.waktu?.status === "TERLAMBAT" && (
+                          <button
+                            type="button"
+                            className={styles.linkPerpanjang}
+                            onClick={() => bukaPerpanjangan(kontrak)}
+                          >
+                            <CalendarPlus size={13} /> Ajukan perpanjangan
+                          </button>
+                        )}
                       </td>
                       <td>
                         <div className={styles.stackedText}>
@@ -452,14 +461,14 @@ export default function KontrakPage() {
                       </td>
                       {boleh && (
                         <td>
-                          <div className={styles.inlineForm}>
+                          <div className={`${styles.inlineForm} ${styles.aksiKontrak}`}>
                             <button
                               type="button"
-                              className={styles.iconButton}
+                              className={styles.perpanjangButton}
                               onClick={() => bukaPerpanjangan(kontrak)}
                               title="Perpanjangan waktu"
                             >
-                              <CalendarPlus size={14} />
+                              <CalendarPlus size={14} /> Perpanjang
                             </button>
                             <button
                               type="button"
