@@ -18,6 +18,7 @@ import { McuInduksiController } from './induksi/mcu-induksi.controller';
 import { McuInduksiService } from './induksi/mcu-induksi.service';
 import { McuJadwalController } from './jadwal/mcu-jadwal.controller';
 import { McuJadwalService } from './jadwal/mcu-jadwal.service';
+import { McuHapusSiklusService } from './jadwal/mcu-hapus-siklus.service';
 import { McuKaryawanController } from './karyawan/mcu-karyawan.controller';
 import { McuKaryawanService } from './karyawan/mcu-karyawan.service';
 import { McuKlinikController } from './klinik/mcu-klinik.controller';
@@ -58,6 +59,7 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuKaryawanService,
     McuKlinikService,
     McuJadwalService,
+    McuHapusSiklusService,
     McuSuratService,
     McuHasilService,
     McuRekomendasiService,

@@ -19,6 +19,7 @@ import { JenisMcu, StatusPendaftaran, UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 import { McuAksesService } from '../common/mcu-akses.service';
+import { McuHapusSiklusService } from './mcu-hapus-siklus.service';
 import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
 import {
@@ -36,6 +37,7 @@ export class McuJadwalController {
   constructor(
     private readonly service: McuJadwalService,
     private readonly akses: McuAksesService,
+    private readonly hapusSiklusService: McuHapusSiklusService,
   ) {}
 
   @Get()
@@ -95,6 +97,15 @@ export class McuJadwalController {
     @Body() dto: UbahJadwalMcuDto,
   ) {
     return this.service.ubah(id, dto, aktor);
+  }
+
+  /**
+   * Hapus permanen seluruh siklus MCU (jadwal s/d induksi ulang + file),
+   * mis. data uji coba. Khusus Admin Utama.
+   */
+  @Delete(':id/siklus')
+  hapusSiklus(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.hapusSiklusService.hapusSiklus(id, aktor);
   }
 
   @Delete(':id')

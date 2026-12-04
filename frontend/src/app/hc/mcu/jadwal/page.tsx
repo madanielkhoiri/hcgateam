@@ -66,6 +66,10 @@ export default function JadwalMcuPage() {
   const bolehJadwalkan = punyaPeran('ADMIN_DEPT', 'HC');
   const adalahHc = punyaPeran('HC');
   const adalahAdmin = user.role === 'ADMIN';
+  // Hapus seluruh siklus MCU (jadwal s/d induksi) - khusus Admin Utama.
+  const adalahAdminUtama = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
+  const [siklusDihapus, setSiklusDihapus] = useState<JadwalMcu | null>(null);
+  const [konfirmasiHapus, setKonfirmasiHapus] = useState('');
 
   const [jadwal, setJadwal] = useState<JadwalMcu[]>([]);
   const [karyawan, setKaryawan] = useState<Karyawan[]>([]);
@@ -292,6 +296,25 @@ export default function JadwalMcuPage() {
       await mcuApi.hapus(`/jadwal/${item.id}`);
       setSukses('Jadwal MCU dihapus.');
       await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function hapusSiklus() {
+    if (!siklusDihapus) {
+      return;
+    }
+    setProses(true);
+    setGalat(null);
+    try {
+      const hasil = await mcuApi.hapus<{ message: string }>(`/jadwal/${siklusDihapus.id}/siklus`);
+      setSukses(hasil?.message ?? 'Seluruh siklus MCU dihapus.');
+      setSiklusDihapus(null);
+      await muat();
+      void muatReferensi();
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -642,6 +665,23 @@ export default function JadwalMcuPage() {
                               Hapus
                             </button>
                           ) : null}
+
+                          {adalahAdminUtama &&
+                          (item.statusPendaftaran === 'SELESAI' || item.suratPengantar) ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              onClick={() => {
+                                setSiklusDihapus(item);
+                                setKonfirmasiHapus('');
+                              }}
+                              disabled={proses}
+                              title="Hapus permanen seluruh siklus MCU ini (jadwal, surat, hasil, rekomendasi, follow up, induksi ulang & file) - khusus Admin Utama"
+                            >
+                              <Trash2 size={12} />
+                              Hapus Siklus
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -868,6 +908,56 @@ export default function JadwalMcuPage() {
               </Field>
             ) : null}
           </div>
+        </Dialog>
+      ) : null}
+
+      {siklusDihapus ? (
+        <Dialog
+          judul={`Hapus Seluruh Siklus MCU - ${siklusDihapus.karyawan.nama}`}
+          keterangan={`Jadwal MCU ${formatTanggal(siklusDihapus.tanggalMcu)}. Tindakan ini permanen dan tidak dapat dibatalkan.`}
+          onTutup={() => setSiklusDihapus(null)}
+          aksi={
+            <>
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolNetral}`}
+                onClick={() => setSiklusDihapus(null)}
+                disabled={proses}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolBahaya}`}
+                onClick={hapusSiklus}
+                disabled={proses || konfirmasiHapus.trim().toUpperCase() !== 'HAPUS'}
+              >
+                <Trash2 size={14} />
+                {proses ? 'Menghapus...' : 'Hapus Permanen'}
+              </button>
+            </>
+          }
+        >
+          <div style={{ fontSize: 12.5, lineHeight: 1.6, color: '#2c3a4b', marginBottom: 14 }}>
+            Yang ikut dihapus beserta file-filenya:
+            <ul style={{ margin: '6px 0 10px', paddingLeft: 18 }}>
+              <li>Jadwal MCU ini</li>
+              <li>Surat pengantar (bila hanya berisi jadwal ini)</li>
+              <li>Hasil MCU, rekomendasi Dokter, follow up &amp; hasil follow up</li>
+              <li>Induksi ulang dari MCU ini</li>
+            </ul>
+            Masa berlaku MCU karyawan dikembalikan ke siklus MCU sebelumnya yang sudah selesai; bila tidak ada, dikosongkan.
+            Log akses file tetap disimpan.
+          </div>
+          <Field label='Ketik "HAPUS" untuk konfirmasi' lebar>
+            <input
+              className={styles.input}
+              value={konfirmasiHapus}
+              onChange={(event) => setKonfirmasiHapus(event.target.value)}
+              placeholder="HAPUS"
+              autoComplete="off"
+            />
+          </Field>
         </Dialog>
       ) : null}
 
