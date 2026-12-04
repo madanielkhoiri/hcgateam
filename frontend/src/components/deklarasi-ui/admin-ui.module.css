@@ -1103,6 +1103,25 @@ button.kpi:hover {
 
 /* ================= HP ================= */
 @media (max-width: 767px) {
+  /* Filter: kotak cari penuh, pilihan lain dua kolom sama lebar. */
+  .barisFilter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .barisFilter > * {
+    min-width: 0;
+  }
+
+  .barisFilter > .cari {
+    grid-column: 1 / -1;
+  }
+
+  .barisFilter .pilih {
+    width: 100%;
+  }
+
   .halaman {
     padding: 16px 14px 120px;
     gap: 14px;

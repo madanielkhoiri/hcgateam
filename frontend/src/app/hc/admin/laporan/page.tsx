@@ -1,9 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
- CalendarDays,
  ClipboardList,
  FileBarChart,
  FilterX,
@@ -16,6 +14,19 @@ import {
 import { useRouter } from "next/navigation";
 
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
+import {
+ Badge,
+ KartuKpi,
+ KepalaHalaman,
+ Paginasi,
+ Panel,
+ Pesan,
+ adminStyles,
+ tanggalPendek,
+ type Nada,
+} from "@/components/deklarasi-ui/admin-ui";
+
+type BagianLaporan = "rincian" | "deklarasi" | "belum" | "pribadi";
 /* <--- tipe data laporan admin dan FA ---> */
 
 type RolePengguna = "SUPER_ADMIN" | "ADMIN" | "SECTION_HEAD" | "FA" | "KARYAWAN";
@@ -236,26 +247,6 @@ function apakahAdmin(role: string) {
  );
 }
 
-function classStatus(status: StatusDeklarasi) {
- if (status === "DRAFT") {
- return "bg-slate-100 text-slate-700";
- }
-
- if (status === "DIAJUKAN") {
- return "bg-blue-50 text-blue-700";
- }
-
- if (status === "DIVERIFIKASI") {
- return "bg-amber-50 text-amber-700";
- }
-
- if (status === "DISETUJUI") {
- return "bg-emerald-50 text-emerald-700";
- }
-
- return "bg-red-50 text-red-700";
-}
-
 /* <--- end ---> */
 
 /* <--- bantuan logo PDF ---> */
@@ -326,6 +317,9 @@ export default function HalamanLaporanAdmin() {
  useState(false);
 
  const [pesanError, setPesanError] = useState("");
+ const [bagianAktif, setBagianAktif] = useState<BagianLaporan>("rincian");
+ const [halaman, setHalaman] = useState(1);
+ const [perHalaman, setPerHalaman] = useState(10);
 
  /* <--- mengambil data laporan ---> */
 
@@ -1762,871 +1756,431 @@ export default function HalamanLaporanAdmin() {
 
  /* <--- end ---> */
 
+ const s = adminStyles;
+ const NADA_STATUS: Record<StatusDeklarasi, Nada> = {
+  DRAFT: "abu",
+  DIAJUKAN: "kuning",
+  DIVERIFIKASI: "biru",
+  DISETUJUI: "hijau",
+  DITOLAK: "merah",
+ };
+ const LABEL_STATUS: Record<StatusDeklarasi, string> = {
+  DRAFT: "Draft",
+  DIAJUKAN: "Diajukan",
+  DIVERIFIKASI: "Diverifikasi",
+  DISETUJUI: "Disetujui",
+  DITOLAK: "Ditolak",
+ };
+ const WARNA_BAR: Record<StatusDeklarasi, string> = {
+  DRAFT: "#8a9ab0",
+  DIAJUKAN: "#c99a2e",
+  DIVERIFIKASI: "#2457a8",
+  DISETUJUI: "#2f6b45",
+  DITOLAK: "#b4342a",
+ };
+ const komposisiStatus: { status: StatusDeklarasi; jumlah: number }[] = [
+  { status: "DRAFT", jumlah: ringkasanLaporan.totalDraft },
+  { status: "DIAJUKAN", jumlah: ringkasanLaporan.totalDiajukan },
+  { status: "DIVERIFIKASI", jumlah: ringkasanLaporan.totalDiverifikasi },
+  { status: "DISETUJUI", jumlah: ringkasanLaporan.totalDisetujui },
+  { status: "DITOLAK", jumlah: ringkasanLaporan.totalDitolak },
+ ];
+ const persenTerpakai =
+  ringkasanLaporan.totalTransfer > 0
+   ? Math.round((ringkasanLaporan.totalPenggunaan / ringkasanLaporan.totalTransfer) * 100)
+   : 0;
+ const filterAktif = JSON.stringify(filter) !== JSON.stringify(filterAwal);
+
+ const DAFTAR_BAGIAN: { kunci: BagianLaporan; label: string; jumlah: number }[] = [
+  { kunci: "rincian", label: "Rincian transfer", jumlah: rincianSaldo.length },
+  { kunci: "deklarasi", label: "Data deklarasi", jumlah: deklarasiTersaring.length },
+  { kunci: "belum", label: "Dana belum digunakan", jumlah: daftarDanaBelumDigunakan.length },
+  { kunci: "pribadi", label: "Uang pribadi", jumlah: daftarUangPribadi.length },
+ ];
+ const totalBaris =
+  bagianAktif === "deklarasi"
+   ? deklarasiTersaring.length
+   : bagianAktif === "belum"
+    ? daftarDanaBelumDigunakan.length
+    : bagianAktif === "pribadi"
+     ? daftarUangPribadi.length
+     : rincianSaldo.length;
+ const halamanAktif = Math.min(halaman, Math.max(1, Math.ceil(totalBaris / perHalaman)));
+ const potong = <T,>(daftar: T[]) => daftar.slice((halamanAktif - 1) * perHalaman, halamanAktif * perHalaman);
+ const ubahFilterHalaman = (bagian: keyof FilterLaporan, nilai: string) => {
+  ubahFilter(bagian, nilai);
+  setHalaman(1);
+ };
+ const daftarSaldoTampil =
+  bagianAktif === "belum" ? daftarDanaBelumDigunakan : bagianAktif === "pribadi" ? daftarUangPribadi : rincianSaldo;
+
  if (sedangMemuat) {
- return (
- <main className="flex min-h-screen items-center justify-center bg-transparent px-4">
- <div className="rounded-2xl border border-[#d8e4f2] bg-white px-6 py-4 text-sm font-semibold text-slate-600 shadow-lg">
- Memuat laporan admin...
- </div>
- </main>
- );
+  return (
+   <div className={s.halaman}>
+    <div className={s.kosong}>
+     <RefreshCw className={s.putar} aria-hidden="true" />
+     Memuat laporan admin...
+    </div>
+   </div>
+  );
  }
 
  return (
- <main className="min-h-screen overflow-x-hidden bg-transparent px-4 pb-28 pt-5 md:px-8 md:pb-10">
- <section className="mx-auto w-full max-w-7xl">
- {/* <--- header laporan ---> */}
-
- <div className="relative overflow-hidden rounded-[34px] bg-[#1d3456] px-5 py-7 text-white shadow-[0_12px_30px_rgba(23,34,53,0.18)] md:px-8 md:py-8">
- <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
-
- <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-white/10" />
-
- <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
- <div>
- <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-bold uppercase tracking-wide">
- <FileBarChart className="h-4 w-4" />
- Laporan Admin / FA
- </div>
-
- <h1 className="mt-4 text-3xl font-black md:text-4xl">
- Laporan Deklarasi
- </h1>
-
- <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-white/85">
- Setiap transaksi transfer ditampilkan
- terpisah berdasarkan ID saldo dan tanggal
- transfer.
- </p>
- </div>
-
- <div className="flex flex-col gap-3 sm:flex-row">
- <button
- type="button"
- onClick={ambilDataLaporan}
- disabled={sedangRefresh}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/20 backdrop-blur-md border border-white/20 px-5 py-3 text-sm font-bold !text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-60"
- >
- <RefreshCw
- className={`h-4 w-4 ${
- sedangRefresh
- ? "animate-spin"
- : ""
- }`}
- />
- Refresh
- </button>
-
- <button
- type="button"
- onClick={unduhPdf}
- disabled={sedangMembuatPdf}
- className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/20 backdrop-blur-md border border-white/20 px-5 py-3 text-sm font-bold !text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-60"
- >
- {sedangMembuatPdf ? (
- <RefreshCw className="h-4 w-4 animate-spin" />
- ) : (
- <Printer className="h-4 w-4" />
- )}
-
- {sedangMembuatPdf
- ? "Membuat PDF..."
- : "Unduh PDF"}
- </button>
- </div>
- </div>
- </div>
-
- {pesanError && (
- <div className="mt-5 rounded-2xl border border-[#f3c2c2] bg-[#fff0f0] px-4 py-3 text-sm font-semibold text-[#b02031]">
- {pesanError}
- </div>
- )}
-
- {/* <--- filter ---> */}
-
- <BagianWeb judul="Filter Laporan">
- <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
- <div className="sm:col-span-2">
- <label
- htmlFor="filter-kata-kunci"
- className="mb-2 block text-xs font-bold text-slate-500"
- >
- Cari Data
- </label>
-
- <div className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 focus-within:border-[#2457a8]">
- <Search className="h-4 w-4 shrink-0 text-slate-400" />
-
- <input
- id="filter-kata-kunci"
- type="text"
- title="Cari data laporan"
- aria-label="Cari data laporan"
- value={filter.kata_kunci}
- onChange={(event) =>
- ubahFilter(
- "kata_kunci",
- event.target.value,
- )
- }
- placeholder="Nama, NRP, kode, lokasi, keterangan"
- className="h-full w-full min-w-0 bg-transparent text-sm font-semibold text-slate-900 outline-none"
- />
- </div>
- </div>
-
- <PilihanFilter
- id="filter-karyawan"
- label="Karyawan"
- value={filter.id_pengguna}
- onChange={(nilai) =>
- ubahFilter("id_pengguna", nilai)
- }
- >
- <option value="SEMUA">
- Semua Karyawan
- </option>
-
- {daftarKaryawan.map((pengguna) => (
- <option
- key={pengguna.id}
- value={pengguna.id}
- >
- {pengguna.nrp} - {pengguna.nama}
- </option>
- ))}
- </PilihanFilter>
-
- <PilihanFilter
- id="filter-jenis"
- label="Jenis"
- value={filter.jenis}
- onChange={(nilai) =>
- ubahFilter("jenis", nilai)
- }
- >
- <option value="SEMUA">
- Semua Jenis
- </option>
- <option value="PERJALANAN_DINAS">
- Perjalanan Dinas
- </option>
- <option value="UANG_OPERASIONAL">
- Uang Operasional
- </option>
- </PilihanFilter>
-
- <PilihanFilter
- id="filter-status"
- label="Status"
- value={filter.status}
- onChange={(nilai) =>
- ubahFilter("status", nilai)
- }
- >
- <option value="SEMUA">
- Semua Status
- </option>
- <option value="DRAFT">DRAFT</option>
- <option value="DIAJUKAN">
- DIAJUKAN
- </option>
- <option value="DIVERIFIKASI">
- DIVERIFIKASI
- </option>
- <option value="DISETUJUI">
- DISETUJUI
- </option>
- <option value="DITOLAK">
- DITOLAK
- </option>
- </PilihanFilter>
-
- <div>
- <label
- htmlFor="filter-tanggal"
- className="mb-2 block text-xs font-bold text-slate-500"
- >
- Tanggal
- </label>
-
- <input
- id="filter-tanggal"
- type="date"
- title="Filter tanggal"
- aria-label="Filter berdasarkan tanggal"
- value={filter.tanggal}
- onChange={(event) =>
- ubahFilter(
- "tanggal",
- event.target.value,
- )
- }
- className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 outline-none"
- />
- </div>
-
- <PilihanFilter
- id="filter-bulan"
- label="Bulan"
- value={filter.bulan}
- onChange={(nilai) =>
- ubahFilter("bulan", nilai)
- }
- >
- <option value="SEMUA">
- Semua Bulan
- </option>
-
- {daftarBulan.map((bulan) => (
- <option
- key={bulan.nilai}
- value={bulan.nilai}
- >
- {bulan.label}
- </option>
- ))}
- </PilihanFilter>
-
- <PilihanFilter
- id="filter-tahun"
- label="Tahun"
- value={filter.tahun}
- onChange={(nilai) =>
- ubahFilter("tahun", nilai)
- }
- >
- <option value="SEMUA">
- Semua Tahun
- </option>
-
- {daftarTahun.map((tahun) => (
- <option key={tahun} value={tahun}>
- {tahun}
- </option>
- ))}
- </PilihanFilter>
- </div>
-
- <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
- <p className="text-sm font-semibold text-slate-500">
- Ditemukan{" "}
- <strong className="text-slate-900">
- {deklarasiTersaring.length}
- </strong>{" "}
- deklarasi dan{" "}
- <strong className="text-slate-900">
- {saldoTersaring.length}
- </strong>{" "}
- transaksi saldo.
- </p>
-
- <button
- type="button"
- onClick={resetFilter}
- className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700"
- >
- <FilterX className="h-4 w-4" />
- Reset Filter
- </button>
- </div>
- </BagianWeb>
-
- {/* <--- ringkasan ---> */}
-
- <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
- <KartuRingkasan
- ikon={
- <ClipboardList className="h-5 w-5" />
- }
- label="Total Deklarasi"
- nilai={String(
- ringkasanLaporan.totalDeklarasi,
- )}
- />
-
- <KartuRingkasan
- ikon={<Wallet className="h-5 w-5" />}
- label="Total Transfer"
- nilai={formatRupiah(
- ringkasanLaporan.totalTransfer,
- )}
- />
-
- <KartuRingkasan
- ikon={
- <FileBarChart className="h-5 w-5" />
- }
- label="Total Penggunaan"
- nilai={formatRupiah(
- ringkasanLaporan.totalPenggunaan,
- )}
- />
-
- <KartuRingkasan
- ikon={
- <CalendarDays className="h-5 w-5" />
- }
- label="Dana Belum Digunakan"
- nilai={formatRupiah(
- ringkasanLaporan
- .totalDanaBelumDigunakan,
- )}
- />
-
- <KartuRingkasan
- ikon={
- <TriangleAlert className="h-5 w-5" />
- }
- label="Uang Pribadi"
- nilai={formatRupiah(
- ringkasanLaporan.totalUangPribadi,
- )}
- merah
- />
- </div>
-
- <BagianWeb judul="Ringkasan Status">
- <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
- <StatusRingkas
- label="Draft"
- nilai={ringkasanLaporan.totalDraft}
- />
-
- <StatusRingkas
- label="Diajukan"
- nilai={
- ringkasanLaporan.totalDiajukan
- }
- />
-
- <StatusRingkas
- label="Diverifikasi"
- nilai={
- ringkasanLaporan
- .totalDiverifikasi
- }
- />
-
- <StatusRingkas
- label="Disetujui"
- nilai={
- ringkasanLaporan.totalDisetujui
- }
- />
-
- <StatusRingkas
- label="Ditolak"
- nilai={ringkasanLaporan.totalDitolak}
- />
- </div>
- </BagianWeb>
-
- <BagianWeb judul="Rincian Transfer dan Penggunaan">
- {rincianSaldo.length === 0 ? (
- <DataKosong text="Data saldo tidak ditemukan." />
- ) : (
- <div className="space-y-4">
- {rincianSaldo.map((item) => (
- <div
- key={item.saldo.id}
- className="rounded-3xl border border-slate-100 bg-slate-50 p-5"
- >
- <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
- <div className="min-w-0">
- <div className="font-black text-slate-900">
- {item.nama}
- </div>
-
- <div className="mt-1 text-xs font-semibold text-slate-500">
- NRP {item.nrp}
- </div>
-
- <div className="mt-2 text-sm font-semibold text-slate-600">
- Tanggal Transfer:{" "}
- {formatTanggal(
- item.tanggalTransfer,
- )}
- </div>
-
- <div className="mt-1 text-sm font-semibold text-slate-600">
- {formatJenis(
- item.saldo.jenis_saldo,
- )}{" "}
- • {item.saldo.lokasi || "-"}
- </div>
-
- <div className="mt-3 text-xs font-semibold leading-5 text-slate-500">
- {item.daftarDeklarasi.length === 0
- ? "Belum ada deklarasi yang terhubung."
- : `${item.daftarDeklarasi.length} deklarasi: ${item.daftarDeklarasi
- .map(
- (deklarasi) =>
- deklarasi.kode_deklarasi,
- )
- .join(", ")}`}
- </div>
- </div>
-
- <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-4">
- <KotakNominal
- label="Transfer"
- nilai={item.totalTransfer}
- />
-
- <KotakNominal
- label="Penggunaan"
- nilai={item.totalPenggunaan}
- />
-
- <KotakNominal
- label="Belum Digunakan"
- nilai={
- item.danaBelumDigunakan
- }
- />
-
- <KotakNominal
- label="Uang Pribadi"
- nilai={item.uangPribadi}
- merah
- />
- </div>
- </div>
- </div>
- ))}
- </div>
- )}
- </BagianWeb>
-
- <BagianWeb judul="Dana Belum Digunakan">
- {daftarDanaBelumDigunakan.length ===
- 0 ? (
- <DataKosong text="Tidak ada dana belum digunakan." />
- ) : (
- <div className="space-y-4">
- {daftarDanaBelumDigunakan.map(
- (item) => (
- <div
- key={item.saldo.id}
- className="rounded-3xl border border-amber-100 bg-amber-50 p-5"
- >
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div>
- <div className="font-black text-slate-900">
- {item.nama}
- </div>
-
- <div className="mt-1 text-xs font-semibold text-slate-500">
- NRP {item.nrp}
- </div>
-
- <div className="mt-2 text-sm font-semibold text-slate-600">
- Transfer:{" "}
- {formatTanggal(
- item.tanggalTransfer,
- )}
- </div>
-
- <div className="mt-2 text-sm font-semibold text-slate-600">
- {item.daftarDeklarasi
- .length === 0
- ? "Belum ada deklarasi yang menggunakan saldo ini."
- : `${item.daftarDeklarasi.length} deklarasi: ${item.daftarDeklarasi
- .map(
- (deklarasi) =>
- deklarasi.kode_deklarasi,
- )
- .join(", ")}`}
- </div>
- </div>
-
- <KotakNominal
- label="Dana Belum Digunakan"
- nilai={
- item.danaBelumDigunakan
- }
- />
- </div>
- </div>
- ),
- )}
- </div>
- )}
- </BagianWeb>
-
- <BagianWeb judul="Data Deklarasi">
- {deklarasiTersaring.length === 0 ? (
- <DataKosong text="Data deklarasi tidak ditemukan." />
- ) : (
- <>
- <div className="mb-4 h-1.5 w-full rounded-full bg-[#2457a8]" />
-
- <div className="mx-auto hidden max-w-6xl overflow-x-auto lg:block">
- <table className="w-full min-w-[1000px] border-separate border-spacing-y-2">
- <thead>
- <tr className="text-left text-xs font-bold uppercase text-slate-500">
- <th className="px-4 py-3">
- Kode
- </th>
- <th className="px-4 py-3">
- Karyawan
- </th>
- <th className="px-4 py-3">
- Jenis
- </th>
- <th className="px-4 py-3">
- Tanggal
- </th>
- <th className="px-4 py-3">
- Lokasi
- </th>
- <th className="px-4 py-3">
- Status
- </th>
- <th className="px-4 py-3 text-right">
- Nominal
- </th>
- </tr>
- </thead>
-
- <tbody>
- {deklarasiTersaring.map(
- (deklarasi) => (
- <tr
- key={deklarasi.id}
- className="bg-slate-50 text-sm"
- >
- <td className="rounded-l-2xl px-4 py-4 font-black">
- {
- deklarasi.kode_deklarasi
- }
- </td>
-
- <td className="px-4 py-4">
- {
- deklarasi.nama_pengguna
- }
-
- <div className="text-xs text-slate-500">
- NRP {deklarasi.nrp}
- </div>
- </td>
-
- <td className="px-4 py-4">
- {formatJenis(
- deklarasi.jenis_deklarasi,
- )}
- </td>
-
- <td className="px-4 py-4">
- {formatTanggal(
- deklarasi.tanggal_kegiatan,
- )}
- </td>
-
- <td className="px-4 py-4">
- {deklarasi.lokasi || "-"}
- </td>
-
- <td className="px-4 py-4">
- <span
- className={`rounded-xl px-3 py-2 text-xs font-black ${classStatus(
- deklarasi.status,
- )}`}
- >
- {deklarasi.status}
- </span>
- </td>
-
- <td className="rounded-r-2xl px-4 py-4 text-right font-black">
- {formatRupiah(
- deklarasi.total_nominal,
- )}
- </td>
- </tr>
- ),
- )}
- </tbody>
- </table>
- </div>
-
- <div className="space-y-4 lg:hidden">
- {deklarasiTersaring.map(
- (deklarasi) => (
- <div
- key={deklarasi.id}
- className="rounded-3xl border border-slate-100 bg-slate-50 p-5"
- >
- <div className="break-all font-black text-slate-900">
- {
- deklarasi.kode_deklarasi
- }
- </div>
-
- <div className="mt-3 font-bold text-slate-900">
- {
- deklarasi.nama_pengguna
- }
- </div>
-
- <div className="mt-1 text-xs text-slate-500">
- NRP {deklarasi.nrp}
- </div>
-
- <div className="mt-3 text-sm font-semibold text-slate-600">
- {formatJenis(
- deklarasi.jenis_deklarasi,
- )}{" "}
- •{" "}
- {formatTanggal(
- deklarasi.tanggal_kegiatan,
- )}{" "}
- • {deklarasi.lokasi || "-"}
- </div>
-
- <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
- <span
- className={`rounded-xl px-3 py-2 text-xs font-black ${classStatus(
- deklarasi.status,
- )}`}
- >
- {deklarasi.status}
- </span>
-
- <strong>
- {formatRupiah(
- deklarasi.total_nominal,
- )}
- </strong>
- </div>
- </div>
- ),
- )}
- </div>
- </>
- )}
- </BagianWeb>
-
- <BagianWeb judul="Saldo Minus / Uang Pribadi">
- {daftarUangPribadi.length === 0 ? (
- <DataKosong text="Tidak ada penggunaan uang pribadi." />
- ) : (
- <div className="space-y-4">
- {daftarUangPribadi.map((item) => (
- <div
- key={item.saldo.id}
- className="rounded-3xl border border-red-100 bg-red-50 p-5"
- >
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div>
- <div className="font-black text-slate-900">
- {item.nama}
- </div>
-
- <div className="mt-1 text-xs text-slate-500">
- NRP {item.nrp}
- </div>
-
- <div className="mt-2 text-sm font-semibold text-slate-600">
- Transfer:{" "}
- {formatTanggal(
- item.tanggalTransfer,
- )}
- </div>
- </div>
-
- <KotakNominal
- label="Uang Pribadi"
- nilai={item.uangPribadi}
- merah
- />
- </div>
- </div>
- ))}
- </div>
- )}
- </BagianWeb>
- </section>
- </main>
- );
-}
-
-/* <--- komponen filter ---> */
-
-function PilihanFilter({
- id,
- label,
- value,
- onChange,
- children,
-}: {
- id: string;
- label: string;
- value: string;
- onChange: (nilai: string) => void;
- children: ReactNode;
-}) {
- return (
- <div>
- <label
- htmlFor={id}
- className="mb-2 block text-xs font-bold text-slate-500"
- >
- {label}
- </label>
-
- <select
- id={id}
- title={`Pilih ${label}`}
- aria-label={`Filter berdasarkan ${label}`}
- value={value}
- onChange={(event) =>
- onChange(event.target.value)
- }
- className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 outline-none"
- >
- {children}
- </select>
- </div>
+  <div className={s.halaman}>
+   <KepalaHalaman
+    crumb="Deklarasi Dinas / Laporan"
+    judul="Laporan Deklarasi"
+    sub={`Periode: ${teksPeriode}. Setiap transfer ditampilkan terpisah berdasarkan ID saldo dan tanggal transfer.`}
+    aksi={
+     <>
+      <button type="button" className={s.tombolSekunder} onClick={ambilDataLaporan} disabled={sedangRefresh}>
+       <RefreshCw className={sedangRefresh ? s.putar : undefined} aria-hidden="true" />
+       Muat ulang
+      </button>
+      <button type="button" className={s.tombol} onClick={unduhPdf} disabled={sedangMembuatPdf}>
+       {sedangMembuatPdf ? <RefreshCw className={s.putar} aria-hidden="true" /> : <Printer aria-hidden="true" />}
+       {sedangMembuatPdf ? "Membuat PDF..." : "Unduh PDF"}
+      </button>
+     </>
+    }
+   />
+
+   {pesanError && <Pesan jenis="galat">{pesanError}</Pesan>}
+
+   <div className={s.barisFilter}>
+    <label className={s.cari}>
+     <Search aria-hidden="true" />
+     <span className="sr-only">Cari data laporan</span>
+     <input
+      type="search"
+      value={filter.kata_kunci}
+      onChange={(event) => ubahFilterHalaman("kata_kunci", event.target.value)}
+      placeholder="Cari nama, NRP, kode, lokasi, keterangan"
+     />
+    </label>
+    <label>
+     <span className="sr-only">Karyawan</span>
+     <select className={s.pilih} value={filter.id_pengguna} onChange={(event) => ubahFilterHalaman("id_pengguna", event.target.value)}>
+      <option value="SEMUA">Semua karyawan</option>
+      {daftarKaryawan.map((pengguna) => (
+       <option key={pengguna.id} value={pengguna.id}>
+        {pengguna.nrp} - {pengguna.nama}
+       </option>
+      ))}
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Jenis</span>
+     <select className={s.pilih} value={filter.jenis} onChange={(event) => ubahFilterHalaman("jenis", event.target.value)}>
+      <option value="SEMUA">Semua jenis</option>
+      <option value="PERJALANAN_DINAS">Perjalanan Dinas</option>
+      <option value="UANG_OPERASIONAL">Uang Operasional</option>
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Status</span>
+     <select className={s.pilih} value={filter.status} onChange={(event) => ubahFilterHalaman("status", event.target.value)}>
+      <option value="SEMUA">Semua status</option>
+      {(Object.keys(LABEL_STATUS) as StatusDeklarasi[]).map((status) => (
+       <option key={status} value={status}>
+        {LABEL_STATUS[status]}
+       </option>
+      ))}
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Tanggal</span>
+     <input
+      type="date"
+      className={s.pilih}
+      value={filter.tanggal}
+      onChange={(event) => ubahFilterHalaman("tanggal", event.target.value)}
+      title="Filter tanggal"
+     />
+    </label>
+    <label>
+     <span className="sr-only">Bulan</span>
+     <select className={s.pilih} value={filter.bulan} onChange={(event) => ubahFilterHalaman("bulan", event.target.value)}>
+      <option value="SEMUA">Semua bulan</option>
+      {daftarBulan.map((bulan) => (
+       <option key={bulan.nilai} value={bulan.nilai}>
+        {bulan.label}
+       </option>
+      ))}
+     </select>
+    </label>
+    <label>
+     <span className="sr-only">Tahun</span>
+     <select className={s.pilih} value={filter.tahun} onChange={(event) => ubahFilterHalaman("tahun", event.target.value)}>
+      <option value="SEMUA">Semua tahun</option>
+      {daftarTahun.map((tahun) => (
+       <option key={tahun} value={tahun}>
+        {tahun}
+       </option>
+      ))}
+     </select>
+    </label>
+    {filterAktif && (
+     <button
+      type="button"
+      className={s.tombolSekunder}
+      onClick={() => {
+       resetFilter();
+       setHalaman(1);
+      }}
+     >
+      <FilterX aria-hidden="true" />
+      Reset
+     </button>
+    )}
+   </div>
+
+   <div className={s.barisKpi}>
+    <div className={s.kartuUtama}>
+     <span className={s.kartuUtamaLabel}>Total transfer</span>
+     <strong className={s.kartuUtamaNilai}>{formatRupiah(ringkasanLaporan.totalTransfer)}</strong>
+     <span className={s.kartuUtamaKet}>
+      Terpakai {formatRupiah(ringkasanLaporan.totalPenggunaan)} ({persenTerpakai}%) · {saldoTersaring.length} transaksi saldo
+     </span>
+     <div className={s.bar}>
+      <div className={s.barIsi} style={{ width: `${Math.min(100, persenTerpakai)}%` }} />
+     </div>
+    </div>
+    <KartuKpi
+     label="Total deklarasi"
+     nilai={ringkasanLaporan.totalDeklarasi}
+     ket="Sesuai filter"
+     ikon={<ClipboardList aria-hidden="true" />}
+     nada="abu"
+     tautan="Lihat"
+     onClick={() => {
+      setBagianAktif("deklarasi");
+      setHalaman(1);
+     }}
+    />
+    <KartuKpi
+     label="Dana belum digunakan"
+     nilai={<span style={{ fontSize: 22 }}>{formatRupiah(ringkasanLaporan.totalDanaBelumDigunakan)}</span>}
+     ket={`${daftarDanaBelumDigunakan.length} saldo`}
+     ikon={<Wallet aria-hidden="true" />}
+     nada="kuning"
+     tautan="Lihat"
+     onClick={() => {
+      setBagianAktif("belum");
+      setHalaman(1);
+     }}
+    />
+    <KartuKpi
+     label="Uang pribadi"
+     nilai={<span style={{ fontSize: 22, color: "#7a1d16" }}>{formatRupiah(ringkasanLaporan.totalUangPribadi)}</span>}
+     ket={`${daftarUangPribadi.length} saldo minus`}
+     ikon={<TriangleAlert aria-hidden="true" />}
+     nada="merah"
+     tautan="Lihat"
+     onClick={() => {
+      setBagianAktif("pribadi");
+      setHalaman(1);
+     }}
+    />
+   </div>
+
+   <Panel judul="Komposisi status" sub={`${ringkasanLaporan.totalDeklarasi} deklarasi sesuai filter`}>
+    <div className="flex flex-col gap-3 px-4 pb-4 md:px-[18px]">
+     <div className="flex h-3 overflow-hidden rounded-full bg-[#d6dfea]">
+      {komposisiStatus.map((item) =>
+       item.jumlah > 0 ? (
+        <div
+         key={item.status}
+         title={`${LABEL_STATUS[item.status]}: ${item.jumlah}`}
+         style={{
+          width: `${(item.jumlah / Math.max(1, ringkasanLaporan.totalDeklarasi)) * 100}%`,
+          background: WARNA_BAR[item.status],
+         }}
+        />
+       ) : null,
+      )}
+     </div>
+     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {komposisiStatus.map((item) => (
+       <button
+        key={item.status}
+        type="button"
+        onClick={() => ubahFilterHalaman("status", filter.status === item.status ? "SEMUA" : item.status)}
+        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
+         filter.status === item.status ? "border-[#2457a8] bg-[#dbe6f5]" : "border-[#d3dce7] bg-[#edf1f6] hover:border-[#c3cfdd]"
+        }`}
+       >
+        <span className="flex items-center gap-2 text-xs font-bold text-[#2a3a52]">
+         <span className="h-2.5 w-2.5 rounded-full" style={{ background: WARNA_BAR[item.status] }} />
+         {LABEL_STATUS[item.status]}
+        </span>
+        <strong className="text-base font-black text-[#172235]">{item.jumlah}</strong>
+       </button>
+      ))}
+     </div>
+    </div>
+   </Panel>
+
+   <div className={s.tabs} role="tablist" aria-label="Bagian laporan">
+    {DAFTAR_BAGIAN.map((item) => (
+     <button
+      key={item.kunci}
+      type="button"
+      role="tab"
+      aria-selected={bagianAktif === item.kunci}
+      className={bagianAktif === item.kunci ? s.tabAktif : s.tab}
+      onClick={() => {
+       setBagianAktif(item.kunci);
+       setHalaman(1);
+      }}
+     >
+      {item.label}
+      <span className={s.tabJumlah}>{item.jumlah}</span>
+     </button>
+    ))}
+   </div>
+
+   <Panel>
+    {totalBaris === 0 ? (
+     <div className={s.kosong}>
+      <FileBarChart aria-hidden="true" />
+      {bagianAktif === "deklarasi"
+       ? "Data deklarasi tidak ditemukan."
+       : bagianAktif === "belum"
+        ? "Tidak ada dana belum digunakan."
+        : bagianAktif === "pribadi"
+         ? "Tidak ada penggunaan uang pribadi."
+         : "Data saldo tidak ditemukan."}
+     </div>
+    ) : (
+     <>
+      <div className={s.tabelBungkus}>
+       {bagianAktif === "deklarasi" ? (
+        <table className={`${s.tabel} ${s.tabelKartu}`}>
+         <thead>
+          <tr>
+           <th>Deklarasi</th>
+           <th>Karyawan</th>
+           <th>Tanggal</th>
+           <th>Lokasi</th>
+           <th>Status</th>
+           <th className={s.kananSel}>Nominal</th>
+          </tr>
+         </thead>
+         <tbody>
+          {potong(deklarasiTersaring).map((deklarasi) => (
+           <tr
+            key={deklarasi.id}
+            className={s.barisKlik}
+            onClick={() => router.push(`/hc/deklarasi/detail/${deklarasi.id}`)}
+           >
+            <td className={s.selPenuh}>
+             <div className={s.duaBaris}>
+              <strong>{deklarasi.kode_deklarasi}</strong>
+              <span className={s.kecil}>{formatJenis(deklarasi.jenis_deklarasi)}</span>
+             </div>
+            </td>
+            <td data-label="Karyawan">
+             <div className={s.duaBaris}>
+              <strong>{deklarasi.nama_pengguna}</strong>
+              <span className={s.kecil}>NRP {deklarasi.nrp}</span>
+             </div>
+            </td>
+            <td data-label="Tanggal" className={s.tidakPutus}>
+             {tanggalPendek(deklarasi.tanggal_kegiatan)}
+            </td>
+            <td data-label="Lokasi">{deklarasi.lokasi || "-"}</td>
+            <td data-label="Status">
+             <Badge nada={NADA_STATUS[deklarasi.status] || "abu"}>{LABEL_STATUS[deklarasi.status] || deklarasi.status}</Badge>
+            </td>
+            <td data-label="Nominal" className={`${s.kananSel} ${s.tidakPutus}`}>
+             <strong>{formatRupiah(deklarasi.total_nominal)}</strong>
+            </td>
+           </tr>
+          ))}
+         </tbody>
+        </table>
+       ) : (
+        <table className={`${s.tabel} ${s.tabelKartu}`}>
+         <thead>
+          <tr>
+           <th>Karyawan</th>
+           <th>Transfer</th>
+           <th>Deklarasi terhubung</th>
+           {bagianAktif === "rincian" && <th className={s.kananSel}>Nominal transfer</th>}
+           {bagianAktif === "rincian" && <th className={s.kananSel}>Penggunaan</th>}
+           {bagianAktif !== "pribadi" && <th className={s.kananSel}>Belum digunakan</th>}
+           {bagianAktif !== "belum" && <th className={s.kananSel}>Uang pribadi</th>}
+          </tr>
+         </thead>
+         <tbody>
+          {potong(daftarSaldoTampil).map((item) => (
+           <tr key={item.saldo.id}>
+            <td className={s.selPenuh}>
+             <div className={s.duaBaris}>
+              <strong>{item.nama}</strong>
+              <span className={s.kecil}>NRP {item.nrp} · Saldo #{item.saldo.id}</span>
+             </div>
+            </td>
+            <td data-label="Transfer">
+             <div className={s.duaBaris}>
+              <span className={s.tidakPutus}>{tanggalPendek(item.tanggalTransfer)}</span>
+              <span className={s.kecil}>
+               {formatJenis(item.saldo.jenis_saldo)}
+               {item.saldo.lokasi ? ` · ${item.saldo.lokasi}` : ""}
+              </span>
+             </div>
+            </td>
+            <td data-label="Deklarasi">
+             <span className={s.kecil}>
+              {item.daftarDeklarasi.length === 0
+               ? "Belum ada"
+               : item.daftarDeklarasi.map((deklarasi) => deklarasi.kode_deklarasi).join(", ")}
+             </span>
+            </td>
+            {bagianAktif === "rincian" && (
+             <td data-label="Nominal transfer" className={`${s.kananSel} ${s.tidakPutus}`}>
+              <strong>{formatRupiah(item.totalTransfer)}</strong>
+             </td>
+            )}
+            {bagianAktif === "rincian" && (
+             <td data-label="Penggunaan" className={`${s.kananSel} ${s.tidakPutus}`}>
+              {formatRupiah(item.totalPenggunaan)}
+             </td>
+            )}
+            {bagianAktif !== "pribadi" && (
+             <td data-label="Belum digunakan" className={`${s.kananSel} ${s.tidakPutus}`}>
+              <span style={{ color: item.danaBelumDigunakan > 0 ? "#6e4a00" : undefined, fontWeight: 800 }}>
+               {formatRupiah(item.danaBelumDigunakan)}
+              </span>
+             </td>
+            )}
+            {bagianAktif !== "belum" && (
+             <td data-label="Uang pribadi" className={`${s.kananSel} ${s.tidakPutus}`}>
+              <span style={{ color: item.uangPribadi > 0 ? "#7a1d16" : undefined, fontWeight: 800 }}>
+               {formatRupiah(item.uangPribadi)}
+              </span>
+             </td>
+            )}
+           </tr>
+          ))}
+         </tbody>
+        </table>
+       )}
+      </div>
+      <Paginasi
+       halaman={halamanAktif}
+       total={totalBaris}
+       perHalaman={perHalaman}
+       satuan={bagianAktif === "deklarasi" ? "deklarasi" : "saldo"}
+       onHalaman={setHalaman}
+       onPerHalaman={setPerHalaman}
+      />
+     </>
+    )}
+   </Panel>
+  </div>
  );
 }
 
 /* <--- end ---> */
-
-/* <--- komponen bagian web ---> */
-
-function BagianWeb({
- judul,
- children,
-}: {
- judul: string;
- children: ReactNode;
-}) {
- return (
- <section className="mt-6 rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6">
- <div className="mb-5 h-1.5 w-full rounded-full bg-[#2457a8]" />
-
- <h2 className="mb-5 text-2xl font-black text-slate-900">
- {judul}
- </h2>
-
- {children}
- </section>
- );
-}
-
-/* <--- end ---> */
-
-/* <--- komponen kartu ringkasan ---> */
-
-function KartuRingkasan({
- ikon,
- label,
- nilai,
- merah = false,
-}: {
- ikon: ReactNode;
- label: string;
- nilai: string;
- merah?: boolean;
-}) {
- return (
- <div className="rounded-3xl border border-[#d8e4f2] bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,0.06)]">
- <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dbe6f5] text-[#2457a8]">
- {ikon}
- </div>
-
- <div className="mt-4 text-sm font-semibold text-slate-500">
- {label}
- </div>
-
- <div
- className={`mt-1 break-words text-xl font-black ${
- merah
- ? "text-red-600"
- : "text-slate-900"
- }`}
- >
- {nilai}
- </div>
- </div>
- );
-}
-
-/* <--- end ---> */
-
-/* <--- komponen status ---> */
-
-function StatusRingkas({
- label,
- nilai,
-}: {
- label: string;
- nilai: number;
-}) {
- return (
- <div className="rounded-2xl bg-slate-50 p-4">
- <div className="text-xs font-bold text-slate-500">
- {label}
- </div>
-
- <div className="mt-1 text-2xl font-black text-slate-900">
- {nilai}
- </div>
- </div>
- );
-}
-
-/* <--- end ---> */
-
-/* <--- komponen nominal ---> */
-
-function KotakNominal({
- label,
- nilai,
- merah = false,
-}: {
- label: string;
- nilai: number;
- merah?: boolean;
-}) {
- return (
- <div className="min-w-0 rounded-2xl bg-white px-4 py-3">
- <div
- className={`text-xs font-bold ${
- merah
- ? "text-red-600"
- : "text-slate-500"
- }`}
- >
- {label}
- </div>
-
- <div
- className={`mt-1 break-words text-sm font-black ${
- merah
- ? "text-red-700"
- : "text-slate-900"
- }`}
- >
- {formatRupiah(nilai)}
- </div>
- </div>
- );
-}
-
-/* <--- end ---> */
-
-/* <--- komponen data kosong ---> */
-
-function DataKosong({ text }: { text: string }) {
- return (
- <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">
- {text}
- </div>
- );
-}
-
-/* <--- end fitur laporan admin dan FA ---> */
