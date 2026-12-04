@@ -16,6 +16,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihCari,
 } from '@/components/mcu/mcu-ui';
 import { formatTanggal, mcuApi, type Karyawan } from '@/lib/mcu-api';
 import styles from '../mcu.module.css';
@@ -231,20 +232,20 @@ function HistoryMcuContent() {
         <div className={styles.filterBar}>
           <Search size={16} style={{ color: '#4a5768', alignSelf: 'center' }} />
 
-          <select
-            className={styles.select}
-            style={{ maxWidth: 340 }}
-            value={karyawanId}
-            onChange={(event) => setKaryawanId(event.target.value)}
-            disabled={memuatKaryawan}
-          >
-            <option value="">Pilih karyawan...</option>
-            {daftarKaryawan.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nama} - {item.nik} ({item.departemen.namaDepartemen})
-              </option>
-            ))}
-          </select>
+          <div style={{ width: '100%', maxWidth: 420 }}>
+            <PilihCari
+              nilai={karyawanId}
+              onPilih={setKaryawanId}
+              disabled={memuatKaryawan}
+              placeholder="Ketik nama, NIK, atau departemen karyawan..."
+              kosong="Karyawan tidak ditemukan"
+              opsi={daftarKaryawan.map((item) => ({
+                value: String(item.id),
+                label: item.nama,
+                keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}`,
+              }))}
+            />
+          </div>
         </div>
 
         {memuatHistory ? (

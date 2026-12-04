@@ -5,8 +5,8 @@
 // FUNGSI: Komponen tampilan bersama seluruh halaman MCU
 // ==================================================
 
-import { AlertCircle, CheckCircle2, Info, Inbox, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, Info, Inbox, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import styles from '@/app/hc/mcu/mcu.module.css';
 import { labelStatus, nadaStatus } from '@/lib/mcu-api';
 
@@ -181,6 +181,166 @@ export function Field({
     <div className={`${styles.field} ${lebar ? styles.lebar : ''}`}>
       <label>{label}</label>
       {children}
+    </div>
+  );
+}
+
+// ==================================================
+// PILIH DENGAN PENCARIAN
+// Pengganti <select> untuk daftar panjang (mis. ratusan karyawan):
+// ketik nama/NIK/departemen lalu pilih; bisa pakai panah & Enter.
+// ==================================================
+
+export type OpsiCari = {
+  value: string;
+  label: string;
+  /** Teks kecil di bawah label, mis. "NIK 123 · PLANT". */
+  keterangan?: string;
+  /** Teks tambahan untuk dicari selain label/keterangan. */
+  kataKunci?: string;
+};
+
+const BATAS_TAMPIL = 60;
+
+export function PilihCari({
+  nilai,
+  opsi,
+  onPilih,
+  placeholder = 'Ketik untuk mencari...',
+  kosong = 'Tidak ada yang cocok',
+  disabled,
+}: {
+  nilai: string;
+  opsi: OpsiCari[];
+  onPilih: (value: string) => void;
+  placeholder?: string;
+  kosong?: string;
+  disabled?: boolean;
+}) {
+  const [terbuka, setTerbuka] = useState(false);
+  const [kata, setKata] = useState('');
+  const [aktif, setAktif] = useState(0);
+  const akar = useRef<HTMLDivElement>(null);
+  const daftarRef = useRef<HTMLUListElement>(null);
+  const terpilih = opsi.find((o) => o.value === nilai) ?? null;
+
+  const hasil = useMemo(() => {
+    const kunci = kata.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const cocok = kunci.length
+      ? opsi.filter((o) => {
+          const teks = `${o.label} ${o.keterangan ?? ''} ${o.kataKunci ?? ''}`.toLowerCase();
+          return kunci.every((k) => teks.includes(k));
+        })
+      : opsi;
+    return cocok;
+  }, [kata, opsi]);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const klikLuar = (event: MouseEvent) => {
+      if (akar.current && !akar.current.contains(event.target as Node)) setTerbuka(false);
+    };
+    document.addEventListener('mousedown', klikLuar);
+    return () => document.removeEventListener('mousedown', klikLuar);
+  }, [terbuka]);
+
+  useEffect(() => {
+    daftarRef.current?.querySelector(`[data-indeks="${aktif}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [aktif]);
+
+  const pilih = (value: string) => {
+    onPilih(value);
+    setTerbuka(false);
+    setKata('');
+  };
+
+  const tampil = hasil.slice(0, BATAS_TAMPIL);
+
+  return (
+    <div className={styles.pilihCari} ref={akar}>
+      <div className={styles.pilihCariKotak}>
+        <Search size={14} aria-hidden="true" />
+        <input
+          className={styles.pilihCariInput}
+          value={terbuka ? kata : terpilih?.label ?? ''}
+          placeholder={terpilih ? terpilih.label : placeholder}
+          disabled={disabled}
+          role="combobox"
+          aria-expanded={terbuka}
+          aria-autocomplete="list"
+          onFocus={() => {
+            setTerbuka(true);
+            setKata('');
+            setAktif(0);
+          }}
+          onChange={(event) => {
+            setKata(event.target.value);
+            setTerbuka(true);
+            setAktif(0);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setTerbuka(true);
+              setAktif((i) => Math.min(i + 1, tampil.length - 1));
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setAktif((i) => Math.max(i - 1, 0));
+            } else if (event.key === 'Enter') {
+              if (terbuka && tampil[aktif]) {
+                event.preventDefault();
+                pilih(tampil[aktif].value);
+              }
+            } else if (event.key === 'Escape') {
+              setTerbuka(false);
+            }
+          }}
+        />
+        {terpilih && !disabled ? (
+          <button
+            type="button"
+            className={styles.pilihCariHapus}
+            onClick={() => pilih('')}
+            aria-label="Kosongkan pilihan"
+            title="Kosongkan pilihan"
+          >
+            <X size={13} />
+          </button>
+        ) : (
+          <ChevronDown size={14} aria-hidden="true" />
+        )}
+      </div>
+
+      {terbuka && !disabled ? (
+        <ul className={styles.pilihCariDaftar} ref={daftarRef} role="listbox">
+          {tampil.length === 0 ? (
+            <li className={styles.pilihCariKosong}>{kosong}</li>
+          ) : (
+            tampil.map((o, indeks) => (
+              <li
+                key={o.value}
+                data-indeks={indeks}
+                role="option"
+                aria-selected={o.value === nilai}
+                className={`${styles.pilihCariItem} ${indeks === aktif ? styles.pilihCariItemAktif : ''}`}
+                onMouseEnter={() => setAktif(indeks)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  pilih(o.value);
+                }}
+              >
+                <strong>{o.label}</strong>
+                {o.keterangan ? <span>{o.keterangan}</span> : null}
+              </li>
+            ))
+          )}
+          {hasil.length > BATAS_TAMPIL ? (
+            <li className={styles.pilihCariKosong}>
+              Menampilkan {BATAS_TAMPIL} dari {hasil.length}. Ketik lebih spesifik untuk mempersempit.
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
     </div>
   );
 }

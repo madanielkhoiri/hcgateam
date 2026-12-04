@@ -27,6 +27,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihCari,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -555,6 +556,14 @@ export default function JadwalMcuPage() {
 
                       <td>
                         <BadgeStatus nilai={item.statusPendaftaran} />
+                        {item.statusPendaftaran === 'DIBATALKAN' && item.alasanPerubahanHc ? (
+                          <div
+                            style={{ marginTop: 4, maxWidth: 200, marginInline: 'auto', whiteSpace: 'normal', fontSize: 10.5, lineHeight: 1.4, color: '#7a1d16' }}
+                            title={item.alasanPerubahanHc}
+                          >
+                            Alasan: {item.alasanPerubahanHc}
+                          </div>
+                        ) : null}
                       </td>
 
                       <td>
@@ -663,19 +672,17 @@ export default function JadwalMcuPage() {
         >
           <div className={styles.formGrid}>
             <Field label="Karyawan" lebar>
-              <select
-                className={styles.select}
-                value={formKaryawanId}
-                onChange={(event) => setFormKaryawanId(event.target.value)}
-              >
-                <option value="">Pilih karyawan</option>
-                {karyawan.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.nama} - {item.nik} ({item.departemen.namaDepartemen})
-                    {item.sudahJatuhTempo ? ' [jatuh tempo]' : ''}
-                  </option>
-                ))}
-              </select>
+              <PilihCari
+                nilai={formKaryawanId}
+                onPilih={setFormKaryawanId}
+                placeholder="Ketik nama, NIK, atau departemen karyawan..."
+                kosong="Karyawan tidak ditemukan"
+                opsi={karyawan.map((item) => ({
+                  value: String(item.id),
+                  label: item.nama,
+                  keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}${item.sudahJatuhTempo ? ' · jatuh tempo' : ''}`,
+                }))}
+              />
             </Field>
 
             <Field label="Jenis MCU">

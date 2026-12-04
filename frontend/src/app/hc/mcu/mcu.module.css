@@ -857,3 +857,110 @@
   color: #0f5e3a;
   background: #cde0d6;
 }
+
+/* ==================================================
+   PILIH DENGAN PENCARIAN (PilihCari)
+   ================================================== */
+
+.pilihCari {
+  position: relative;
+  width: 100%;
+}
+
+.pilihCariKotak {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  color: #56637a;
+  background: #ebeff4;
+  border: 1.5px solid #bac5d1;
+  border-radius: 9px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pilihCariKotak:focus-within {
+  border-color: #2c3a4b;
+  box-shadow: 0 0 0 3px rgba(44, 58, 75, 0.18);
+}
+
+.pilihCariInput {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  color: #1d2734;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+.pilihCariInput::placeholder {
+  color: #6a778a;
+}
+
+.pilihCariHapus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #56637a;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pilihCariHapus:hover {
+  background: #d3dae3;
+}
+
+.pilihCariDaftar {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  max-height: 300px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: #eef2f6;
+  border: 1px solid #bac5d1;
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(29, 39, 52, 0.2);
+}
+
+.pilihCariItem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pilihCariItem strong {
+  color: #1d2734;
+  font-size: 12.5px;
+}
+
+.pilihCariItem span {
+  color: #56637a;
+  font-size: 10.5px;
+}
+
+.pilihCariItemAktif {
+  background: #d3dae3;
+}
+
+.pilihCariKosong {
+  padding: 10px;
+  color: #56637a;
+  font-size: 11.5px;
+  text-align: center;
+}
