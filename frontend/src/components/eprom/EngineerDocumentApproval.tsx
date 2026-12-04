@@ -195,6 +195,8 @@ export function EngineerDocumentApproval({
   );
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  // Salinan pdf di state supaya miniatur halaman ikut dirender ulang saat PDF siap.
+  const [pdfDok, setPdfDok] = useState<PDFDocumentProxy | null>(null);
   const [zoom, setZoom] = useState(1);
   // Mode "muat layar": zoom otomatis mengikuti lebar area tampilan (layar HP,
   // HP diputar, jendela diubah ukurannya, halaman beda ukuran). Mati begitu
@@ -314,6 +316,7 @@ export function EngineerDocumentApproval({
           return;
         }
         pdfRef.current = loaded;
+        setPdfDok(loaded);
         setPageCount(loaded.numPages);
         setPage(1);
       } catch {
@@ -328,6 +331,7 @@ export function EngineerDocumentApproval({
       active = false;
       void pdfRef.current?.destroy?.();
       pdfRef.current = null;
+      setPdfDok(null);
     };
   }, [detail?.canSign, pdfUrl]);
 
@@ -1036,6 +1040,7 @@ export function EngineerDocumentApproval({
                     aria-current={nomor === page ? "page" : undefined}
                   >
                     <span className={styles.railSheet} aria-hidden="true">
+                      <MiniaturHalaman pdf={pdfDok} nomor={nomor} />
                       {halamanBerTtd.has(nomor) && (
                         <span className={styles.railCheck}><Check size={11} strokeWidth={3} /></span>
                       )}
@@ -1341,5 +1346,75 @@ export function EngineerDocumentApproval({
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * Miniatur asli satu halaman PDF (seperti panel preview File Explorer).
+ * Hanya dirender saat terlihat di panel samping supaya PDF ratusan halaman
+ * tetap ringan; hasilnya disimpan sebagai gambar agar tidak dirender ulang.
+ */
+const LEBAR_MINIATUR = 104;
+
+function MiniaturHalaman({ pdf, nomor }: { pdf: PDFDocumentProxy | null; nomor: number }) {
+  const wadahRef = useRef<HTMLSpanElement>(null);
+  const [terlihat, setTerlihat] = useState(false);
+  const [gambar, setGambar] = useState<{ pdf: PDFDocumentProxy; src: string } | null>(null);
+
+  useEffect(() => {
+    const wadah = wadahRef.current;
+    if (!wadah || terlihat) return;
+    const pengamat = new IntersectionObserver(
+      (entri) => {
+        if (entri.some((e) => e.isIntersecting)) {
+          setTerlihat(true);
+          pengamat.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    pengamat.observe(wadah);
+    return () => pengamat.disconnect();
+  }, [terlihat]);
+
+  useEffect(() => {
+    if (!pdf || !terlihat || gambar?.pdf === pdf) return;
+    let aktif = true;
+    let tugas: RenderTask | null = null;
+
+    (async () => {
+      try {
+        const halaman = await pdf.getPage(nomor);
+        const dasar = halaman.getViewport({ scale: 1 });
+        const rasioLayar = Math.min(2, window.devicePixelRatio || 1);
+        const viewport = halaman.getViewport({ scale: (LEBAR_MINIATUR / dasar.width) * rasioLayar });
+        const kanvas = document.createElement("canvas");
+        kanvas.width = Math.ceil(viewport.width);
+        kanvas.height = Math.ceil(viewport.height);
+        const konteks = kanvas.getContext("2d");
+        if (!konteks || !aktif) return;
+        tugas = halaman.render({ canvas: kanvas, canvasContext: konteks, viewport });
+        await tugas.promise;
+        if (aktif) setGambar({ pdf, src: kanvas.toDataURL("image/jpeg", 0.82) });
+      } catch {
+        // Miniatur gagal (mis. halaman rusak): tetap tampil kotak kosong.
+      }
+    })();
+
+    return () => {
+      aktif = false;
+      tugas?.cancel();
+    };
+  }, [pdf, nomor, terlihat, gambar?.pdf]);
+
+  return (
+    <span ref={wadahRef} className={styles.railPreview}>
+      {gambar?.pdf === pdf && gambar ? (
+        // eslint-disable-next-line @next/next/no-img-element -- data URL hasil render pdf.js
+        <img src={gambar.src} alt="" draggable={false} />
+      ) : (
+        <span className={styles.railMemuat} />
+      )}
+    </span>
   );
 }
