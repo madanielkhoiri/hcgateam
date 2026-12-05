@@ -168,6 +168,45 @@ export class McuAksesService {
   }
 
   /**
+   * Lingkup departemen untuk DAFTAR/DETAIL data MCU. Akun Admin Dept hanya
+   * melihat departemen pada akunnya (Manajemen Akun); bila kolom itu kosong
+   * hasilnya [-1] sehingga tidak melihat data siapa pun. HC, Dokter, SHE,
+   * Klinik, dan admin portal -> null (tidak dibatasi departemen; Klinik dan
+   * Karyawan sudah dibatasi aturan lain).
+   */
+  async departemenLingkup(aktor: AktorMcu): Promise<number[] | null> {
+    if (
+      !this.punyaPeran(aktor, UserRole.ADMIN_DEPT) ||
+      this.punyaPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.SHE, UserRole.KLINIK)
+    ) {
+      return null;
+    }
+
+    const id = (await this.departemenDariAkun(aktor)).map((item) => item.id);
+    return id.length ? id : [-1];
+  }
+
+  /**
+   * Filter Prisma untuk kolom departemenId: gabungan lingkup akun dan
+   * departemen yang dipilih di filter halaman. undefined = tanpa filter.
+   */
+  saringDepartemen(
+    lingkup: number[] | null,
+    dipilih?: number,
+  ): number | { in: number[] } | undefined {
+    if (!lingkup) {
+      return dipilih || undefined;
+    }
+
+    return { in: dipilih ? lingkup.filter((id) => id === dipilih) : lingkup };
+  }
+
+  /** True bila departemen ini berada di luar lingkup akun (untuk detail -> 404). */
+  diLuarLingkup(lingkup: number[] | null, departemenId: number): boolean {
+    return lingkup !== null && !lingkup.includes(departemenId);
+  }
+
+  /**
    * Admin Dept hanya boleh menyentuh data departemennya sendiri.
    * HC dan admin portal bebas lintas departemen.
    */

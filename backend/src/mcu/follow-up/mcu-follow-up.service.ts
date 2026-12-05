@@ -173,9 +173,14 @@ export class McuFollowUpService {
     // Akun Klinik hanya melihat FU yang dilaksanakan di kliniknya, atau
     // (bila klinik FU belum ditentukan) yang MCU asalnya di klinik itu.
     const klinikId = await this.akses.klinikLingkup(aktor);
+    // Admin Dept hanya melihat FU dari MCU departemennya sendiri.
+    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
 
     const where = {
       ...(klinikId !== null ? this.filterKlinik(klinikId) : {}),
+      ...(departemenId !== undefined
+        ? { AND: [{ rekomendasi: { hasilMcu: { jadwalMcu: { departemenId } } } }] }
+        : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(karyawanIdEfektif ? { karyawanId: karyawanIdEfektif } : {}),
       ...(filter.terlambat
@@ -256,6 +261,17 @@ export class McuFollowUpService {
       });
 
       if (!milikKlinik) {
+        throw new NotFoundException('Data Follow Up tidak ditemukan');
+      }
+    }
+
+    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+    if (departemenId !== undefined) {
+      const milikDepartemen = await this.prisma.followUp.count({
+        where: { id, rekomendasi: { hasilMcu: { jadwalMcu: { departemenId } } } },
+      });
+
+      if (!milikDepartemen) {
         throw new NotFoundException('Data Follow Up tidak ditemukan');
       }
     }
@@ -509,6 +525,10 @@ export class McuFollowUpService {
     const petugas = [UserRole.HC, UserRole.ADMIN_DEPT, UserRole.KLINIK].some((p) => peran.includes(p));
     if (!petugas && hasil.diunggahOlehId !== aktor.id) {
       throw new ForbiddenException('Anda hanya dapat mengubah hasil Follow Up yang Anda upload sendiri');
+    }
+    // Admin Dept hanya untuk FU departemennya sendiri (detail melempar 404 bila di luar).
+    if ((await this.akses.departemenLingkup(aktor)) !== null) {
+      await this.detail(hasil.followUpId, aktor);
     }
 
     if (hasil.rekomendasiBaru || hasil.statusReview === StatusReview.SELESAI) {

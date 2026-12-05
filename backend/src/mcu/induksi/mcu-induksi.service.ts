@@ -122,11 +122,34 @@ export class McuInduksiService {
     private readonly notifikasi: McuNotifikasiService,
   ) {}
 
-  async daftar(filter: { status?: StatusInduksiUlang; karyawanId?: number }) {
+  /**
+   * Batas lihat data induksi: HC/SHE/Dokter semua, Admin Dept hanya
+   * departemennya, akun lain (Karyawan) hanya miliknya sendiri.
+   */
+  private async lingkupLihat(aktor: AktorMcu) {
+    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+    const petugas = this.akses.punyaPeran(
+      aktor,
+      UserRole.HC,
+      UserRole.SHE,
+      UserRole.DOKTER,
+      UserRole.ADMIN_DEPT,
+    );
+    const karyawanSendiri = petugas
+      ? undefined
+      : ((await this.akses.karyawanDariAkun(aktor))?.id ?? -1);
+    return { departemenId, karyawanSendiri };
+  }
+
+  async daftar(filter: { status?: StatusInduksiUlang; karyawanId?: number }, aktor: AktorMcu) {
+    const { departemenId, karyawanSendiri } = await this.lingkupLihat(aktor);
+    const karyawanId = karyawanSendiri ?? filter.karyawanId;
+
     return this.prisma.induksiUlang.findMany({
       where: {
         ...(filter.status ? { status: filter.status } : {}),
-        ...(filter.karyawanId ? { karyawanId: filter.karyawanId } : {}),
+        ...(karyawanId ? { karyawanId } : {}),
+        ...(departemenId !== undefined ? { departemenId } : {}),
       },
       include: INDUKSI_INCLUDE,
       orderBy: [{ status: 'asc' }, { tanggalDaftar: 'desc' }],
@@ -146,12 +169,31 @@ export class McuInduksiService {
     return induksi;
   }
 
+  /** Detail untuk tampilan: dibatasi lingkup akun (lihat lingkupLihat). */
+  async detailUntuk(id: number, aktor: AktorMcu) {
+    const induksi = await this.detail(id);
+    const { departemenId, karyawanSendiri } = await this.lingkupLihat(aktor);
+    const diLuar =
+      (karyawanSendiri !== undefined && induksi.karyawanId !== karyawanSendiri) ||
+      (typeof departemenId === 'object' && !departemenId.in.includes(induksi.departemenId));
+
+    if (diLuar) {
+      throw new NotFoundException('Data induksi ulang tidak ditemukan');
+    }
+
+    return induksi;
+  }
+
   /** Rekomendasi FIT yang belum didaftarkan induksi ulangnya. */
-  async menungguPendaftaran() {
+  async menungguPendaftaran(aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+
     return this.prisma.rekomendasiMcu.findMany({
       where: {
         status: StatusRekomendasi.FIT,
         induksiUlang: null,
+        ...(departemenId !== undefined ? { hasilMcu: { jadwalMcu: { departemenId } } } : {}),
       },
       include: {
         hasilMcu: {

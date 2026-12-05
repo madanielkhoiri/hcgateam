@@ -164,3 +164,40 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('McuAksesService.departemenLingkup / saringDepartemen', () => {
+  function buat(departemenAkun: string | null, master: Array<{ id: number; namaDepartemen: string }>) {
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ departemen: departemenAkun }) },
+      departemen: { findMany: jest.fn().mockResolvedValue(master) },
+    };
+    return new McuAksesService(prisma as any);
+  }
+
+  it('Admin Dept hanya departemen pada akunnya', async () => {
+    const akses = buat('ENGINEERING', [{ id: 1, namaDepartemen: 'ENGINEERING' }]);
+    const lingkup = await akses.departemenLingkup(aktor(UserRole.ADMIN_DEPT));
+    expect(lingkup).toEqual([1]);
+    expect(akses.saringDepartemen(lingkup)).toEqual({ in: [1] });
+    // Memilih departemen lain di filter halaman tidak membuka data departemen itu.
+    expect(akses.saringDepartemen(lingkup, 13)).toEqual({ in: [] });
+    expect(akses.diLuarLingkup(lingkup, 13)).toBe(true);
+    expect(akses.diLuarLingkup(lingkup, 1)).toBe(false);
+  });
+
+  it('Admin Dept tanpa departemen tidak melihat data siapa pun', async () => {
+    const akses = buat(null, []);
+    expect(await akses.departemenLingkup(aktor(UserRole.ADMIN_DEPT))).toEqual([-1]);
+  });
+
+  it.each([UserRole.HC, UserRole.DOKTER, UserRole.SHE, UserRole.KARYAWAN, UserRole.SUPER_ADMIN, UserRole.ADMIN])(
+    '%s tidak dibatasi departemen',
+    async (role) => {
+      const akses = buat('ENGINEERING', [{ id: 1, namaDepartemen: 'ENGINEERING' }]);
+      const lingkup = await akses.departemenLingkup(aktor(role));
+      expect(lingkup).toBeNull();
+      expect(akses.saringDepartemen(lingkup, 13)).toBe(13);
+      expect(akses.saringDepartemen(lingkup)).toBeUndefined();
+    },
+  );
+});

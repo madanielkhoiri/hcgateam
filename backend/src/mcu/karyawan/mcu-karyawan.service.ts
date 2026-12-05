@@ -314,14 +314,17 @@ export class McuKaryawanService {
    * (dipakai halaman Database Karyawan yang murni menampilkan daftar).
    */
   async daftarKaryawan(filter: {
-    departemenId?: number;
+    departemenId?: number | { in: number[] };
+    /** Dipaksa untuk akun yang hanya boleh melihat dirinya sendiri. */
+    karyawanId?: number;
     statusKerja?: StatusKerja;
     cari?: string;
     halaman?: number;
     ukuranHalaman?: number;
   }) {
     const where = {
-      ...(filter.departemenId ? { departemenId: filter.departemenId } : {}),
+      ...(filter.departemenId !== undefined ? { departemenId: filter.departemenId } : {}),
+      ...(filter.karyawanId !== undefined ? { id: filter.karyawanId } : {}),
       ...(filter.statusKerja ? { statusKerja: filter.statusKerja } : {}),
       ...(filter.cari
         ? {

@@ -188,12 +188,15 @@ export class McuRekomendasiService {
         }
       : undefined;
 
+    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+
     const where = {
       ...(filter.status ? { status: filter.status } : {}),
-      ...(filter.karyawanId || filter.cari
+      ...(filter.karyawanId || filter.cari || departemenId !== undefined
         ? {
             hasilMcu: {
               jadwalMcu: {
+                ...(departemenId !== undefined ? { departemenId } : {}),
                 ...(filter.karyawanId ? { karyawanId: filter.karyawanId } : {}),
                 ...(filter.cari
                   ? {
@@ -250,7 +253,17 @@ export class McuRekomendasiService {
   async detailAdmin(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.ADMIN_DEPT);
 
-    return this.saringPenyakit(await this.detail(id), aktor);
+    const rekomendasi = await this.detail(id);
+    if (
+      this.akses.diLuarLingkup(
+        await this.akses.departemenLingkup(aktor),
+        rekomendasi.hasilMcu.jadwalMcu.departemenId,
+      )
+    ) {
+      throw new NotFoundException('Rekomendasi tidak ditemukan');
+    }
+
+    return this.saringPenyakit(rekomendasi, aktor);
   }
 
   /** Antrean hasil MCU yang menunggu keputusan Dokter. */

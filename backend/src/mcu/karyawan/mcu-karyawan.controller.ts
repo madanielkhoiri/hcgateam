@@ -8,6 +8,7 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   ParseIntPipe,
   Patch,
@@ -83,13 +84,19 @@ export class McuKaryawanController {
 
   @Get('karyawan')
   @UseGuards(TolakAkunKlinikGuard)
-  daftarKaryawan(
+  async daftarKaryawan(
+    @Aktor() aktor: AktorMcu,
     @Query('departemenId') departemenId?: string,
     @Query('statusKerja') statusKerja?: StatusKerja,
     @Query('cari') cari?: string,
   ) {
+    const lingkup = await this.lingkupKaryawan(aktor);
     return this.service.daftarKaryawan({
-      departemenId: departemenId ? Number(departemenId) : undefined,
+      departemenId: this.akses.saringDepartemen(
+        lingkup.departemen,
+        departemenId ? Number(departemenId) : undefined,
+      ),
+      karyawanId: lingkup.karyawanSendiri,
       statusKerja,
       cari: cari?.trim() || undefined,
     });
@@ -97,10 +104,35 @@ export class McuKaryawanController {
 
   @Get('karyawan/jatuh-tempo')
   @UseGuards(TolakAkunKlinikGuard)
-  karyawanJatuhTempo(@Query('hariKeDepan') hariKeDepan?: string) {
-    return this.service.karyawanJatuhTempo(
+  async karyawanJatuhTempo(
+    @Aktor() aktor: AktorMcu,
+    @Query('hariKeDepan') hariKeDepan?: string,
+  ) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
+    const lingkup = await this.akses.departemenLingkup(aktor);
+    const daftar = await this.service.karyawanJatuhTempo(
       hariKeDepan ? Number(hariKeDepan) : 0,
     );
+    return lingkup ? daftar.filter((item) => lingkup.includes(item.departemenId)) : daftar;
+  }
+
+  /**
+   * Data karyawan MCU: HC/Dokter/SHE semua, Admin Dept hanya departemen
+   * pada akunnya, akun lain (Karyawan) hanya dirinya sendiri.
+   */
+  private async lingkupKaryawan(aktor: AktorMcu) {
+    const departemen = await this.akses.departemenLingkup(aktor);
+    const petugas = this.akses.punyaPeran(
+      aktor,
+      UserRole.HC,
+      UserRole.DOKTER,
+      UserRole.SHE,
+      UserRole.ADMIN_DEPT,
+    );
+    const karyawanSendiri = petugas
+      ? undefined
+      : ((await this.akses.karyawanDariAkun(aktor))?.id ?? -1);
+    return { departemen, karyawanSendiri };
   }
 
   @Post('karyawan/kirim-reminder')
@@ -111,8 +143,16 @@ export class McuKaryawanController {
 
   @Get('karyawan/:id')
   @UseGuards(TolakAkunKlinikGuard)
-  detailKaryawan(@Param('id', ParseIntPipe) id: number) {
-    return this.service.detailKaryawan(id);
+  async detailKaryawan(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    const lingkup = await this.lingkupKaryawan(aktor);
+    const karyawan = await this.service.detailKaryawan(id);
+    if (
+      (lingkup.karyawanSendiri !== undefined && karyawan.id !== lingkup.karyawanSendiri) ||
+      this.akses.diLuarLingkup(lingkup.departemen, karyawan.departemenId)
+    ) {
+      throw new NotFoundException('Karyawan tidak ditemukan');
+    }
+    return karyawan;
   }
 
   /** Cek nomor WhatsApp karyawan langsung ke Fonnte. */

@@ -170,12 +170,17 @@ export class McuJadwalService {
         : filter.karyawanId;
     // Akun Klinik hanya melihat karyawan yang dijadwalkan di kliniknya.
     const klinikId = await this.akses.klinikLingkup(aktor);
+    // Admin Dept hanya melihat jadwal departemennya sendiri.
+    const departemenId = this.akses.saringDepartemen(
+      await this.akses.departemenLingkup(aktor),
+      filter.departemenId,
+    );
 
     const where = {
       ...(klinikId !== null ? { klinikId } : {}),
       ...(filter.status ? { statusPendaftaran: filter.status } : {}),
       ...(filter.jenisMcu ? { jenisMcu: filter.jenisMcu } : {}),
-      ...(filter.departemenId ? { departemenId: filter.departemenId } : {}),
+      ...(departemenId !== undefined ? { departemenId } : {}),
       ...(karyawanIdEfektif ? { karyawanId: karyawanIdEfektif } : {}),
       ...(filter.dariTanggal || filter.sampaiTanggal
         ? {
@@ -241,6 +246,10 @@ export class McuJadwalService {
     const klinikId = await this.akses.klinikLingkup(aktor);
 
     if (klinikId !== null && jadwal.klinikId !== klinikId) {
+      throw new NotFoundException('Jadwal MCU tidak ditemukan');
+    }
+
+    if (this.akses.diLuarLingkup(await this.akses.departemenLingkup(aktor), jadwal.departemenId)) {
       throw new NotFoundException('Jadwal MCU tidak ditemukan');
     }
 

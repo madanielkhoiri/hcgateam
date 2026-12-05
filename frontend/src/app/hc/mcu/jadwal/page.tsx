@@ -62,8 +62,13 @@ function rentangDariBulanTahun(bulan: string, tahun: string): { dari?: string; s
 }
 
 export default function JadwalMcuPage() {
-  const { punyaPeran, user } = useMcu();
+  const { punyaPeran, user, profil } = useMcu();
   const bolehJadwalkan = punyaPeran('ADMIN_DEPT', 'HC');
+  // Admin Dept murni hanya melihat jadwal departemen pada akunnya.
+  const lingkupDepartemen =
+    punyaPeran('ADMIN_DEPT') && !punyaPeran('HC', 'DOKTER', 'SHE', 'KLINIK')
+      ? (profil?.departemen ?? null)
+      : null;
   const adalahHc = punyaPeran('HC');
   const adalahAdmin = user.role === 'ADMIN';
   // Hapus seluruh siklus MCU (jadwal s/d induksi) - khusus Admin Utama.
@@ -423,6 +428,19 @@ export default function JadwalMcuPage() {
         </div>
       </div>
 
+      {lingkupDepartemen && profil ? (
+        lingkupDepartemen.length ? (
+          <Pesan jenis="info">
+            Anda melihat dan menjadwalkan MCU karyawan departemen{' '}
+            <b>{lingkupDepartemen.map((item) => item.namaDepartemen).join(', ')}</b> saja.
+          </Pesan>
+        ) : (
+          <Pesan jenis="error">
+            Akun Admin Dept Anda belum terhubung ke departemen mana pun, jadi belum ada data yang tampil. Minta Admin
+            mengisi kolom Departemen akun Anda di Manajemen Akun (nama harus sama dengan master Departemen MCU).
+          </Pesan>
+        )
+      ) : null}
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
@@ -500,7 +518,9 @@ export default function JadwalMcuPage() {
             onChange={(event) => setFilterDept(event.target.value)}
           >
             <option value="">Semua Departemen</option>
-            {departemen.map((item) => (
+            {departemen
+              .filter((item) => !lingkupDepartemen || lingkupDepartemen.some((d) => d.id === item.id))
+              .map((item) => (
               <option key={item.id} value={item.id}>
                 {item.namaDepartemen}
               </option>

@@ -263,7 +263,7 @@ describe('McuRekomendasiService — nama penyakit rekomendasi Follow Up', () => 
       id: 1,
       status: StatusRekomendasi.FOLLOW_UP,
       penyakit: 'Hipertensi',
-      hasilMcu: { jadwalMcu: { karyawanId: 7 } },
+      hasilMcu: { jadwalMcu: { karyawanId: 7, departemenId: 3 } },
     };
 
     for (const peran of [UserRole.HC, UserRole.DOKTER]) {
@@ -271,8 +271,25 @@ describe('McuRekomendasiService — nama penyakit rekomendasi Follow Up', () => 
       await expect(service.detailAdmin(1, aktor(peran))).resolves.toMatchObject({ penyakit: 'Hipertensi' });
     }
 
-    const { service } = buatService({ rekomendasiDetail: detail });
+    const { service } = buatService({
+      rekomendasiDetail: detail,
+      departemenFindMany: jest.fn().mockResolvedValue([{ id: 3, namaDepartemen: 'GA' }]),
+    });
     await expect(service.detailAdmin(1, aktor(UserRole.ADMIN_DEPT))).resolves.toMatchObject({ penyakit: null });
+  });
+
+  it('detailAdmin(): Admin Dept tidak bisa membuka rekomendasi departemen lain', async () => {
+    const detail = {
+      id: 1,
+      status: StatusRekomendasi.FIT,
+      penyakit: null,
+      hasilMcu: { jadwalMcu: { karyawanId: 7, departemenId: 9 } },
+    };
+    const { service } = buatService({
+      rekomendasiDetail: detail,
+      departemenFindMany: jest.fn().mockResolvedValue([{ id: 3, namaDepartemen: 'GA' }]),
+    });
+    await expect(service.detailAdmin(1, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow('tidak ditemukan');
   });
 
   it('daftar(): penyakit disembunyikan dari Admin Dept tetapi tampil untuk HC', async () => {

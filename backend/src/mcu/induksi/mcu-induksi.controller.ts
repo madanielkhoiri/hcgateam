@@ -36,23 +36,27 @@ export class McuInduksiController {
 
   @Get()
   daftar(
+    @Aktor() aktor: AktorMcu,
     @Query('status') status?: StatusInduksiUlang,
     @Query('karyawanId') karyawanId?: string,
   ) {
-    return this.service.daftar({
-      status,
-      karyawanId: karyawanId ? Number(karyawanId) : undefined,
-    });
+    return this.service.daftar(
+      {
+        status,
+        karyawanId: karyawanId ? Number(karyawanId) : undefined,
+      },
+      aktor,
+    );
   }
 
   @Get('menunggu-pendaftaran')
-  menungguPendaftaran() {
-    return this.service.menungguPendaftaran();
+  menungguPendaftaran(@Aktor() aktor: AktorMcu) {
+    return this.service.menungguPendaftaran(aktor);
   }
 
   @Get(':id')
-  detail(@Param('id', ParseIntPipe) id: number) {
-    return this.service.detail(id);
+  detail(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
+    return this.service.detailUntuk(id, aktor);
   }
 
   @Post('rekomendasi/:rekomendasiId/daftarkan')
