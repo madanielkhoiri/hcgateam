@@ -179,36 +179,6 @@ export default function DashboardMcuPage() {
       {adminDashboard ? <RekapPenyakit /> : null}
         </>
       )}
-
-      <div className={styles.catatanAlur}>
-        <strong>Aturan utama yang dijaga sistem:</strong>
-        <ul>
-          <li>
-            Kerahasiaan medis - karyawan hanya melihat rekomendasi FIT/Follow
-            Up, file mentah hanya untuk HC &amp; Dokter.
-          </li>
-          <li>
-            Pendaftaran MCU terkunci H-3 hari sebelum pelaksanaan; hanya akun HC
-            yang berwenang melakukan override.
-          </li>
-          <li>
-            Batas waktu Follow Up ditetapkan HC secara manual
-            per kasus dan wajib close maksimal 2 bulan setelah MCU ulang.
-          </li>
-          <li>
-            Surat pengantar FU memakai surat rujukan Dokter, bukan surat
-            administratif HC.
-          </li>
-          <li>
-            Bila batas FU terlewat tanpa close, HC me-reminder Admin Dept untuk
-            penjadwalan ulang sampai FIT tercapai.
-          </li>
-          <li>
-            Dokumen medis diretensi 6 bulan sejak tanggal upload; metadata tetap
-            tersimpan untuk audit.
-          </li>
-        </ul>
-      </div>
     </>
   );
 }

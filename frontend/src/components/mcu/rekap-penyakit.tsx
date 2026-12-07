@@ -121,10 +121,10 @@ export default function RekapPenyakit() {
       >
         <div>
           <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#1d2734' }}>
-            Penyakit Terbanyak (Follow Up)
+            Penyakit Terbanyak (Follow Up &amp; UNFIT)
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#4a5768' }}>
-            Nama penyakit diisi Dokter saat menetapkan Follow Up. Satu karyawan dihitung sekali
+            Nama penyakit diisi Dokter saat menetapkan Follow Up atau UNFIT. Satu karyawan dihitung sekali
             per penyakit.
           </p>
         </div>
@@ -174,7 +174,7 @@ export default function RekapPenyakit() {
       ) : !data || data.totalKasus === 0 ? (
         <p style={{ margin: '24px 0 8px', color: '#4a5768', fontWeight: 600 }}>
           Belum ada penyakit tercatat pada {labelPeriode}. Isi nama penyakit di menu Rekomendasi
-          saat Dokter menetapkan Follow Up.
+          saat Dokter menetapkan Follow Up atau UNFIT.
         </p>
       ) : (
         <div
@@ -196,7 +196,7 @@ export default function RekapPenyakit() {
               </div>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#f17c16' }}>
                 {terbanyak?.jumlah} karyawan ({terbanyak?.persen}%) dari {data.totalKasus} karyawan
-                Follow Up
+                Follow Up / UNFIT
               </span>
             </div>
 
@@ -248,7 +248,7 @@ export default function RekapPenyakit() {
               <thead>
                 <tr style={{ textAlign: 'left', color: '#4a5768' }}>
                   <th style={{ padding: '6px 8px' }}>{periode === 'TAHUN' ? 'Bulan' : 'Tanggal'}</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Karyawan FU</th>
+                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Karyawan FU/UNFIT</th>
                   <th style={{ padding: '6px 8px' }}>Penyakit terbanyak</th>
                 </tr>
               </thead>
