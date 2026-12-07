@@ -11,6 +11,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Download,
+  FileText,
   Pencil,
   Send,
   Stethoscope,
@@ -26,6 +27,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -275,8 +277,14 @@ type AntreanHasilFu = {
   };
 };
 
+/** Tanggal hari ini (WITA) "YYYY-MM-DD" untuk batas minimal input tanggal. */
+function hariIniLokal() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+}
+
 function RekomendasiAdminPage() {
   const { punyaPeran } = useMcu();
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   const adalahDokter = punyaPeran('DOKTER');
   const bolehTeruskan = punyaPeran('ADMIN_DEPT', 'HC');
   // Nama penyakit = data medis: hanya HC & Dokter (backend juga mengosongkannya untuk peran lain).
@@ -303,6 +311,14 @@ function RekomendasiAdminPage() {
   const [status, setStatus] = useState<StatusRekomendasi>('FIT');
   const [catatan, setCatatan] = useState('');
   const [penyakit, setPenyakit] = useState('');
+  // Rentang pelaksanaan Follow Up (dari - sampai tanggal) ditentukan Dokter.
+  const [fuMulai, setFuMulai] = useState('');
+  const [fuSampai, setFuSampai] = useState('');
+  const hariFu =
+    fuMulai && fuSampai
+      ? Math.round((new Date(fuSampai).getTime() - new Date(fuMulai).getTime()) / 86_400_000) + 1
+      : null;
+  const rentangFuSalah = hariFu !== null && hariFu < 1;
   const [filePdfRekomendasi, setFilePdfRekomendasi] = useState<string | null>(
     null,
   );
@@ -376,6 +392,8 @@ function RekomendasiAdminPage() {
     setStatus('FIT');
     setCatatan('');
     setPenyakit('');
+    setFuMulai('');
+    setFuSampai('');
     setFilePdfRekomendasi(null);
     setSuratRujukanFu(null);
     setFileCof(null);
@@ -426,6 +444,8 @@ function RekomendasiAdminPage() {
     setStatus(item.status);
     setCatatan(item.catatanMedisTerbatas ?? '');
     setPenyakit(item.penyakit ?? '');
+    setFuMulai('');
+    setFuSampai('');
     // null = tetap memakai berkas lama; terisi = berkas pengganti yang baru diupload.
     setFilePdfRekomendasi(null);
     setSuratRujukanFu(null);
@@ -441,6 +461,8 @@ function RekomendasiAdminPage() {
       await mcuApi.ubah(`/rekomendasi/${item.id}`, {
         catatanMedisTerbatas: catatan.trim(),
         ...(item.status === 'FOLLOW_UP' ? { penyakit: penyakit.trim() } : {}),
+        ...(item.status === 'FOLLOW_UP' && fuMulai ? { fuMulai } : {}),
+        ...(item.status === 'FOLLOW_UP' && fuSampai ? { fuSampai } : {}),
         ...(filePdfRekomendasi ? { filePdfRekomendasi } : {}),
         ...(item.status === 'FOLLOW_UP' && suratRujukanFu ? { suratRujukanFu } : {}),
         ...(item.status === 'FIT' && fileCof ? { fileCof } : {}),
@@ -497,6 +519,8 @@ function RekomendasiAdminPage() {
         status,
         catatanMedisTerbatas: catatan.trim() || undefined,
         penyakit: status === 'FOLLOW_UP' ? penyakit.trim() : undefined,
+        fuMulai: status === 'FOLLOW_UP' ? fuMulai : undefined,
+        fuSampai: status === 'FOLLOW_UP' ? fuSampai : undefined,
         filePdfRekomendasi: filePdfRekomendasi ?? undefined,
         suratRujukanFu: suratRujukanFu ?? undefined,
         fileCof: status === 'FIT' ? (fileCof ?? undefined) : undefined,
@@ -544,6 +568,19 @@ function RekomendasiAdminPage() {
 
     try {
       await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`, 'Surat Rujukan MCU');
+    } catch (error) {
+      setGalat((error as Error).message);
+    }
+  }
+
+  /** Buka file hasil yang sedang direview (hasil MCU atau hasil FU). */
+  async function bukaFileHasil(idHasilMcu: number, nama: string, idHasilFu?: number | null) {
+    setGalat(null);
+    try {
+      await unduhBerkas(
+        idHasilFu ? `/follow-up/hasil/${idHasilFu}/file` : `/hasil/${idHasilMcu}/file`,
+        `${idHasilFu ? 'Hasil Follow Up' : 'Hasil MCU'} - ${nama}`,
+      );
     } catch (error) {
       setGalat((error as Error).message);
     }
@@ -627,7 +664,7 @@ function RekomendasiAdminPage() {
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
-                        <strong>{item.jadwalMcu.karyawan.nama}</strong>
+                        <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
                         <span>{item.jadwalMcu.karyawan.nik}</span>
                       </div>
                     </td>
@@ -641,6 +678,15 @@ function RekomendasiAdminPage() {
                     </td>
 
                     <td>
+                      <div className={styles.rowAksi}>
+                      <button
+                        type="button"
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                        onClick={() => void bukaFileHasil(item.id, item.jadwalMcu.karyawan.nama)}
+                      >
+                        <FileText size={12} />
+                        Lihat File
+                      </button>
                       <button
                         type="button"
                         className={`${styles.tombol} ${styles.tombolKecil}`}
@@ -651,6 +697,7 @@ function RekomendasiAdminPage() {
                       >
                         Review &amp; Submit
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -689,7 +736,7 @@ function RekomendasiAdminPage() {
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
-                        <strong>{item.followUp.karyawan.nama}</strong>
+                        <NamaRiwayat karyawanId={item.followUp.karyawan.id} nama={item.followUp.karyawan.nama} aktif={lihatRiwayat} />
                         <span>{item.followUp.karyawan.nik}</span>
                       </div>
                     </td>
@@ -708,6 +755,17 @@ function RekomendasiAdminPage() {
                     </td>
 
                     <td>
+                      <div className={styles.rowAksi}>
+                      <button
+                        type="button"
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                        onClick={() =>
+                          void bukaFileHasil(item.followUp.rekomendasi.hasilMcuId, item.followUp.karyawan.nama, item.id)
+                        }
+                      >
+                        <FileText size={12} />
+                        Lihat File
+                      </button>
                       <button
                         type="button"
                         className={`${styles.tombol} ${styles.tombolKecil}`}
@@ -722,6 +780,7 @@ function RekomendasiAdminPage() {
                       >
                         Review Ulang
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -814,9 +873,11 @@ function RekomendasiAdminPage() {
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
-                        <strong>
-                          {item.hasilMcu.jadwalMcu.karyawan.nama}
-                        </strong>
+                        <NamaRiwayat
+                          karyawanId={item.hasilMcu.jadwalMcu.karyawan.id}
+                          nama={item.hasilMcu.jadwalMcu.karyawan.nama}
+                          aktif={lihatRiwayat}
+                        />
                         <span>
                           {item.hasilMcu.jadwalMcu.departemen.namaDepartemen}
                         </span>
@@ -976,6 +1037,8 @@ function RekomendasiAdminPage() {
                   proses ||
                   (!rekomEdit && status === 'FOLLOW_UP' && !suratRujukanFu) ||
                   (status === 'FOLLOW_UP' && !penyakit.trim()) ||
+                  (!rekomEdit && status === 'FOLLOW_UP' && (!fuMulai || !fuSampai)) ||
+                  (status === 'FOLLOW_UP' && rentangFuSalah) ||
                   mengunggah !== null
                 }
               >
@@ -984,6 +1047,20 @@ function RekomendasiAdminPage() {
             </>
           }
         >
+          {hasilMcuId ? (
+            <div className={styles.rowAksi} style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolNetral}`}
+                onClick={() => void bukaFileHasil(hasilMcuId, namaPasien, hasilFuAsalId)}
+              >
+                <FileText size={14} />
+                {hasilFuAsalId ? 'Buka File Hasil Follow Up' : 'Buka File Hasil MCU'}
+              </button>
+              <span style={{ fontSize: 11, color: '#56637a' }}>File dibuka di tab baru.</span>
+            </div>
+          ) : null}
+
           <div className={styles.formGrid}>
             <Field label="Keputusan Dokter" lebar>
               <select
@@ -1095,6 +1172,34 @@ function RekomendasiAdminPage() {
             ) : null}
 
             {status === 'FOLLOW_UP' ? (
+              <>
+                <Field label={rekomEdit ? 'Follow Up dari tanggal (kosongkan bila tidak diubah)' : 'Follow Up dari tanggal (wajib)'}>
+                  <input
+                    className={styles.input}
+                    type="date"
+                    min={rekomEdit ? undefined : hariIniLokal()}
+                    value={fuMulai}
+                    onChange={(event) => setFuMulai(event.target.value)}
+                  />
+                </Field>
+                <Field label={rekomEdit ? 'Sampai tanggal (kosongkan bila tidak diubah)' : 'Sampai tanggal (wajib)'}>
+                  <input
+                    className={styles.input}
+                    type="date"
+                    min={fuMulai || hariIniLokal()}
+                    value={fuSampai}
+                    onChange={(event) => setFuSampai(event.target.value)}
+                  />
+                  {hariFu !== null ? (
+                    <span style={{ fontSize: 11, color: rentangFuSalah ? '#b42318' : '#0b7a4b', fontWeight: 600 }}>
+                      {rentangFuSalah ? 'Tanggal akhir sebelum tanggal mulai' : `Durasi Follow Up: ${hariFu} hari`}
+                    </span>
+                  ) : null}
+                </Field>
+              </>
+            ) : null}
+
+            {status === 'FOLLOW_UP' ? (
               <Field label={rekomEdit ? 'Surat Rujukan FU (kosongkan bila tidak diganti)' : 'Surat Rujukan FU dari Dokter (wajib)'} lebar>
                 <input
                   className={styles.input}
@@ -1124,9 +1229,10 @@ function RekomendasiAdminPage() {
           {status === 'FOLLOW_UP' ? (
             <div style={{ marginTop: 12 }}>
               <Pesan jenis="info">
-                Rekomendasi Follow Up otomatis membuat kasus FU. Pos biaya,
-                klinik, dan batas waktunya ditetapkan HC secara manual, maksimal
-                2 bulan setelah MCU ulang.
+                Rekomendasi Follow Up otomatis membuat kasus FU dengan rentang
+                tanggal di atas. Admin Dept karyawan mendapat WA untuk mengajukan
+                tanggal &amp; klinik FU di dalam rentang tersebut; klinik lalu
+                mengupload hasilnya untuk Anda review ulang.
               </Pesan>
             </div>
           ) : null}

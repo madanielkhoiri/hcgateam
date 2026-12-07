@@ -174,6 +174,7 @@ export type HasilMcu = {
   tanggalUpload: string;
   tipePengunggah: TipePengunggah;
   namaFileAsli: string | null;
+  diunggahOleh?: PengunggahBerkas | null;
   statusReview: StatusReview;
   retensiHapusAt: string;
   fileDihapusAt: string | null;
@@ -183,6 +184,7 @@ export type HasilMcu = {
     jenisMcu: JenisMcu;
     karyawan: { id: number; nik: string; nama: string };
     departemen: { id: number; namaDepartemen: string };
+    klinik?: { id: number; namaKlinik: string; terkoneksi: boolean } | null;
   };
   rekomendasi: Array<{
     id: number;
@@ -265,6 +267,8 @@ export type FollowUp = {
   id: number;
   karyawanId: number;
   posBiaya: 'MANDIRI' | 'DITANGGUNG_HCGA';
+  /** Rentang FU dari Dokter: tanggalMulaiFu s/d batasWaktuFu. */
+  tanggalMulaiFu?: string | null;
   batasWaktuFu: string | null;
   tanggalPilihanKaryawan: string | null;
   status: StatusFollowUp;
@@ -288,13 +292,14 @@ export type FollowUp = {
     hasilMcu: { id: number; jadwalMcu: { id: number; tanggalMcu: string } };
   };
   klinik: { id: number; namaKlinik: string } | null;
-  ditetapkanOleh: { id: number; name: string } | null;
+  ditetapkanOleh: { id: number; name: string; role?: string } | null;
   hasilFollowUp: Array<{
     id: number;
     tanggalSubmit: string;
     statusReview: StatusReview;
     tipePengunggah: TipePengunggah;
     namaFileAsli: string | null;
+    diunggahOleh?: PengunggahBerkas | null;
     rekomendasiBaru: { id: number; status: StatusRekomendasi } | null;
   }>;
 };
@@ -629,6 +634,28 @@ export const LABEL_STATUS: Record<string, string> = {
   'IN_APP': 'In-App',
   GAGAL: 'Gagal',
 };
+
+export type PengunggahBerkas = {
+  id: number;
+  name: string;
+  klinikDikelola?: Array<{ namaKlinik: string }>;
+};
+
+/**
+ * Label kolom "Diunggah Oleh": nama klinik untuk upload klinik terkoneksi,
+ * selain itu peran + nama akun pengunggah.
+ */
+export function namaPengunggah(
+  tipe: TipePengunggah,
+  pengunggah?: PengunggahBerkas | null,
+  namaKlinikCadangan?: string | null,
+): string {
+  if (tipe === 'KLINIK_TERKONEKSI') {
+    return pengunggah?.klinikDikelola?.[0]?.namaKlinik ?? namaKlinikCadangan ?? pengunggah?.name ?? 'Klinik';
+  }
+  const peran = LABEL_STATUS[tipe] ?? tipe;
+  return pengunggah?.name ? `${peran} - ${pengunggah.name}` : peran;
+}
 
 export function labelStatus(nilai: string | null | undefined): string {
   if (!nilai) {

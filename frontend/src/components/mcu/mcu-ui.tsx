@@ -5,10 +5,37 @@
 // FUNGSI: Komponen tampilan bersama seluruh halaman MCU
 // ==================================================
 
+import Link from 'next/link';
 import { AlertCircle, CheckCircle2, ChevronDown, Info, Inbox, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import styles from '@/app/hc/mcu/mcu.module.css';
 import { labelStatus, nadaStatus } from '@/lib/mcu-api';
+
+// ==================================================
+// NAMA KARYAWAN -> RIWAYAT MCU LENGKAP
+// ==================================================
+
+/** Nama karyawan yang bisa diklik untuk membuka seluruh riwayat MCU-nya. */
+export function NamaRiwayat({
+  karyawanId,
+  nama,
+  aktif = true,
+}: {
+  karyawanId: number;
+  nama: string;
+  aktif?: boolean;
+}) {
+  if (!aktif) return <strong>{nama}</strong>;
+  return (
+    <Link
+      href={`/hc/mcu/riwayat?karyawan=${karyawanId}`}
+      title="Lihat riwayat MCU lengkap (jadwal, hasil, rekomendasi, Follow Up, induksi)"
+      style={{ color: 'inherit', textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 3 }}
+    >
+      <strong>{nama}</strong>
+    </Link>
+  );
+}
 
 // ==================================================
 // BADGE STATUS

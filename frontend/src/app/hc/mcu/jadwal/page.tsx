@@ -28,6 +28,7 @@ import {
   Panel,
   Pesan,
   PilihCari,
+  NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -63,6 +64,7 @@ function rentangDariBulanTahun(bulan: string, tahun: string): { dari?: string; s
 
 export default function JadwalMcuPage() {
   const { punyaPeran, user, profil } = useMcu();
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   const bolehJadwalkan = punyaPeran('ADMIN_DEPT', 'HC');
   // Admin Dept murni hanya melihat jadwal departemen pada akunnya.
   const lingkupDepartemen =
@@ -594,7 +596,7 @@ export default function JadwalMcuPage() {
                     <tr key={item.id}>
                       <td>
                         <div className={styles.tableNama}>
-                          <strong>{item.karyawan.nama}</strong>
+                          <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
                           <span>{item.karyawan.nik}</span>
                         </div>
                       </td>

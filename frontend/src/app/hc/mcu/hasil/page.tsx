@@ -18,6 +18,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -25,6 +26,7 @@ import {
   labelStatus,
   mcuApi,
   unduhBerkas,
+  namaPengunggah,
   type HasilHalaman,
   type HasilMcu,
   type HasilMcuSaya,
@@ -213,6 +215,7 @@ function HasilSayaPage() {
 
 function HasilAdminPage() {
   const { punyaPeran, user, profil } = useMcu();
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   // Akun Klinik wajib tertaut ke data klinik (menu Klinik) agar bisa upload.
   const klinikBelumTertaut = user.role === 'KLINIK' && profil !== null && !profil.klinik;
   const bolehUnggah = punyaPeran('HC', 'KLINIK');
@@ -424,7 +427,7 @@ function HasilAdminPage() {
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
-                        <strong>{item.karyawan.nama}</strong>
+                        <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
                         <span>{item.karyawan.nik}</span>
                       </div>
                     </td>
@@ -531,7 +534,7 @@ function HasilAdminPage() {
                     <tr key={item.id}>
                       <td>
                         <div className={styles.tableNama}>
-                          <strong>{item.jadwalMcu.karyawan.nama}</strong>
+                          <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
                           <span>
                             {item.jadwalMcu.departemen.namaDepartemen}
                           </span>
@@ -540,7 +543,7 @@ function HasilAdminPage() {
 
                       <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
                       <td>{formatWaktu(item.tanggalUpload)}</td>
-                      <td>{labelStatus(item.tipePengunggah)}</td>
+                      <td>{namaPengunggah(item.tipePengunggah, item.diunggahOleh, item.jadwalMcu.klinik?.namaKlinik)}</td>
 
                       <td>
                         <BadgeStatus nilai={item.statusReview} />

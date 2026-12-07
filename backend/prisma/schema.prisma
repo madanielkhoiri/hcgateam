@@ -1709,7 +1709,10 @@ model FollowUp {
   rekomendasiId          Int              @unique @map("rekomendasi_id")
   karyawanId             Int              @map("karyawan_id")
   posBiaya               PosBiayaFollowUp @default(MANDIRI) @map("pos_biaya")
+  /// Rentang pelaksanaan FU ditentukan Dokter saat rekomendasi: dari tanggal_mulai_fu s/d batas_waktu_fu.
+  tanggalMulaiFu         DateTime?        @map("tanggal_mulai_fu") @db.Date
   batasWaktuFu           DateTime?        @map("batas_waktu_fu") @db.Date
+  /// Penetap rentang/batas (Dokter saat rekomendasi, atau HC saat koreksi).
   ditetapkanOlehHcId     Int?             @map("ditetapkan_oleh_hc_id")
   ditetapkanAt           DateTime?        @map("ditetapkan_at")
   tanggalPilihanKaryawan DateTime?        @map("tanggal_pilihan_karyawan") @db.Date

@@ -28,6 +28,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -35,6 +36,7 @@ import {
   labelStatus,
   mcuApi,
   unduhBerkas,
+  namaPengunggah,
   type FollowUp,
   type HasilHalaman,
   type Klinik,
@@ -48,9 +50,11 @@ const UKURAN_HALAMAN = 20;
 
 export default function FollowUpPage() {
   const { punyaPeran } = useMcu();
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   const adalahHc = punyaPeran('HC');
-  // SHE di sini = karyawan yang melihat FU miliknya sendiri (server membatasi).
-  const bolehPilihTanggal = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT');
+  // Jadwal & klinik FU diajukan Admin Dept (HC cadangan) di dalam rentang
+  // tanggal yang ditentukan Dokter.
+  const bolehPilihTanggal = punyaPeran('HC', 'ADMIN_DEPT');
   const bolehUnggah = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT', 'KLINIK');
   const bolehBukaFile = punyaPeran('HC', 'DOKTER');
   const adalahDokter = punyaPeran('DOKTER');
@@ -75,6 +79,7 @@ export default function FollowUpPage() {
   const [dialogReminder, setDialogReminder] = useState<FollowUp | null>(null);
 
   const [inputTanggal, setInputTanggal] = useState('');
+  const [inputMulai, setInputMulai] = useState('');
   const [inputKlinik, setInputKlinik] = useState('');
   const [inputPosBiaya, setInputPosBiaya] = useState<'MANDIRI' | 'DITANGGUNG_HCGA'>('MANDIRI');
   const [inputCatatan, setInputCatatan] = useState('');
@@ -138,13 +143,14 @@ export default function FollowUpPage() {
 
     try {
       await mcuApi.kirim(`/follow-up/${dialogBatas.id}/batas-waktu`, {
+        tanggalMulaiFu: inputMulai || undefined,
         batasWaktuFu: inputTanggal,
         klinikId: inputKlinik ? Number(inputKlinik) : undefined,
         posBiaya: inputPosBiaya,
       });
 
       setSukses(
-        `Batas waktu FU ${dialogBatas.karyawan.nama} ditetapkan. Karyawan sudah dinotifikasi untuk memilih tanggal.`,
+        `Rentang FU ${dialogBatas.karyawan.nama} diperbarui. Karyawan sudah dinotifikasi.`,
       );
       setDialogBatas(null);
       await muat();
@@ -169,7 +175,9 @@ export default function FollowUpPage() {
         klinikId: inputKlinik ? Number(inputKlinik) : undefined,
       });
 
-      setSukses('Tanggal Follow Up tersimpan.');
+      setSukses(
+        `Jadwal Follow Up ${dialogTanggal.karyawan.nama} tersimpan. Klinik tujuan & karyawan sudah dinotifikasi.`,
+      );
       setDialogTanggal(null);
       await muat();
     } catch (error) {
@@ -307,10 +315,11 @@ export default function FollowUpPage() {
           <div>
             <h1>Follow Up (FU)</h1>
             <p>
-              HC menetapkan batas waktu
-              manual per kasus, maksimal 2 bulan setelah MCU ulang. Bila batas
-              terlewat tanpa close, HC me-reminder Admin Dept untuk penjadwalan
-              ulang sampai FIT tercapai.
+              Dokter menentukan rentang tanggal Follow Up saat rekomendasi.
+              Admin Dept mengajukan tanggal &amp; klinik FU di dalam rentang itu,
+              klinik dikabari lewat WA lalu mengupload hasilnya untuk direview
+              ulang Dokter. Bila rentang terlewat, HC me-reminder Admin Dept
+              sampai FIT tercapai.
             </p>
           </div>
         </div>
@@ -416,8 +425,8 @@ export default function FollowUpPage() {
                   <th>Karyawan</th>
                   <th>Siklus</th>
                   <th>Biaya</th>
-                  <th>Batas Waktu HC</th>
-                  <th>Tanggal Pilihan</th>
+                  <th>Rentang dari Dokter</th>
+                  <th>Jadwal FU</th>
                   <th>Status</th>
                   <th>Reminder</th>
                   <th>Hasil FU</th>
@@ -434,7 +443,7 @@ export default function FollowUpPage() {
                     <tr key={item.id}>
                       <td>
                         <div className={styles.tableNama}>
-                          <strong>{item.karyawan.nama}</strong>
+                          <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
                           <span>
                             {item.karyawan.departemen.namaDepartemen}
                           </span>
@@ -453,7 +462,17 @@ export default function FollowUpPage() {
                       <td>
                         {item.batasWaktuFu ? (
                           <>
+                            {item.tanggalMulaiFu ? `${formatTanggal(item.tanggalMulaiFu)} s/d ` : 's/d '}
                             {formatTanggal(item.batasWaktuFu)}
+                            {item.tanggalMulaiFu ? (
+                              <div style={{ fontSize: 10.5, color: '#4a5768' }}>
+                                {Math.round(
+                                  (new Date(item.batasWaktuFu).getTime() - new Date(item.tanggalMulaiFu).getTime()) /
+                                    86_400_000,
+                                ) + 1}{' '}
+                                hari
+                              </div>
+                            ) : null}
                             <div
                               style={{
                                 marginTop: 4,
@@ -476,7 +495,16 @@ export default function FollowUpPage() {
                         )}
                       </td>
 
-                      <td>{formatTanggal(item.tanggalPilihanKaryawan)}</td>
+                      <td>
+                        {item.tanggalPilihanKaryawan ? (
+                          <div className={styles.tableNama}>
+                            <span>{formatTanggal(item.tanggalPilihanKaryawan)}</span>
+                            <span>{item.klinik?.namaKlinik ?? '-'}</span>
+                          </div>
+                        ) : (
+                          <BadgeStatus nilai="MENUNGGU" teks="Belum diajukan" />
+                        )}
+                      </td>
 
                       <td>
                         <BadgeStatus nilai={item.status} />
@@ -493,7 +521,7 @@ export default function FollowUpPage() {
                           <div className={styles.tableNama}>
                             <span>{formatWaktu(hasilTerakhir.tanggalSubmit)}</span>
                             <span>
-                              {labelStatus(hasilTerakhir.tipePengunggah)}
+                              {namaPengunggah(hasilTerakhir.tipePengunggah, hasilTerakhir.diunggahOleh, item.klinik?.namaKlinik)}
                             </span>
                           </div>
                         ) : (
@@ -509,7 +537,8 @@ export default function FollowUpPage() {
                               className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
                               onClick={() => {
                                 setDialogBatas(item);
-                                setInputTanggal('');
+                                setInputMulai(item.tanggalMulaiFu ? item.tanggalMulaiFu.slice(0, 10) : '');
+                                setInputTanggal(item.batasWaktuFu ? item.batasWaktuFu.slice(0, 10) : '');
                                 setInputKlinik(
                                   item.klinik ? String(item.klinik.id) : '',
                                 );
@@ -517,7 +546,7 @@ export default function FollowUpPage() {
                               }}
                             >
                               <Timer size={12} />
-                              Batas
+                              Rentang
                             </button>
                           ) : null}
 
@@ -530,14 +559,14 @@ export default function FollowUpPage() {
                               className={`${styles.tombol} ${styles.tombolKecil}`}
                               onClick={() => {
                                 setDialogTanggal(item);
-                                setInputTanggal('');
+                                setInputTanggal(item.tanggalPilihanKaryawan ? item.tanggalPilihanKaryawan.slice(0, 10) : '');
                                 setInputKlinik(
                                   item.klinik ? String(item.klinik.id) : '',
                                 );
                               }}
                             >
                               <CalendarCheck size={12} />
-                              Tanggal
+                              {item.tanggalPilihanKaryawan ? 'Ubah Jadwal' : 'Ajukan Jadwal'}
                             </button>
                           ) : null}
 
@@ -647,8 +676,8 @@ export default function FollowUpPage() {
 
       {dialogBatas ? (
         <Dialog
-          judul={`Tetapkan Batas Waktu FU - ${dialogBatas.karyawan.nama}`}
-          keterangan={`MCU ulang ${formatTanggal(dialogBatas.rekomendasi.hasilMcu.jadwalMcu.tanggalMcu)}. Batas maksimal 2 bulan setelah tanggal tersebut.`}
+          judul={`Koreksi Rentang FU - ${dialogBatas.karyawan.nama}`}
+          keterangan="Rentang utama ditentukan Dokter saat rekomendasi. HC dapat mengoreksinya serta menetapkan pembiayaan."
           onTutup={() => setDialogBatas(null)}
           aksi={
             <>
@@ -667,16 +696,26 @@ export default function FollowUpPage() {
                 onClick={simpanBatas}
                 disabled={proses || !inputTanggal}
               >
-                {proses ? 'Menyimpan...' : 'Tetapkan Batas'}
+                {proses ? 'Menyimpan...' : 'Simpan'}
               </button>
             </>
           }
         >
           <div className={styles.formGrid}>
-            <Field label="Batas Waktu Follow Up">
+            <Field label="Dari tanggal">
               <input
                 className={styles.input}
                 type="date"
+                value={inputMulai}
+                onChange={(event) => setInputMulai(event.target.value)}
+              />
+            </Field>
+
+            <Field label="Sampai tanggal">
+              <input
+                className={styles.input}
+                type="date"
+                min={inputMulai || undefined}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
@@ -715,8 +754,8 @@ export default function FollowUpPage() {
 
       {dialogTanggal ? (
         <Dialog
-          judul={`Pilih Tanggal FU - ${dialogTanggal.karyawan.nama}`}
-          keterangan={`Tanggal tidak boleh melewati batas HC: ${formatTanggal(dialogTanggal.batasWaktuFu)}.`}
+          judul={`Ajukan Jadwal FU - ${dialogTanggal.karyawan.nama}`}
+          keterangan={`Rentang dari Dokter: ${dialogTanggal.tanggalMulaiFu ? `${formatTanggal(dialogTanggal.tanggalMulaiFu)} s/d ` : 'sampai '}${formatTanggal(dialogTanggal.batasWaktuFu)}. Klinik tujuan akan dikabari lewat WA.`}
           onTutup={() => setDialogTanggal(null)}
           aksi={
             <>
@@ -733,30 +772,36 @@ export default function FollowUpPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={simpanTanggal}
-                disabled={proses || !inputTanggal}
+                disabled={proses || !inputTanggal || !inputKlinik}
               >
-                {proses ? 'Menyimpan...' : 'Simpan Tanggal'}
+                {proses ? 'Menyimpan...' : 'Ajukan & Kabari Klinik'}
               </button>
             </>
           }
         >
           <div className={styles.formGrid}>
-            <Field label="Tanggal Pelaksanaan FU">
+            <Field label="Tanggal Pelaksanaan FU (wajib)">
               <input
                 className={styles.input}
                 type="date"
+                min={(() => {
+                  const hariIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+                  const mulai = dialogTanggal.tanggalMulaiFu?.slice(0, 10);
+                  return mulai && mulai > hariIni ? mulai : hariIni;
+                })()}
+                max={dialogTanggal.batasWaktuFu?.slice(0, 10)}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
             </Field>
 
-            <Field label="Klinik (opsional)">
+            <Field label="Klinik Tujuan (wajib)">
               <select
                 className={styles.select}
                 value={inputKlinik}
                 onChange={(event) => setInputKlinik(event.target.value)}
               >
-                <option value="">Belum ditentukan</option>
+                <option value="">Pilih klinik...</option>
                 {klinik.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.namaKlinik}
@@ -781,7 +826,7 @@ export default function FollowUpPage() {
       {dialogUnggah ? (
         <Dialog
           judul={`Upload Hasil FU - ${dialogUnggah.karyawan.nama}`}
-          keterangan="Hasil dapat diupload oleh karyawan, klinik terkoneksi, HC, atau Admin Dept."
+          keterangan="Hasil diupload klinik tujuan; HC atau Admin Dept dapat mengupload bila klinik belum terkoneksi."
           onTutup={() => setDialogUnggah(null)}
           aksi={
             <>

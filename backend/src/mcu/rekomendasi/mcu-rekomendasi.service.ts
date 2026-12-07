@@ -11,7 +11,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Prisma,
   StatusFollowUp,
@@ -26,7 +26,7 @@ import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuFileService } from '../common/mcu-file.service';
 import { BULAN_RETENSI_DOKUMEN } from '../mcu.constants';
-import { tambahBulan } from '../mcu-date.util';
+import { formatTanggalIndonesia, hariIni, selisihHari, tambahBulan, tanggalSaja } from '../mcu-date.util';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
 import { McuLogAksesService } from '../common/mcu-log-akses.service';
 
@@ -60,6 +60,15 @@ export class SubmitRekomendasiDto {
   @IsOptional()
   @IsString()
   suratRujukanFu?: string;
+
+  /** Wajib bila FU: rentang pelaksanaan Follow Up yang ditentukan Dokter. */
+  @IsOptional()
+  @IsDateString()
+  fuMulai?: string;
+
+  @IsOptional()
+  @IsDateString()
+  fuSampai?: string;
 
   /** Opsional untuk FIT: Certificate of Fitness (COF). */
   @IsOptional()
@@ -103,6 +112,33 @@ export class UbahRekomendasiDto {
   @IsOptional()
   @IsString()
   fileSuk?: string;
+
+  /** Koreksi rentang pelaksanaan FU (hanya rekomendasi Follow Up). */
+  @IsOptional()
+  @IsDateString()
+  fuMulai?: string;
+
+  @IsOptional()
+  @IsDateString()
+  fuSampai?: string;
+}
+
+/** Validasi rentang FU dari Dokter: mulai >= hari ini, sampai >= mulai. */
+export function rentangFuValid(mulaiTeks?: string, sampaiTeks?: string, cekMulai = true) {
+  if (!mulaiTeks || !sampaiTeks) {
+    throw new BadRequestException(
+      'Rentang waktu Follow Up (dari tanggal - sampai tanggal) wajib ditentukan Dokter',
+    );
+  }
+  const mulai = tanggalSaja(mulaiTeks);
+  const sampai = tanggalSaja(sampaiTeks);
+  if (cekMulai && selisihHari(hariIni(), mulai) < 0) {
+    throw new BadRequestException('Tanggal mulai Follow Up tidak boleh sebelum hari ini');
+  }
+  if (selisihHari(mulai, sampai) < 0) {
+    throw new BadRequestException('Tanggal akhir Follow Up tidak boleh sebelum tanggal mulai');
+  }
+  return { mulai, sampai, hari: selisihHari(mulai, sampai) + 1 };
 }
 
 const REKOMENDASI_INCLUDE = {
@@ -340,6 +376,9 @@ export class McuRekomendasiService {
       );
     }
 
+    const rentangFu =
+      dto.status === StatusRekomendasi.FOLLOW_UP ? rentangFuValid(dto.fuMulai, dto.fuSampai) : null;
+
     const siklusKe = (hasil.rekomendasi[0]?.siklusKe ?? 0) + 1;
     const sekarang = new Date();
 
@@ -402,6 +441,12 @@ export class McuRekomendasiService {
             karyawanId: hasil.jadwalMcu.karyawanId,
             status: StatusFollowUp.MENUNGGU_TANGGAL,
             siklusKe,
+            // Rentang pelaksanaan ditentukan Dokter; Admin Dept mengajukan
+            // tanggal & klinik di dalam rentang ini.
+            tanggalMulaiFu: rentangFu?.mulai ?? null,
+            batasWaktuFu: rentangFu?.sampai ?? null,
+            ditetapkanOlehHcId: aktor.id,
+            ditetapkanAt: sekarang,
           },
         });
       }
@@ -411,6 +456,9 @@ export class McuRekomendasiService {
 
     // Visibilitas rekomendasi: HC dan Admin Dept (Bagian 4.5 poin 5).
     const label = dto.status === StatusRekomendasi.FIT ? 'FIT' : 'Follow Up';
+    const teksRentang = rentangFu
+      ? `${formatTanggalIndonesia(rentangFu.mulai)} s/d ${formatTanggalIndonesia(rentangFu.sampai)} (${rentangFu.hari} hari)`
+      : '';
     const isi = {
       tipe: TipeNotifikasiMcu.REKOMENDASI_FIT_FU,
       refTabel: 'rekomendasi_mcu',
@@ -420,13 +468,17 @@ export class McuRekomendasiService {
         `Dokter menerbitkan rekomendasi ${label} untuk ` +
         `${hasil.jadwalMcu.karyawan.nama} (NIK ${hasil.jadwalMcu.karyawan.nik}).` +
         (dto.status === StatusRekomendasi.FOLLOW_UP
-          ? ' Surat rujukan FU sudah tersedia.'
-          : ' Silakan lanjutkan pendaftaran induksi ulang.'),
+          ? ` Surat rujukan FU sudah tersedia. Follow Up dilaksanakan ${teksRentang}; ` +
+            'Admin Dept mohon mengajukan tanggal & klinik FU di menu Follow Up.'
+          : ' Silakan lanjutkan pengajuan induksi ulang.'),
     };
 
     const target = [
       ...(await this.notifikasi.penerimaPeran(UserRole.HC)),
-      ...(await this.notifikasi.penerimaAdminDept(hasil.jadwalMcu.departemen.namaDepartemen)),
+      ...(await this.notifikasi.penerimaAdminDept(hasil.jadwalMcu.departemen.namaDepartemen)).map(
+        // Admin Dept menerima WA ke nomor HP akunnya untuk menindaklanjuti.
+        (item) => ({ ...item, waKeAkun: true }),
+      ),
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
@@ -444,8 +496,8 @@ export class McuRekomendasiService {
           judul: `Hasil MCU Anda: ${fit ? 'FIT' : 'Follow Up'}`,
           pesan: fit
             ? 'Anda dinyatakan FIT. Proses dilanjutkan ke pendaftaran induksi ulang K3.'
-            : 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia, ' +
-              'silakan pilih tanggal FU pada menu Follow Up sesuai batas waktu dari HC.',
+            : 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia. ' +
+              `Follow Up dilaksanakan ${teksRentang}; jadwal & klinik akan diajukan Admin Dept Anda.`,
           penerimaId: hasil.jadwalMcu.karyawan.akunId,
           penerimaEmail: null,
         }),
@@ -501,6 +553,27 @@ export class McuRekomendasiService {
     const penyakit = dto.penyakit !== undefined ? rapikanPenyakit(dto.penyakit) : undefined;
     if (fu && penyakit !== undefined && !penyakit) {
       throw new BadRequestException('Nama penyakit wajib diisi untuk rekomendasi Follow Up');
+    }
+
+    // Koreksi rentang FU oleh Dokter/HC selama hasil FU belum masuk.
+    if (fu && (dto.fuMulai || dto.fuSampai) && rekomendasi.followUp) {
+      if (rekomendasi.followUp._count.hasilFollowUp > 0) {
+        throw new BadRequestException('Hasil Follow Up sudah diupload, rentang FU tidak dapat diubah');
+      }
+      const rentang = rentangFuValid(
+        dto.fuMulai ?? rekomendasi.followUp.tanggalMulaiFu?.toISOString().slice(0, 10),
+        dto.fuSampai ?? rekomendasi.followUp.batasWaktuFu?.toISOString().slice(0, 10),
+        Boolean(dto.fuMulai),
+      );
+      await this.prisma.followUp.update({
+        where: { id: rekomendasi.followUp.id },
+        data: {
+          tanggalMulaiFu: rentang.mulai,
+          batasWaktuFu: rentang.sampai,
+          ditetapkanOlehHcId: aktor.id,
+          ditetapkanAt: new Date(),
+        },
+      });
     }
 
     const diperbarui = await this.prisma.rekomendasiMcu.update({
@@ -628,7 +701,7 @@ export class McuRekomendasiService {
         pesan: fit
           ? 'Anda dinyatakan FIT. Proses dilanjutkan ke pendaftaran induksi ulang K3.'
           : 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia, ' +
-            'silakan pilih tanggal FU pada menu Follow Up sesuai batas waktu dari HC.',
+            'jadwal & klinik Follow Up akan diajukan Admin Dept Anda sesuai rentang dari Dokter.',
         penerimaId: karyawan.akunId,
         penerimaEmail: karyawan.email,
       }),

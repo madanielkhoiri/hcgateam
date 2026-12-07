@@ -7,6 +7,9 @@ import { McuFileService } from '../common/mcu-file.service';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
 import { McuRekomendasiService } from './mcu-rekomendasi.service';
 
+/** Rentang FU dari Dokter (wajib untuk rekomendasi Follow Up). */
+const rentang = { fuMulai: '2099-01-01', fuSampai: '2099-01-15' };
+
 function aktor(role: UserRole, id = 1): AktorMcu {
   return { id, role, username: 'test' };
 }
@@ -130,7 +133,7 @@ describe('McuRekomendasiService.submit', () => {
   it('Follow Up tanpa PDF rekomendasi tetap diterima (PDF opsional)', async () => {
     const { service, create } = buatService({ hasilMcu: hasilMcuFixture() });
 
-    await service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'x.pdf', penyakit: 'Hipertensi' } as any, aktor(UserRole.DOKTER, 9));
+    await service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'x.pdf', penyakit: 'Hipertensi', ...rentang } as any, aktor(UserRole.DOKTER, 9));
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ filePdfRekomendasi: null, fileCof: null, fileSuk: null }) }),
     );
@@ -195,7 +198,7 @@ describe('McuRekomendasiService.submit', () => {
 
     await service.submit(
       100,
-      { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'mcu/rujukan/1.pdf', penyakit: 'Hipertensi', ...pdf } as any,
+      { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'mcu/rujukan/1.pdf', penyakit: 'Hipertensi', ...pdf, ...rentang } as any,
       aktor(UserRole.DOKTER),
     );
 
@@ -226,7 +229,7 @@ describe('McuRekomendasiService.submit', () => {
 
 describe('McuRekomendasiService — nama penyakit rekomendasi Follow Up', () => {
   const pdf = { filePdfRekomendasi: 'mcu/rekomendasi/hasil.pdf' };
-  const fu = { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'mcu/rujukan/1.pdf', ...pdf };
+  const fu = { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'mcu/rujukan/1.pdf', ...pdf, ...rentang };
 
   it('menolak rekomendasi FOLLOW_UP tanpa nama penyakit', async () => {
     const { service, create } = buatService();
@@ -476,5 +479,27 @@ describe('McuRekomendasiService.submit — langsung ke karyawan', () => {
       expect.objectContaining({ penerimaId: 70, judul: 'Hasil MCU Anda: FIT' }),
     );
     expect(notifikasi.penerimaAdminDept).toHaveBeenCalledWith('GA');
+  });
+});
+
+describe('McuRekomendasiService — rentang Follow Up dari Dokter', () => {
+  const pdfRujukan = { suratRujukanFu: 'mcu/rujukan/1.pdf', penyakit: 'Hipertensi' };
+
+  it('Follow Up tanpa rentang tanggal ditolak', async () => {
+    const { service } = buatService({ hasilMcu: hasilMcuFixture() });
+    await expect(
+      service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, ...pdfRujukan } as any, aktor(UserRole.DOKTER, 9)),
+    ).rejects.toThrow('Rentang waktu Follow Up');
+  });
+
+  it('tanggal akhir sebelum tanggal mulai ditolak', async () => {
+    const { service } = buatService({ hasilMcu: hasilMcuFixture() });
+    await expect(
+      service.submit(
+        100,
+        { status: StatusRekomendasi.FOLLOW_UP, ...pdfRujukan, fuMulai: '2099-02-10', fuSampai: '2099-02-01' } as any,
+        aktor(UserRole.DOKTER, 9),
+      ),
+    ).rejects.toThrow('tidak boleh sebelum tanggal mulai');
   });
 });

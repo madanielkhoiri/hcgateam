@@ -14,6 +14,7 @@ import {
   FileCheck2,
   FileLock2,
   FileText,
+  FolderOpen,
   GraduationCap,
   History,
   Hospital,
@@ -70,8 +71,11 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'], pribadi: true },
   { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'], pribadi: true },
-  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN', 'KLINIK'], pribadi: true },
+  // Admin Dept mengajukan tanggal & klinik FU dalam rentang dari Dokter.
+  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'ADMIN_DEPT', 'KARYAWAN', 'KLINIK'], pribadi: true },
   { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
+  // Satu karyawan, seluruh siklus: jadwal -> hasil -> rekomendasi -> FU -> induksi.
+  { label: 'Riwayat Karyawan', href: '/hc/mcu/riwayat', initial: 'RW', icon: <FolderOpen size={18} />, peran: ['HC', 'DOKTER', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.

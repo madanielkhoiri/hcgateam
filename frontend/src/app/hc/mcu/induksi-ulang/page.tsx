@@ -31,6 +31,7 @@ import {
   Panel,
   Pesan,
   PilihCari,
+  NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -70,6 +71,7 @@ const BOLEH_AJUKAN_ULANG = ['MENUNGGU', 'DIAJUKAN', 'DITOLAK', 'TERJADWAL'];
 
 export default function InduksiUlangPage() {
   const { punyaPeran, profil, user } = useMcu();
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   // Admin Dept mengajukan & mengupload bukti; SHE menyetujui/menolak.
   // HC menjadi cadangan untuk kedua sisi.
   const bolehAjukan = punyaPeran('ADMIN_DEPT', 'HC');
@@ -479,7 +481,7 @@ export default function InduksiUlangPage() {
                     <tr key={item.id}>
                       <td>
                         <div className={styles.tableNama}>
-                          <strong>{item.hasilMcu.jadwalMcu.karyawan.nama}</strong>
+                          <NamaRiwayat karyawanId={item.hasilMcu.jadwalMcu.karyawan.id} nama={item.hasilMcu.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
                           <span>{item.hasilMcu.jadwalMcu.karyawan.nik}</span>
                         </div>
                       </td>
@@ -607,7 +609,7 @@ export default function InduksiUlangPage() {
                     <tr key={item.id}>
                       <td>
                         <div className={styles.tableNama}>
-                          <strong>{item.karyawan.nama}</strong>
+                          <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
                           <span>{item.karyawan.nik}</span>
                           {item.tambahan ? (
                             <span

@@ -40,7 +40,10 @@ const HASIL_INCLUDE = {
       klinik: { select: { id: true, namaKlinik: true, terkoneksi: true } },
     },
   },
-  diunggahOleh: { select: { id: true, name: true } },
+  // Nama klinik pengunggah ditampilkan di kolom "Diunggah Oleh".
+  diunggahOleh: {
+    select: { id: true, name: true, klinikDikelola: { select: { namaKlinik: true }, take: 1 } },
+  },
   rekomendasi: {
     select: {
       id: true,

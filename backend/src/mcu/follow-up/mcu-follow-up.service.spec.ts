@@ -65,6 +65,7 @@ function buatService(overrides: {
     },
     klinik: {
       findFirst: jest.fn().mockResolvedValue('klinikDariAkun' in overrides ? overrides.klinikDariAkun : { id: 5 }),
+      findUnique: jest.fn().mockResolvedValue({ id: 5, statusAktif: true }),
     },
     $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
       callback({
@@ -101,14 +102,22 @@ describe('McuFollowUpService.tetapkanBatas', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('menolak batas waktu melebihi maksimal (2 bulan setelah MCU ulang)', async () => {
-    const tanggalMcu = hariIni();
-    const { service } = buatService({ followUp: followUpFixture({ tanggalMcu }) });
-    const batasTerlaluJauh = tambahBulan(tanggalMcu, 3);
+  it('menolak batas akhir sebelum tanggal mulai', async () => {
+    const { service } = buatService({ followUp: followUpFixture({ tanggalMcu: hariIni() }) });
 
     await expect(
-      service.tetapkanBatas(1, { batasWaktuFu: isoTanggal(batasTerlaluJauh) } as any, aktor(UserRole.HC)),
-    ).rejects.toThrow(/Batas waktu FU maksimal/);
+      service.tetapkanBatas(
+        1,
+        { tanggalMulaiFu: isoTanggal(tambahHari(hariIni(), 10)), batasWaktuFu: isoTanggal(tambahHari(hariIni(), 5)) } as any,
+        aktor(UserRole.HC),
+      ),
+    ).rejects.toThrow('tidak boleh sebelum tanggal mulai');
+  });
+
+  it('rentang dari Dokter boleh lebih dari 2 bulan (Dokter yang menentukan)', async () => {
+    const { service, update } = buatService({ followUp: followUpFixture({ tanggalMcu: hariIni() }) });
+    await service.tetapkanBatas(1, { batasWaktuFu: isoTanggal(tambahBulan(hariIni(), 3)), posBiaya: 'MANDIRI' } as any, aktor(UserRole.HC));
+    expect(update).toHaveBeenCalled();
   });
 
   it('menolak batas waktu di masa lalu', async () => {
@@ -140,23 +149,41 @@ describe('McuFollowUpService.tetapkanBatas', () => {
 });
 
 describe('McuFollowUpService.pilihTanggal', () => {
-  it('menolak karyawan lain yang bukan pemilik Follow Up', async () => {
+  it('karyawan tidak lagi mengajukan jadwal FU sendiri (Admin Dept yang mengajukan)', async () => {
     const { service } = buatService({
       followUp: followUpFixture({ karyawanId: 7, batasWaktuFu: tambahHari(hariIni(), 5) }),
-      karyawanDariAkun: { id: 99 },
+      karyawanDariAkun: { id: 7 },
     });
 
     await expect(
-      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()) } as any, aktor(UserRole.KARYAWAN)),
-    ).rejects.toThrow(NotFoundException);
+      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()), klinikId: 5 } as any, aktor(UserRole.KARYAWAN)),
+    ).rejects.toThrow(ForbiddenException);
   });
 
-  it('menolak kalau HC belum menetapkan batas waktu', async () => {
+  it('menolak kalau rentang FU belum ditentukan', async () => {
     const { service } = buatService({ followUp: followUpFixture({ batasWaktuFu: null }) });
 
     await expect(
-      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()) } as any, aktor(UserRole.HC)),
-    ).rejects.toThrow('HC belum menetapkan batas waktu Follow Up');
+      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()), klinikId: 5 } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow('Rentang waktu Follow Up belum ditentukan');
+  });
+
+  it('menolak tanggal sebelum tanggal mulai dari Dokter', async () => {
+    const { service } = buatService({
+      followUp: { ...followUpFixture({ batasWaktuFu: tambahHari(hariIni(), 20) }), tanggalMulaiFu: tambahHari(hariIni(), 7) },
+    });
+
+    await expect(
+      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(tambahHari(hariIni(), 2)), klinikId: 5 } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow('paling cepat');
+  });
+
+  it('klinik wajib dipilih', async () => {
+    const { service } = buatService({ followUp: followUpFixture({ batasWaktuFu: tambahHari(hariIni(), 10) }) });
+
+    await expect(
+      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(tambahHari(hariIni(), 3)) } as any, aktor(UserRole.HC)),
+    ).rejects.toThrow('Klinik tujuan');
   });
 
   it('menolak tanggal pilihan di masa lalu', async () => {
@@ -187,10 +214,10 @@ describe('McuFollowUpService.pilihTanggal', () => {
     });
     const pilihan = tambahHari(hariIni(), 3);
 
-    await service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(pilihan) } as any, aktor(UserRole.HC));
+    await service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(pilihan), klinikId: 5 } as any, aktor(UserRole.HC));
 
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: StatusFollowUp.TERJADWAL }) }),
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusFollowUp.TERJADWAL, klinikId: 5 }) }),
     );
   });
 });

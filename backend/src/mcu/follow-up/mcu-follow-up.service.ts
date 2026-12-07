@@ -2,8 +2,10 @@
 // FILE: backend/src/mcu/follow-up/mcu-follow-up.service.ts
 // FUNGSI: Siklus Follow Up sampai FIT tanpa dead-end
 // Referensi: Bagian 4.7 alur-workflow-mcu-periodik-v3.md
-// Aturan: pembiayaan dipilih HC, batas waktu manual oleh HC,
-// maksimal 2 bulan setelah MCU ulang, dan bila terlewat HC
+// Aturan: rentang pelaksanaan FU (dari - sampai tanggal) ditentukan
+// Dokter saat rekomendasi; Admin Dept mengajukan tanggal & klinik FU
+// di dalam rentang itu (klinik dikabari WA lalu upload hasil);
+// HC boleh mengoreksi rentang/pembiayaan, dan bila terlewat HC
 // me-reminder Admin Dept untuk penjadwalan FU ulang.
 // ==================================================
 
@@ -28,7 +30,7 @@ import { hasilHalaman, paramHalaman } from '../../common/pagination.util';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuFileService } from '../common/mcu-file.service';
-import { BULAN_MAKS_SIKLUS_FU, BULAN_RETENSI_DOKUMEN } from '../mcu.constants';
+import { BULAN_RETENSI_DOKUMEN } from '../mcu.constants';
 import {
   formatTanggalIndonesia,
   hariIni,
@@ -44,6 +46,11 @@ import { McuLogAksesService } from '../common/mcu-log-akses.service';
 // ==================================================
 
 export class TetapkanBatasFuDto {
+  /** Opsional: tanggal mulai rentang FU (default: tetap / hari ini). */
+  @IsOptional()
+  @IsDateString()
+  tanggalMulaiFu?: string;
+
   @IsDateString()
   batasWaktuFu: string;
 
@@ -106,8 +113,8 @@ const FU_INCLUDE = {
       },
     },
   },
-  klinik: { select: { id: true, namaKlinik: true, terkoneksi: true } },
-  ditetapkanOleh: { select: { id: true, name: true } },
+  klinik: { select: { id: true, namaKlinik: true, terkoneksi: true, akunId: true } },
+  ditetapkanOleh: { select: { id: true, name: true, role: true } },
   hasilFollowUp: {
     select: {
       id: true,
@@ -115,6 +122,9 @@ const FU_INCLUDE = {
       statusReview: true,
       tipePengunggah: true,
       namaFileAsli: true,
+      diunggahOleh: {
+        select: { id: true, name: true, klinikDikelola: { select: { namaKlinik: true }, take: 1 } },
+      },
       rekomendasiBaru: { select: { id: true, status: true } },
     },
     orderBy: { tanggalSubmit: 'desc' },
@@ -305,33 +315,29 @@ export class McuFollowUpService {
   }
 
   /**
-   * HC menetapkan batas waktu FU secara manual per kasus.
-   * Batas dijaga maksimal 2 bulan setelah tanggal MCU ulang.
+   * HC mengoreksi rentang FU dari Dokter dan menetapkan pembiayaan / klinik
+   * rujukan. Rentang utama tetap ditentukan Dokter saat rekomendasi.
    */
   async tetapkanBatas(id: number, dto: TetapkanBatasFuDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
 
     const followUp = await this.detail(id, aktor);
     const batas = tanggalSaja(dto.batasWaktuFu);
-    const tanggalMcu = followUp.rekomendasi.hasilMcu.jadwalMcu.tanggalMcu;
-    const batasMaksimal = tambahBulan(tanggalMcu, BULAN_MAKS_SIKLUS_FU);
-
-    if (selisihHari(batas, batasMaksimal) < 0) {
-      throw new BadRequestException(
-        `Batas waktu FU maksimal ${formatTanggalIndonesia(batasMaksimal)} ` +
-          `(${BULAN_MAKS_SIKLUS_FU} bulan setelah MCU ulang)`,
-      );
-    }
+    const mulai = dto.tanggalMulaiFu ? tanggalSaja(dto.tanggalMulaiFu) : followUp.tanggalMulaiFu;
 
     if (selisihHari(hariIni(), batas) < 0) {
       throw new BadRequestException(
         'Batas waktu FU tidak boleh lebih awal dari hari ini',
       );
     }
+    if (mulai && selisihHari(mulai, batas) < 0) {
+      throw new BadRequestException('Tanggal akhir FU tidak boleh sebelum tanggal mulai');
+    }
 
     const diperbarui = await this.prisma.followUp.update({
       where: { id },
       data: {
+        ...(dto.tanggalMulaiFu ? { tanggalMulaiFu: mulai } : {}),
         batasWaktuFu: batas,
         posBiaya: dto.posBiaya,
         ditetapkanOlehHcId: aktor.id,
@@ -349,10 +355,11 @@ export class McuFollowUpService {
         tipe: TipeNotifikasiMcu.PILIHAN_TANGGAL_FU,
         refTabel: 'follow_up',
         refId: diperbarui.id,
-        judul: 'Batas waktu Follow Up telah ditetapkan',
+        judul: 'Rentang waktu Follow Up diperbarui',
         pesan:
-          `HC menetapkan batas waktu Follow Up sampai ${formatTanggalIndonesia(batas)}. ` +
-          'Silakan pilih tanggal pelaksanaan FU.',
+          'HC memperbarui waktu Follow Up Anda: ' +
+          `${mulai ? `${formatTanggalIndonesia(mulai)} s/d ` : 'sampai '}${formatTanggalIndonesia(batas)}. ` +
+          'Jadwal & klinik FU diajukan oleh Admin Dept Anda.',
         penerimaId: diperbarui.karyawan.akunId,
         penerimaEmail: diperbarui.karyawan.email,
       }),
@@ -361,26 +368,27 @@ export class McuFollowUpService {
     return this.lengkapiStatusBatas(diperbarui);
   }
 
-  /** Karyawan memilih tanggal FU dalam batas yang ditetapkan HC. */
+  /**
+   * Admin Dept (HC sebagai cadangan) mengajukan tanggal & klinik FU di dalam
+   * rentang yang ditentukan Dokter. Klinik tujuan dikabari lewat WA ke nomor
+   * akun klinik, lalu klinik mengupload hasil FU.
+   */
   async pilihTanggal(id: number, dto: PilihTanggalFuDto, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
     const followUp = await this.detail(id, aktor);
-    const peran = this.akses.peranAktor(aktor);
-    const petugas: UserRole[] = [UserRole.HC, UserRole.ADMIN_DEPT];
-    const olehPetugas = peran.some((item) => petugas.includes(item));
+    await this.akses.wajibDepartemenSendiri(aktor, followUp.karyawan.departemenId);
 
-    if (!olehPetugas) {
-      const karyawan = await this.akses.karyawanDariAkun(aktor);
-
-      if (karyawan?.id !== followUp.karyawanId) {
-        throw new ForbiddenException(
-          'Anda hanya dapat memilih tanggal Follow Up milik sendiri',
-        );
-      }
+    if (followUp.status === StatusFollowUp.SELESAI || followUp.status === StatusFollowUp.TERLAKSANA) {
+      throw new BadRequestException(
+        followUp.status === StatusFollowUp.SELESAI
+          ? 'Follow Up ini sudah ditutup'
+          : 'Hasil Follow Up sudah diupload dan menunggu review Dokter',
+      );
     }
 
     if (!followUp.batasWaktuFu) {
       throw new BadRequestException(
-        'HC belum menetapkan batas waktu Follow Up untuk kasus ini',
+        'Rentang waktu Follow Up belum ditentukan Dokter / HC untuk kasus ini',
       );
     }
 
@@ -392,10 +400,28 @@ export class McuFollowUpService {
       );
     }
 
+    if (followUp.tanggalMulaiFu && selisihHari(followUp.tanggalMulaiFu, pilihan) < 0) {
+      throw new BadRequestException(
+        `Tanggal Follow Up paling cepat ${formatTanggalIndonesia(followUp.tanggalMulaiFu)} (sesuai rentang dari Dokter)`,
+      );
+    }
+
     if (selisihHari(pilihan, followUp.batasWaktuFu) < 0) {
       throw new BadRequestException(
         `Tanggal Follow Up melewati batas ${formatTanggalIndonesia(followUp.batasWaktuFu)}`,
       );
+    }
+
+    const klinikId = dto.klinikId ?? followUp.klinik?.id;
+    if (!klinikId) {
+      throw new BadRequestException('Klinik tujuan Follow Up wajib dipilih');
+    }
+    const klinik = await this.prisma.klinik.findUnique({
+      where: { id: klinikId },
+      select: { id: true, statusAktif: true },
+    });
+    if (!klinik || !klinik.statusAktif) {
+      throw new BadRequestException('Klinik tidak ditemukan atau tidak aktif');
     }
 
     const diperbarui = await this.prisma.followUp.update({
@@ -403,14 +429,18 @@ export class McuFollowUpService {
       data: {
         tanggalPilihanKaryawan: pilihan,
         status: StatusFollowUp.TERJADWAL,
-        ...(dto.klinikId !== undefined ? { klinikId: dto.klinikId } : {}),
+        klinikId,
       },
       include: FU_INCLUDE,
     });
 
+    const tanggalTeks = formatTanggalIndonesia(pilihan);
+    const namaKlinik = diperbarui.klinik?.namaKlinik ?? '-';
+
+    // HC & karyawan: in-app (+ WA karyawan seperti biasa).
     const target = [
       ...(await this.notifikasi.penerimaPeran(UserRole.HC)),
-      ...(await this.notifikasi.penerimaAdminDept(diperbarui.karyawan.departemen.namaDepartemen)),
+      { penerimaId: diperbarui.karyawan.akunId, penerimaEmail: diperbarui.karyawan.email },
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
@@ -419,14 +449,33 @@ export class McuFollowUpService {
           tipe: TipeNotifikasiMcu.PILIHAN_TANGGAL_FU,
           refTabel: 'follow_up',
           refId: diperbarui.id,
-          judul: `Tanggal FU dipilih: ${diperbarui.karyawan.nama}`,
+          judul: `Jadwal Follow Up: ${diperbarui.karyawan.nama}`,
           pesan:
-            `${diperbarui.karyawan.nama} memilih tanggal Follow Up pada ` +
-            `${formatTanggalIndonesia(pilihan)}.`,
+            `Follow Up siklus ke-${diperbarui.siklusKe} ${diperbarui.karyawan.nama} dijadwalkan ` +
+            `${tanggalTeks} di ${namaKlinik}. Bawa surat rujukan dari Dokter.`,
           ...item,
         }),
       ),
     );
+
+    // Klinik tujuan: in-app + WA ke nomor HP akun klinik.
+    if (diperbarui.klinik?.akunId && diperbarui.klinik.terkoneksi) {
+      await this.notifikasi.kirimBanyak(
+        this.notifikasi.duaKanal({
+          tipe: TipeNotifikasiMcu.PILIHAN_TANGGAL_FU,
+          refTabel: 'follow_up',
+          refId: diperbarui.id,
+          penerimaId: diperbarui.klinik.akunId,
+          judul: `Jadwal Follow Up di ${namaKlinik}`,
+          pesan:
+            `Ada jadwal Follow Up MCU di klinik Anda:\n` +
+            `${diperbarui.karyawan.nama} (NIK ${diperbarui.karyawan.nik}, ` +
+            `${diperbarui.karyawan.departemen.namaDepartemen}) - ${tanggalTeks}.\n\n` +
+            'Setelah pemeriksaan, mohon upload hasilnya di menu Follow Up.',
+          waKeAkun: true,
+        }),
+      );
+    }
 
     return this.lengkapiStatusBatas(diperbarui);
   }

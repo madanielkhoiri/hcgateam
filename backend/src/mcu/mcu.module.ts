@@ -34,6 +34,8 @@ import { McuSuratKlinikController } from './surat/mcu-surat-klinik.controller';
 import { McuSuratService } from './surat/mcu-surat.service';
 import { McuLogAksesService } from './common/mcu-log-akses.service';
 import { McuSchedulerService } from './scheduler/mcu-scheduler.service';
+import { McuRiwayatController } from './riwayat/mcu-riwayat.controller';
+import { McuRiwayatService } from './riwayat/mcu-riwayat.service';
 import { WebPushModule } from '../web-push/web-push.module';
 
 @Module({
@@ -52,6 +54,7 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuInduksiController,
     McuRetensiController,
     McuNotifikasiController,
+    McuRiwayatController,
   ],
   providers: [
     McuAksesService,
@@ -70,6 +73,7 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuRetensiService,
     McuSchedulerService,
     McuLogAksesService,
+    McuRiwayatService,
   ],
   exports: [McuAksesService, McuNotifikasiService, McuKaryawanService],
 })
