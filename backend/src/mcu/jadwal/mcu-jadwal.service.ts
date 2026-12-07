@@ -261,7 +261,7 @@ export class McuJadwalService {
   // ==================================================
 
   /** Admin Dept menentukan jadwal, lalu submit ke karyawan. Batas paling lambat H-1 (ADMIN bebas); jadwal di dalam masa H-3 langsung terkunci. */
-  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu) {
+  async buat(dto: BuatJadwalMcuDto, aktor: AktorMcu, kabarKlinik = true) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
 
     const karyawan = await this.prisma.karyawan.findUnique({
@@ -325,17 +325,22 @@ export class McuJadwalService {
 
     await this.notifikasiJadwalBaru(jadwal);
 
+    if (kabarKlinik) {
+      await this.kabariKlinik([jadwal]);
+    }
+
     return this.lengkapiStatusLock(jadwal);
   }
 
   /** Pendaftaran massal satu departemen dalam sekali submit. */
   async buatBatch(dto: BuatJadwalBatchDto, aktor: AktorMcu) {
-    const berhasil: unknown[] = [];
+    const berhasil: Awaited<ReturnType<McuJadwalService['buat']>>[] = [];
     const gagal: Array<{ karyawanId: number; alasan: string }> = [];
 
     for (const item of dto.jadwal) {
       try {
-        berhasil.push(await this.buat(item, aktor));
+        // Klinik dikabari sekali per klinik sesudah semua jadwal dibuat.
+        berhasil.push(await this.buat(item, aktor, false));
       } catch (error) {
         gagal.push({
           karyawanId: item.karyawanId,
@@ -344,6 +349,8 @@ export class McuJadwalService {
         });
       }
     }
+
+    await this.kabariKlinik(berhasil);
 
     return { berhasil, gagal, totalBerhasil: berhasil.length };
   }
@@ -433,6 +440,14 @@ export class McuJadwalService {
 
     if (dto.tanggalMcu) {
       await this.notifikasiJadwalBaru(diperbarui, true);
+    }
+
+    const klinikBerubah =
+      dto.klinikId !== undefined && dto.klinikId !== jadwal.klinikId;
+    const tanggalBerubah =
+      !!dto.tanggalMcu && tanggalMcu.getTime() !== jadwal.tanggalMcu.getTime();
+    if (klinikBerubah || tanggalBerubah) {
+      await this.kabariKlinik([diperbarui], !klinikBerubah);
     }
 
     return this.lengkapiStatusLock(diperbarui);
@@ -690,6 +705,64 @@ export class McuJadwalService {
       sisaHariLock: selisihHari(hariIni(), jadwal.tanggalLock),
       sisaHariPelaksanaan: selisihHari(hariIni(), jadwal.tanggalMcu),
     };
+  }
+
+  /**
+   * Kabari klinik tujuan (in-app + WA ke nomor HP akun klinik) tentang
+   * jadwal MCU yang baru dibuat / diubah. Satu pesan per klinik; klinik
+   * tanpa akun yang terkoneksi dilewati.
+   */
+  private async kabariKlinik(
+    daftar: Array<
+      Pick<
+        Prisma.JadwalMcuGetPayload<{ include: typeof JADWAL_INCLUDE }>,
+        'id' | 'tanggalMcu' | 'jenisMcu' | 'klinik' | 'karyawan' | 'departemen'
+      >
+    >,
+    perubahan = false,
+  ) {
+    const perKlinik = new Map<number, typeof daftar>();
+    for (const jadwal of daftar) {
+      const klinik = jadwal.klinik;
+      if (!klinik?.akunId || !klinik.terkoneksi) continue;
+      perKlinik.set(klinik.id, [...(perKlinik.get(klinik.id) ?? []), jadwal]);
+    }
+
+    for (const kelompok of perKlinik.values()) {
+      const klinik = kelompok[0].klinik!;
+      const urut = [...kelompok].sort(
+        (a, b) => a.tanggalMcu.getTime() - b.tanggalMcu.getTime(),
+      );
+      const rincian = urut
+        .slice(0, 20)
+        .map(
+          (item, i) =>
+            `${i + 1}. ${item.karyawan.nama} (NIK ${item.karyawan.nik}, ${item.departemen.namaDepartemen}) - ` +
+            `${formatTanggalIndonesia(item.tanggalMcu)}, MCU ${item.jenisMcu.toLowerCase()}`,
+        )
+        .join('\n');
+      const sisa = urut.length > 20 ? `\n... dan ${urut.length - 20} karyawan lainnya.` : '';
+
+      await this.notifikasi.kirimBanyak(
+        this.notifikasi.duaKanal({
+          tipe: TipeNotifikasiMcu.JADWAL_MCU,
+          refTabel: 'jadwal_mcu',
+          refId: urut[0].id,
+          penerimaId: klinik.akunId,
+          judul: perubahan
+            ? `Perubahan jadwal MCU di ${klinik.namaKlinik}`
+            : `Jadwal MCU baru di ${klinik.namaKlinik} (${urut.length} karyawan)`,
+          pesan:
+            (perubahan
+              ? 'Ada perubahan jadwal MCU karyawan di klinik Anda:\n'
+              : 'Ada jadwal MCU karyawan baru di klinik Anda:\n') +
+            rincian +
+            sisa +
+            '\n\nSurat pengantar menyusul dari HC. Hasil MCU dapat diupload melalui menu Hasil MCU.',
+          waKeAkun: true,
+        }),
+      );
+    }
   }
 
   /** Notifikasi jadwal ke Karyawan, dengan tembusan HC. */

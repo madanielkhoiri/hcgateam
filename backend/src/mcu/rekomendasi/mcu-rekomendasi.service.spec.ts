@@ -127,13 +127,22 @@ describe('McuRekomendasiService.submit', () => {
     );
   });
 
-  it('Follow Up tanpa PDF rekomendasi ditolak', async () => {
+  it('Follow Up tanpa PDF rekomendasi tetap diterima (PDF opsional)', async () => {
     const { service, create } = buatService({ hasilMcu: hasilMcuFixture() });
 
-    await expect(
-      service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'x.pdf', penyakit: 'Hipertensi' } as any, aktor(UserRole.DOKTER, 9)),
-    ).rejects.toThrow('wajib dilampirkan untuk keputusan Follow Up');
-    expect(create).not.toHaveBeenCalled();
+    await service.submit(100, { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'x.pdf', penyakit: 'Hipertensi' } as any, aktor(UserRole.DOKTER, 9));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ filePdfRekomendasi: null, fileCof: null, fileSuk: null }) }),
+    );
+  });
+
+  it('FIT menyimpan COF & SUK (opsional)', async () => {
+    const { service, create } = buatService({ hasilMcu: hasilMcuFixture() });
+
+    await service.submit(100, { status: StatusRekomendasi.FIT, fileCof: 'rekomendasi/cof.pdf', fileSuk: 'rekomendasi/suk.pdf' } as any, aktor(UserRole.DOKTER, 9));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ fileCof: 'rekomendasi/cof.pdf', fileSuk: 'rekomendasi/suk.pdf' }) }),
+    );
   });
 
   it('melempar NotFoundException kalau hasil MCU tidak ada', async () => {

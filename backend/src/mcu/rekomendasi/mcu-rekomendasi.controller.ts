@@ -115,4 +115,16 @@ export class McuRekomendasiController {
     const path = await this.service.pathSuratRujukan(id, aktor);
     return response.sendFile(path);
   }
+
+  /** Berkas pendukung: rekomendasi (PDF Dokter), cof, suk. */
+  @Get(':id/berkas/:jenis')
+  async berkas(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('jenis') jenis: string,
+    @Res() response: Response,
+  ) {
+    const path = await this.service.pathBerkas(id, jenis, aktor);
+    return response.sendFile(path);
+  }
 }

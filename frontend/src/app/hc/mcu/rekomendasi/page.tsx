@@ -104,6 +104,15 @@ function RekomendasiSayaPage() {
     }
   }
 
+  async function unduhPendukung(id: number, jenis: 'cof' | 'suk') {
+    setGalat(null);
+    try {
+      await unduhBerkas(`/rekomendasi/${id}/berkas/${jenis}`, jenis === 'cof' ? 'COF MCU' : 'SUK MCU');
+    } catch (error) {
+      setGalat((error as Error).message);
+    }
+  }
+
   return (
     <>
       <div className={styles.breadcrumb}>
@@ -180,15 +189,39 @@ function RekomendasiSayaPage() {
                     </td>
 
                     <td>
-                      {item.suratRujukanFu ? (
-                        <button
-                          type="button"
-                          className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
-                          onClick={() => unduhRujukan(item)}
-                        >
-                          <Download size={12} />
-                          Surat Rujukan
-                        </button>
+                      {item.suratRujukanFu || item.fileCof || item.fileSuk ? (
+                        <div className={styles.rowAksi}>
+                          {item.suratRujukanFu ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => unduhRujukan(item)}
+                            >
+                              <Download size={12} />
+                              Surat Rujukan
+                            </button>
+                          ) : null}
+                          {item.fileCof ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => unduhPendukung(item.id, 'cof')}
+                            >
+                              <Download size={12} />
+                              COF
+                            </button>
+                          ) : null}
+                          {item.fileSuk ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => unduhPendukung(item.id, 'suk')}
+                            >
+                              <Download size={12} />
+                              SUK
+                            </button>
+                          ) : null}
+                        </div>
                       ) : (
                         '-'
                       )}
@@ -274,6 +307,8 @@ function RekomendasiAdminPage() {
     null,
   );
   const [suratRujukanFu, setSuratRujukanFu] = useState<string | null>(null);
+  const [fileCof, setFileCof] = useState<string | null>(null);
+  const [fileSuk, setFileSuk] = useState<string | null>(null);
   const [mengunggah, setMengunggah] = useState<string | null>(null);
 
   const [cari, setCari] = useState('');
@@ -343,11 +378,13 @@ function RekomendasiAdminPage() {
     setPenyakit('');
     setFilePdfRekomendasi(null);
     setSuratRujukanFu(null);
+    setFileCof(null);
+    setFileSuk(null);
     setReviewTerbuka(true);
   }
 
   async function unggahDokumen(
-    kategori: 'rekomendasi' | 'surat-rujukan',
+    kategori: 'rekomendasi' | 'surat-rujukan' | 'cof' | 'suk',
     fileDipilih: File,
   ) {
     setMengunggah(kategori);
@@ -358,13 +395,18 @@ function RekomendasiAdminPage() {
         ? await compressImage(fileDipilih).catch(() => fileDipilih)
         : fileDipilih;
 
+      // COF & SUK disimpan di folder dokumen rekomendasi.
       const hasil = await mcuApi.unggah<{ path: string }>(
-        `/dokumen/${kategori}`,
+        `/dokumen/${kategori === 'surat-rujukan' ? 'surat-rujukan' : 'rekomendasi'}`,
         file,
       );
 
       if (kategori === 'rekomendasi') {
         setFilePdfRekomendasi(hasil.path);
+      } else if (kategori === 'cof') {
+        setFileCof(hasil.path);
+      } else if (kategori === 'suk') {
+        setFileSuk(hasil.path);
       } else {
         setSuratRujukanFu(hasil.path);
       }
@@ -387,6 +429,8 @@ function RekomendasiAdminPage() {
     // null = tetap memakai berkas lama; terisi = berkas pengganti yang baru diupload.
     setFilePdfRekomendasi(null);
     setSuratRujukanFu(null);
+    setFileCof(null);
+    setFileSuk(null);
     setReviewTerbuka(true);
   }
 
@@ -399,6 +443,8 @@ function RekomendasiAdminPage() {
         ...(item.status === 'FOLLOW_UP' ? { penyakit: penyakit.trim() } : {}),
         ...(filePdfRekomendasi ? { filePdfRekomendasi } : {}),
         ...(item.status === 'FOLLOW_UP' && suratRujukanFu ? { suratRujukanFu } : {}),
+        ...(item.status === 'FIT' && fileCof ? { fileCof } : {}),
+        ...(item.status === 'FIT' && fileSuk ? { fileSuk } : {}),
       });
       setSukses(`Rekomendasi ${namaPasien} berhasil dikoreksi.`);
       setReviewTerbuka(false);
@@ -453,6 +499,8 @@ function RekomendasiAdminPage() {
         penyakit: status === 'FOLLOW_UP' ? penyakit.trim() : undefined,
         filePdfRekomendasi: filePdfRekomendasi ?? undefined,
         suratRujukanFu: suratRujukanFu ?? undefined,
+        fileCof: status === 'FIT' ? (fileCof ?? undefined) : undefined,
+        fileSuk: status === 'FIT' ? (fileSuk ?? undefined) : undefined,
         hasilFollowUpAsalId: hasilFuAsalId ?? undefined,
       });
 
@@ -496,6 +544,16 @@ function RekomendasiAdminPage() {
 
     try {
       await unduhBerkas(`/rekomendasi/${item.id}/surat-rujukan`, 'Surat Rujukan MCU');
+    } catch (error) {
+      setGalat((error as Error).message);
+    }
+  }
+
+  async function unduhPendukung(item: Rekomendasi, jenis: 'rekomendasi' | 'cof' | 'suk') {
+    setGalat(null);
+    const nama = { rekomendasi: 'PDF Rekomendasi Dokter', cof: 'COF MCU', suk: 'SUK MCU' }[jenis];
+    try {
+      await unduhBerkas(`/rekomendasi/${item.id}/berkas/${jenis}`, `${nama} ${item.hasilMcu.jadwalMcu.karyawan.nama}`);
     } catch (error) {
       setGalat((error as Error).message);
     }
@@ -802,6 +860,40 @@ function RekomendasiAdminPage() {
                           </button>
                         ) : null}
 
+                        {item.filePdfRekomendasi ? (
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            onClick={() => unduhPendukung(item, 'rekomendasi')}
+                            title="PDF rekomendasi Dokter"
+                          >
+                            <Download size={12} />
+                            PDF
+                          </button>
+                        ) : null}
+                        {item.fileCof ? (
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            onClick={() => unduhPendukung(item, 'cof')}
+                            title="Certificate of Fitness"
+                          >
+                            <Download size={12} />
+                            COF
+                          </button>
+                        ) : null}
+                        {item.fileSuk ? (
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            onClick={() => unduhPendukung(item, 'suk')}
+                            title="Surat Keterangan"
+                          >
+                            <Download size={12} />
+                            SUK
+                          </button>
+                        ) : null}
+
                         {bolehTeruskan && !item.diteruskanKeKaryawanAt ? (
                           <button
                             type="button"
@@ -882,7 +974,6 @@ function RekomendasiAdminPage() {
                 onClick={submitRekomendasi}
                 disabled={
                   proses ||
-                  (!rekomEdit && status === 'FOLLOW_UP' && !filePdfRekomendasi) ||
                   (!rekomEdit && status === 'FOLLOW_UP' && !suratRujukanFu) ||
                   (status === 'FOLLOW_UP' && !penyakit.trim()) ||
                   mengunggah !== null
@@ -924,9 +1015,7 @@ function RekomendasiAdminPage() {
               label={
                 rekomEdit
                   ? 'PDF Rekomendasi Dokter (kosongkan bila tidak diganti)'
-                  : status === 'FOLLOW_UP'
-                    ? 'PDF Rekomendasi Dokter (wajib)'
-                    : 'PDF Rekomendasi Dokter (opsional untuk FIT)'
+                  : 'PDF Rekomendasi Dokter (opsional)'
               }
               lebar
             >
@@ -952,6 +1041,43 @@ function RekomendasiAdminPage() {
                 </span>
               ) : null}
             </Field>
+
+            {status === 'FIT'
+              ? (['cof', 'suk'] as const).map((jenis) => {
+                  const terisi = jenis === 'cof' ? fileCof : fileSuk;
+                  const sudahAda = rekomEdit ? (jenis === 'cof' ? rekomEdit.fileCof : rekomEdit.fileSuk) : null;
+                  const judul = jenis === 'cof' ? 'COF - Certificate of Fitness' : 'SUK - Surat Keterangan';
+                  return (
+                    <Field
+                      key={jenis}
+                      label={
+                        rekomEdit && sudahAda
+                          ? `${judul} (sudah ada; pilih file untuk mengganti)`
+                          : `${judul} (opsional)`
+                      }
+                    >
+                      <input
+                        className={styles.input}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) {
+                            void unggahDokumen(jenis, file);
+                          }
+                        }}
+                      />
+                      {mengunggah === jenis ? (
+                        <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
+                      ) : terisi ? (
+                        <span style={{ fontSize: 11, color: '#0b7a4b' }}>
+                          <UploadCloud size={11} /> Terupload
+                        </span>
+                      ) : null}
+                    </Field>
+                  );
+                })
+              : null}
 
             {status === 'FOLLOW_UP' ? (
               <Field label="Nama Penyakit / Diagnosis (wajib)" lebar>

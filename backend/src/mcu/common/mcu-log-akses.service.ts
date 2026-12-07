@@ -10,7 +10,15 @@ import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AktorMcu } from './mcu-aktor';
 
-export type JenisFileMedis = 'HASIL_MCU' | 'HASIL_FU' | 'SURAT_RUJUKAN';
+export type JenisFileMedis =
+  | 'HASIL_MCU'
+  | 'HASIL_FU'
+  | 'SURAT_RUJUKAN'
+  | 'PDF_REKOMENDASI'
+  | 'COF'
+  | 'SUK'
+  | 'INDUKSI_LAMPIRAN'
+  | 'INDUKSI_BUKTI';
 
 /** Role yang boleh melihat log akses (Admin Utama/Admin ikut lewat role portal). */
 const ROLE_LIHAT_LOG: UserRole[] = [

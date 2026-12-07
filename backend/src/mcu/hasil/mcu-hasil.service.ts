@@ -305,7 +305,11 @@ export class McuHasilService {
       return dibuat;
     });
 
-    // Dokter menerima notifikasi untuk mulai review.
+    // Dokter menerima notifikasi (in-app + WA ke nomor HP akun Dokter)
+    // untuk mulai review.
+    const pengunggah = jadwal.klinik?.namaKlinik && this.akses.punyaPeran(aktor, UserRole.KLINIK) && !this.akses.punyaPeran(aktor, UserRole.HC)
+      ? `oleh ${jadwal.klinik.namaKlinik} `
+      : '';
     await this.notifikasi.kirimBanyak(
       await this.notifikasi.untukPeran(UserRole.DOKTER, {
         tipe: TipeNotifikasiMcu.JADWAL_MCU,
@@ -314,7 +318,8 @@ export class McuHasilService {
         judul: `Hasil MCU siap direview: ${jadwal.karyawan.nama}`,
         pesan:
           `Hasil MCU atas nama ${jadwal.karyawan.nama} (NIK ${jadwal.karyawan.nik}) ` +
-          'telah diupload dan menunggu review Dokter.',
+          `telah diupload ${pengunggah}dan menunggu review Dokter di menu Rekomendasi.`,
+        waKeAkun: true,
       }),
     );
 

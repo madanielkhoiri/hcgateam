@@ -19,6 +19,11 @@ const LABEL_FILE: Record<LogAksesFileMcu['jenisFile'], string> = {
   HASIL_MCU: 'Hasil MCU',
   HASIL_FU: 'Hasil Follow Up',
   SURAT_RUJUKAN: 'Surat Rujukan',
+  PDF_REKOMENDASI: 'PDF Rekomendasi Dokter',
+  COF: 'COF (Certificate of Fitness)',
+  SUK: 'SUK (Surat Keterangan)',
+  INDUKSI_LAMPIRAN: 'Lampiran Pengajuan Induksi',
+  INDUKSI_BUKTI: 'Bukti Induksi Ulang',
 };
 
 const LABEL_ROLE: Record<string, string> = {

@@ -29,6 +29,11 @@ export type IsiNotifikasi = TargetNotifikasi & {
   judul: string;
   pesan: string;
   kanal?: KanalNotifikasi;
+  /**
+   * Kirim WA ke nomor HP pada akun login (Manajemen Akun) bila penerima
+   * bukan karyawan bernomor WA - untuk Dokter, Klinik, dan Admin Dept.
+   */
+  waKeAkun?: boolean;
 };
 
 type KlienPrisma = Prisma.TransactionClient | PrismaService;
@@ -89,8 +94,20 @@ export class McuNotifikasiService {
         // H-3 bulan dikecualikan karena scheduler sudah mengirimkannya langsung.
         if (isi.penerimaId && this.whatsapp?.aktif && isi.tipe !== TipeNotifikasiMcu.REMINDER_H3_BULAN) {
           const karyawan = await this.prisma.karyawan.findFirst({ where: { akunId: isi.penerimaId }, select: { nama: true, noTelepon: true } });
-          if (karyawan?.noTelepon) {
-            await this.whatsapp.kirim(karyawan.noTelepon, `Halo, *${karyawan.nama}* 👋\n\n*${isi.judul}*\n\n${isi.pesan}\n\nMohon diperhatikan. Terima kasih 🙏`, undefined, 'HC');
+          let tujuan: { nama: string; nomor: string } | null = karyawan?.noTelepon
+            ? { nama: karyawan.nama, nomor: karyawan.noTelepon }
+            : null;
+          if (!tujuan && isi.waKeAkun) {
+            const akun = await this.prisma.user.findUnique({
+              where: { id: isi.penerimaId },
+              select: { name: true, phoneNumber: true, isActive: true },
+            });
+            if (akun?.isActive && akun.phoneNumber) {
+              tujuan = { nama: akun.name, nomor: akun.phoneNumber };
+            }
+          }
+          if (tujuan) {
+            await this.whatsapp.kirim(tujuan.nomor, `Halo, *${tujuan.nama}* 👋\n\n*${isi.judul}*\n\n${isi.pesan}\n\nMohon diperhatikan. Terima kasih 🙏`, undefined, 'HC');
           }
         }
       }

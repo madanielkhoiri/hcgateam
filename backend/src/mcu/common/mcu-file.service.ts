@@ -18,7 +18,8 @@ export type KategoriFileMcu =
   | 'hasil-follow-up'
   | 'rekomendasi'
   | 'surat-rujukan'
-  | 'surat-pengantar';
+  | 'surat-pengantar'
+  | 'induksi-ulang';
 
 const SEMUA_KATEGORI: KategoriFileMcu[] = [
   'hasil-mcu',
@@ -26,6 +27,7 @@ const SEMUA_KATEGORI: KategoriFileMcu[] = [
   'rekomendasi',
   'surat-rujukan',
   'surat-pengantar',
+  'induksi-ulang',
 ];
 
 const EKSTENSI_DIIZINKAN = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];

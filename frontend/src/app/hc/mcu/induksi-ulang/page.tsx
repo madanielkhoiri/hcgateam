@@ -2,8 +2,10 @@
 
 // ==================================================
 // FILE: frontend/src/app/hc/mcu/induksi-ulang/page.tsx
-// FUNGSI: Pendaftaran & pelaksanaan induksi ulang K3 setelah FIT
+// FUNGSI: Pengajuan, persetujuan & pelaksanaan induksi ulang K3 setelah FIT
 // Referensi: Bagian 4.10 alur-workflow-mcu-periodik-v3.md
+// Alur: Admin Dept ajukan tanggal (+lampiran) -> SHE setujui/tolak
+//       -> Admin Dept upload bukti -> SHE verifikasi (Selesai) / tolak.
 // ==================================================
 
 import Link from 'next/link';
@@ -11,10 +13,13 @@ import {
   ArrowLeft,
   CalendarPlus,
   CheckCircle2,
+  Download,
   Plus,
   ShieldCheck,
   Trash2,
+  UploadCloud,
   UserPlus,
+  XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -31,16 +36,18 @@ import {
   formatTanggal,
   formatWaktu,
   mcuApi,
+  unduhBerkas,
   type InduksiUlang,
   type Karyawan,
 } from '@/lib/mcu-api';
+import { compressImage } from '@/lib/compress-image';
 import { useMcu } from '../layout';
+import styles from '../mcu.module.css';
 
 /** Tanggal hari ini (WITA) "YYYY-MM-DD" untuk batas minimal input tanggal. */
 function hariIniLokal() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 }
-import styles from '../mcu.module.css';
 
 type RekomFitMenunggu = {
   id: number;
@@ -56,15 +63,23 @@ type RekomFitMenunggu = {
   };
 };
 
+type DialogTolak = { item: InduksiUlang; jenis: 'jadwal' | 'bukti' };
+
+const MENUNGGU_KEPUTUSAN = ['MENUNGGU', 'DIAJUKAN'];
+const BOLEH_AJUKAN_ULANG = ['MENUNGGU', 'DIAJUKAN', 'DITOLAK', 'TERJADWAL'];
+
 export default function InduksiUlangPage() {
   const { punyaPeran, profil, user } = useMcu();
-  const bolehDaftarkan = punyaPeran('ADMIN_DEPT', 'HC');
+  // Admin Dept mengajukan & mengupload bukti; SHE menyetujui/menolak.
+  // HC menjadi cadangan untuk kedua sisi.
+  const bolehAjukan = punyaPeran('ADMIN_DEPT', 'HC');
+  const bolehPutus = punyaPeran('SHE', 'HC');
   const adalahShe = punyaPeran('SHE');
   // SHE juga karyawan: induksi ulang miliknya sendiri diproses SHE lain /
   // Admin HC (backend juga menolak). Admin portal tetap boleh sebagai cadangan.
   const adminPortal = ['ADMIN', 'SUPER_ADMIN', 'GRUP_LEADER_COMBEN'].includes(user.role);
   const milikSendiri = (karyawanId: number) =>
-    !adminPortal && profil?.karyawan?.id === karyawanId;
+    !adminPortal && !punyaPeran('HC') && profil?.karyawan?.id === karyawanId;
 
   const [induksi, setInduksi] = useState<InduksiUlang[]>([]);
   const [menunggu, setMenunggu] = useState<RekomFitMenunggu[]>([]);
@@ -79,14 +94,17 @@ export default function InduksiUlangPage() {
   const [galat, setGalat] = useState<string | null>(null);
   const [sukses, setSukses] = useState<string | null>(null);
 
-  const [dialogDaftar, setDialogDaftar] = useState<RekomFitMenunggu | null>(
-    null,
-  );
-  const [dialogJadwal, setDialogJadwal] = useState<InduksiUlang | null>(null);
-  const [dialogSelesai, setDialogSelesai] = useState<InduksiUlang | null>(null);
+  const [dialogDaftar, setDialogDaftar] = useState<RekomFitMenunggu | null>(null);
+  const [dialogAjukanUlang, setDialogAjukanUlang] = useState<InduksiUlang | null>(null);
+  const [dialogBukti, setDialogBukti] = useState<InduksiUlang | null>(null);
+  const [dialogVerifikasi, setDialogVerifikasi] = useState<InduksiUlang | null>(null);
+  const [dialogTolak, setDialogTolak] = useState<DialogTolak | null>(null);
 
   const [inputTanggal, setInputTanggal] = useState('');
   const [inputCatatan, setInputCatatan] = useState('');
+  const [inputAlasan, setInputAlasan] = useState('');
+  const [inputBerkas, setInputBerkas] = useState<string | null>(null);
+  const [mengunggah, setMengunggah] = useState(false);
 
   const [cari, setCari] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -100,9 +118,7 @@ export default function InduksiUlangPage() {
     try {
       const [daftarInduksi, daftarMenunggu] = await Promise.all([
         mcuApi.ambil<InduksiUlang[]>('/induksi-ulang'),
-        mcuApi.ambil<RekomFitMenunggu[]>(
-          '/induksi-ulang/menunggu-pendaftaran',
-        ),
+        mcuApi.ambil<RekomFitMenunggu[]>('/induksi-ulang/menunggu-pendaftaran'),
       ]);
 
       setInduksi(daftarInduksi);
@@ -153,63 +169,104 @@ export default function InduksiUlangPage() {
     });
   }, [induksi, filterStatus, filterBulan, filterTahun, cari]);
 
-  async function daftarkan() {
-    if (!dialogDaftar) {
-      return;
-    }
+  const perluTindakan = useMemo(
+    () =>
+      induksi.filter((item) =>
+        bolehPutus && !milikSendiri(item.karyawan.id)
+          ? MENUNGGU_KEPUTUSAN.includes(item.status) || item.status === 'MENUNGGU_VERIFIKASI'
+          : bolehAjukan && (item.status === 'DITOLAK' || item.status === 'TERJADWAL'),
+      ).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [induksi, bolehPutus, bolehAjukan],
+  );
 
+  function resetInput() {
+    setInputTanggal('');
+    setInputCatatan('');
+    setInputAlasan('');
+    setInputBerkas(null);
+  }
+
+  async function jalankan(aksi: () => Promise<unknown>, pesanSukses: string, tutup: () => void) {
     setProses(true);
     setGalat(null);
-
+    setSukses(null);
     try {
-      await mcuApi.kirim(
-        `/induksi-ulang/rekomendasi/${dialogDaftar.id}/daftarkan`,
-        {
-          tanggalPelaksanaan: inputTanggal,
-          catatan: inputCatatan.trim() || undefined,
-        },
-      );
-
-      setSukses(
-        `Induksi ulang ${dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama} terdaftar untuk tanggal ${formatTanggal(inputTanggal)} dan diteruskan ke akun SHE.`,
-      );
-      setDialogDaftar(null);
-      setInputTanggal('');
-      setInputCatatan('');
+      await aksi();
+      setSukses(pesanSukses);
+      tutup();
+      resetInput();
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
       setProses(false);
     }
+  }
+
+  async function unggahBerkas(fileDipilih: File) {
+    setMengunggah(true);
+    setGalat(null);
+    try {
+      const file = fileDipilih.type.startsWith('image/')
+        ? await compressImage(fileDipilih).catch(() => fileDipilih)
+        : fileDipilih;
+      const hasil = await mcuApi.unggah<{ path: string }>('/dokumen/induksi-ulang', file);
+      setInputBerkas(hasil.path);
+    } catch (error) {
+      setGalat((error as Error).message);
+      setInputBerkas(null);
+    } finally {
+      setMengunggah(false);
+    }
+  }
+
+  async function bukaBerkas(item: InduksiUlang, jenis: 'lampiran' | 'bukti') {
+    setGalat(null);
+    try {
+      await unduhBerkas(
+        `/induksi-ulang/${item.id}/berkas/${jenis}`,
+        `${jenis === 'lampiran' ? 'Lampiran Pengajuan' : 'Bukti Induksi'} ${item.karyawan.nama}`,
+      );
+    } catch (error) {
+      setGalat((error as Error).message);
+    }
+  }
+
+  function daftarkan() {
+    if (!dialogDaftar) return;
+    const nama = dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama;
+    void jalankan(
+      () =>
+        mcuApi.kirim(`/induksi-ulang/rekomendasi/${dialogDaftar.id}/daftarkan`, {
+          tanggalPelaksanaan: inputTanggal,
+          catatan: inputCatatan.trim() || undefined,
+          fileLampiran: inputBerkas ?? undefined,
+        }),
+      `Pengajuan induksi ulang ${nama} tanggal ${formatTanggal(inputTanggal)} terkirim ke SHE untuk disetujui.`,
+      () => setDialogDaftar(null),
+    );
   }
 
   async function hapusInduksi(item: InduksiUlang) {
     if (
       !confirm(
-        `Hapus pendaftaran induksi ulang ${item.karyawan.nama}? Rekomendasi FIT-nya bisa didaftarkan ulang.`,
+        `Hapus pengajuan induksi ulang ${item.karyawan.nama}? Rekomendasi FIT-nya bisa diajukan ulang.`,
       )
     ) {
       return;
     }
-    setProses(true);
-    setGalat(null);
-    try {
-      await mcuApi.hapus(`/induksi-ulang/${item.id}`);
-      setSukses(`Pendaftaran induksi ulang ${item.karyawan.nama} dihapus.`);
-      await muat();
-    } catch (error) {
-      setGalat((error as Error).message);
-    } finally {
-      setProses(false);
-    }
+    await jalankan(
+      () => mcuApi.hapus(`/induksi-ulang/${item.id}`),
+      `Pengajuan induksi ulang ${item.karyawan.nama} dihapus.`,
+      () => undefined,
+    );
   }
 
   async function bukaTambahan() {
     setTambahanKaryawanId('');
     setTambahanAlasan('');
-    setInputTanggal('');
-    setInputCatatan('');
+    resetInput();
     setDialogTambahan(true);
     if (daftarKaryawan === null) {
       try {
@@ -222,82 +279,133 @@ export default function InduksiUlangPage() {
     }
   }
 
-  async function daftarkanTambahan() {
+  function daftarkanTambahan() {
     const karyawanDipilih = daftarKaryawan?.find((item) => String(item.id) === tambahanKaryawanId);
-    setProses(true);
-    setGalat(null);
-    try {
-      await mcuApi.kirim('/induksi-ulang/tambahan', {
-        karyawanId: Number(tambahanKaryawanId),
-        tanggalPelaksanaan: inputTanggal,
-        alasan: tambahanAlasan.trim(),
-        catatan: inputCatatan.trim() || undefined,
-      });
-      setSukses(
-        `Induksi ulang tambahan ${karyawanDipilih?.nama ?? ''} terdaftar untuk tanggal ${formatTanggal(inputTanggal)} dan diteruskan ke akun SHE.`,
-      );
-      setDialogTambahan(false);
-      setInputTanggal('');
-      setInputCatatan('');
-      await muat();
-    } catch (error) {
-      setGalat((error as Error).message);
-    } finally {
-      setProses(false);
-    }
+    void jalankan(
+      () =>
+        mcuApi.kirim('/induksi-ulang/tambahan', {
+          karyawanId: Number(tambahanKaryawanId),
+          tanggalPelaksanaan: inputTanggal,
+          alasan: tambahanAlasan.trim(),
+          catatan: inputCatatan.trim() || undefined,
+          fileLampiran: inputBerkas ?? undefined,
+        }),
+      `Pengajuan induksi ulang tambahan ${karyawanDipilih?.nama ?? ''} tanggal ${formatTanggal(inputTanggal)} terkirim ke SHE.`,
+      () => setDialogTambahan(false),
+    );
   }
 
-  async function jadwalkan() {
-    if (!dialogJadwal) {
+  function ajukanUlang() {
+    if (!dialogAjukanUlang) return;
+    const item = dialogAjukanUlang;
+    void jalankan(
+      () =>
+        mcuApi.kirim(`/induksi-ulang/${item.id}/ajukan-ulang`, {
+          tanggalPelaksanaan: inputTanggal,
+          catatan: inputCatatan.trim() || undefined,
+          fileLampiran: inputBerkas ?? undefined,
+        }),
+      `Pengajuan induksi ulang ${item.karyawan.nama} tanggal ${formatTanggal(inputTanggal)} dikirim ulang ke SHE.`,
+      () => setDialogAjukanUlang(null),
+    );
+  }
+
+  async function setujuiJadwal(item: InduksiUlang) {
+    if (
+      !confirm(
+        `Setujui jadwal induksi ulang ${item.karyawan.nama} pada ${formatTanggal(item.tanggalPelaksanaan)}?`,
+      )
+    ) {
       return;
     }
-
-    setProses(true);
-    setGalat(null);
-
-    try {
-      await mcuApi.kirim(`/induksi-ulang/${dialogJadwal.id}/jadwalkan`, {
-        tanggalPelaksanaan: inputTanggal,
-        catatan: inputCatatan.trim() || undefined,
-      });
-
-      setSukses('Jadwal induksi ulang tersimpan dan karyawan dinotifikasi.');
-      setDialogJadwal(null);
-      setInputTanggal('');
-      setInputCatatan('');
-      await muat();
-    } catch (error) {
-      setGalat((error as Error).message);
-    } finally {
-      setProses(false);
-    }
+    await jalankan(
+      () => mcuApi.kirim(`/induksi-ulang/${item.id}/setujui-jadwal`),
+      `Jadwal induksi ulang ${item.karyawan.nama} disetujui. Admin Dept & karyawan sudah dinotifikasi.`,
+      () => undefined,
+    );
   }
 
-  async function selesaikan() {
-    if (!dialogSelesai) {
-      return;
-    }
-
-    setProses(true);
-    setGalat(null);
-
-    try {
-      await mcuApi.kirim(`/induksi-ulang/${dialogSelesai.id}/selesaikan`, {
-        catatan: inputCatatan.trim() || undefined,
-      });
-
-      setSukses(
-        'Induksi ulang selesai. Masa berlaku MCU baru dan pemicu siklus H-3 bulan berikutnya sudah diperbarui.',
-      );
-      setDialogSelesai(null);
-      setInputCatatan('');
-      await muat();
-    } catch (error) {
-      setGalat((error as Error).message);
-    } finally {
-      setProses(false);
-    }
+  function tolak() {
+    if (!dialogTolak) return;
+    const { item, jenis } = dialogTolak;
+    void jalankan(
+      () =>
+        mcuApi.kirim(`/induksi-ulang/${item.id}/${jenis === 'jadwal' ? 'tolak-jadwal' : 'tolak-bukti'}`, {
+          alasan: inputAlasan.trim(),
+        }),
+      jenis === 'jadwal'
+        ? `Pengajuan jadwal ${item.karyawan.nama} ditolak. Admin Dept sudah dinotifikasi untuk mengajukan ulang.`
+        : `Bukti induksi ${item.karyawan.nama} ditolak. Admin Dept sudah dinotifikasi untuk upload ulang.`,
+      () => {
+        setDialogTolak(null);
+        setDialogVerifikasi(null);
+      },
+    );
   }
+
+  function kirimBukti() {
+    if (!dialogBukti || !inputBerkas) return;
+    const item = dialogBukti;
+    void jalankan(
+      () =>
+        mcuApi.kirim(`/induksi-ulang/${item.id}/bukti`, {
+          fileBukti: inputBerkas,
+          catatan: inputCatatan.trim() || undefined,
+        }),
+      `Bukti induksi ulang ${item.karyawan.nama} terkirim ke SHE untuk diverifikasi.`,
+      () => setDialogBukti(null),
+    );
+  }
+
+  function selesaikan() {
+    if (!dialogVerifikasi) return;
+    const item = dialogVerifikasi;
+    void jalankan(
+      () =>
+        mcuApi.kirim(`/induksi-ulang/${item.id}/selesaikan`, {
+          catatan: inputCatatan.trim() || undefined,
+        }),
+      item.tambahan
+        ? `Induksi ulang tambahan ${item.karyawan.nama} selesai.`
+        : `Induksi ulang ${item.karyawan.nama} selesai. Masa berlaku MCU baru dan pemicu siklus H-3 bulan berikutnya sudah diperbarui.`,
+      () => setDialogVerifikasi(null),
+    );
+  }
+
+  const sudahLewat = (tanggal: string | null) =>
+    !tanggal || tanggal.slice(0, 10) <= hariIniLokal();
+
+  const inputUnggah = (label: string) => (
+    <Field label={label} lebar>
+      <input
+        className={styles.input}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void unggahBerkas(file);
+        }}
+      />
+      {mengunggah ? (
+        <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
+      ) : inputBerkas ? (
+        <span style={{ fontSize: 11, color: '#0b7a4b' }}>
+          <UploadCloud size={11} /> Terupload
+        </span>
+      ) : null}
+    </Field>
+  );
+
+  const tombolBatal = (tutup: () => void) => (
+    <button
+      type="button"
+      className={`${styles.tombol} ${styles.tombolNetral}`}
+      onClick={tutup}
+      disabled={proses}
+    >
+      Batal
+    </button>
+  );
 
   return (
     <>
@@ -316,8 +424,9 @@ export default function InduksiUlangPage() {
           <div>
             <h1>Induksi Ulang K3 (Setelah FIT)</h1>
             <p>
-              Rekomendasi FIT memicu pendaftaran induksi ulang oleh Admin Dept.
-              SHE menjadwalkan dan melaksanakannya. Saat status selesai, sistem
+              Admin Dept mengajukan tanggal induksi ulang untuk karyawan FIT, SHE
+              menyetujui atau menolak. Setelah dilaksanakan, Admin Dept
+              mengupload bukti dan SHE memverifikasi; saat disetujui sistem
               menetapkan masa berlaku MCU baru sekaligus jadwal siklus
               berikutnya.
             </p>
@@ -325,10 +434,7 @@ export default function InduksiUlangPage() {
         </div>
 
         <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
+          <Link href="/hc/mcu" className={`${styles.tombol} ${styles.tombolNetral}`}>
             <ArrowLeft size={15} />
             Kembali
           </Link>
@@ -337,75 +443,74 @@ export default function InduksiUlangPage() {
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
+      {!memuat && perluTindakan > 0 ? (
+        <Pesan jenis="info">
+          {perluTindakan} induksi ulang menunggu tindakan Anda (lihat kolom Aksi).
+        </Pesan>
+      ) : null}
 
-      <Panel
-        judul="Rekomendasi FIT Menunggu Pendaftaran"
-        keterangan={`${menunggu.length} karyawan FIT belum didaftarkan induksi ulang.`}
-      >
-        {memuat ? (
-          <Memuat />
-        ) : menunggu.length === 0 ? (
-          <Kosong
-            judul="Tidak ada yang menunggu"
-            keterangan="Seluruh karyawan berstatus FIT sudah didaftarkan induksi ulang."
-          />
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Karyawan</th>
-                  <th>Departemen</th>
-                  <th>Tanggal MCU</th>
-                  <th>Rekomendasi FIT</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {menunggu.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <div className={styles.tableNama}>
-                        <strong>
-                          {item.hasilMcu.jadwalMcu.karyawan.nama}
-                        </strong>
-                        <span>{item.hasilMcu.jadwalMcu.karyawan.nik}</span>
-                      </div>
-                    </td>
-
-                    <td>
-                      {item.hasilMcu.jadwalMcu.departemen.namaDepartemen}
-                    </td>
-                    <td>{formatTanggal(item.hasilMcu.jadwalMcu.tanggalMcu)}</td>
-                    <td>{formatWaktu(item.tanggalSubmit)}</td>
-
-                    <td>
-                      <button
-                        type="button"
-                        className={`${styles.tombol} ${styles.tombolKecil}`}
-                        onClick={() => {
-                          setDialogDaftar(item);
-                          setInputTanggal('');
-                          setInputCatatan('');
-                        }}
-                        disabled={!bolehDaftarkan}
-                      >
-                        <UserPlus size={12} />
-                        Daftarkan
-                      </button>
-                    </td>
+      {bolehAjukan ? (
+        <Panel
+          judul="Rekomendasi FIT Menunggu Pengajuan"
+          keterangan={`${menunggu.length} karyawan FIT belum diajukan induksi ulang.`}
+        >
+          {memuat ? (
+            <Memuat />
+          ) : menunggu.length === 0 ? (
+            <Kosong
+              judul="Tidak ada yang menunggu"
+              keterangan="Seluruh karyawan berstatus FIT sudah diajukan induksi ulang."
+            />
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Karyawan</th>
+                    <th>Departemen</th>
+                    <th>Tanggal MCU</th>
+                    <th>Rekomendasi FIT</th>
+                    <th>Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+                </thead>
+
+                <tbody>
+                  {menunggu.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <div className={styles.tableNama}>
+                          <strong>{item.hasilMcu.jadwalMcu.karyawan.nama}</strong>
+                          <span>{item.hasilMcu.jadwalMcu.karyawan.nik}</span>
+                        </div>
+                      </td>
+                      <td>{item.hasilMcu.jadwalMcu.departemen.namaDepartemen}</td>
+                      <td>{formatTanggal(item.hasilMcu.jadwalMcu.tanggalMcu)}</td>
+                      <td>{formatWaktu(item.tanggalSubmit)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`${styles.tombol} ${styles.tombolKecil}`}
+                          onClick={() => {
+                            resetInput();
+                            setDialogDaftar(item);
+                          }}
+                        >
+                          <UserPlus size={12} />
+                          Ajukan Jadwal
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      ) : null}
 
       <Panel
         judul="Daftar Induksi Ulang"
-        keterangan={`${induksiTampil.length} dari ${induksi.length} pendaftaran tercatat.`}
+        keterangan={`${induksiTampil.length} dari ${induksi.length} pengajuan tercatat.`}
         aksi={
           bolehTambahan ? (
             <button
@@ -431,13 +536,15 @@ export default function InduksiUlangPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 170 }}
+            style={{ maxWidth: 210 }}
             value={filterStatus}
             onChange={(event) => setFilterStatus(event.target.value)}
           >
             <option value="">Semua Status</option>
-            <option value="MENUNGGU">Menunggu</option>
+            <option value="DIAJUKAN">Menunggu Persetujuan SHE</option>
+            <option value="DITOLAK">Ditolak SHE</option>
             <option value="TERJADWAL">Terjadwal</option>
+            <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi Bukti</option>
             <option value="SELESAI">Selesai</option>
           </select>
 
@@ -450,9 +557,7 @@ export default function InduksiUlangPage() {
             <option value="">Semua Bulan</option>
             {Array.from({ length: 12 }, (_, index) => (
               <option key={index + 1} value={index + 1}>
-                {new Intl.DateTimeFormat('id-ID', {
-                  month: 'long',
-                }).format(new Date(2026, index, 1))}
+                {new Intl.DateTimeFormat('id-ID', { month: 'long' }).format(new Date(2026, index, 1))}
               </option>
             ))}
           </select>
@@ -477,7 +582,7 @@ export default function InduksiUlangPage() {
         ) : induksiTampil.length === 0 ? (
           <Kosong
             judul="Belum ada induksi ulang"
-            keterangan="Pendaftaran induksi ulang akan muncul di sini setelah didaftarkan Admin Dept."
+            keterangan="Pengajuan induksi ulang akan muncul di sini setelah diajukan Admin Dept."
           />
         ) : (
           <div className={styles.tableWrap}>
@@ -486,7 +591,7 @@ export default function InduksiUlangPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Departemen</th>
-                  <th>Tanggal Daftar</th>
+                  <th>Tanggal Ajuan</th>
                   <th>Tanggal Pelaksanaan</th>
                   <th>PIC SHE</th>
                   <th>Status</th>
@@ -495,98 +600,191 @@ export default function InduksiUlangPage() {
               </thead>
 
               <tbody>
-                {induksiTampil.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <div className={styles.tableNama}>
-                        <strong>{item.karyawan.nama}</strong>
-                        <span>{item.karyawan.nik}</span>
-                        {item.tambahan ? (
-                          <span
-                            className={styles.badge}
-                            style={{ marginTop: 3 }}
-                            title={item.alasanTambahan ? `Alasan: ${item.alasanTambahan}` : undefined}
-                          >
-                            Tambahan{item.alasanTambahan ? ` - ${item.alasanTambahan}` : ''}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-
-                    <td>{item.departemen.namaDepartemen}</td>
-                    <td>{formatWaktu(item.tanggalDaftar)}</td>
-                    <td>{formatTanggal(item.tanggalPelaksanaan)}</td>
-                    <td>{item.she?.name ?? '-'}</td>
-
-                    <td>
-                      <BadgeStatus nilai={item.status} />
-                      {item.status === 'SELESAI' && !item.tambahan && item.karyawan.tanggalMcuBerikutnya ? (
-                        <div
-                          style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#56637a', whiteSpace: 'nowrap' }}
-                          title="Masa berlaku MCU yang tersimpan di Data Karyawan"
-                        >
-                          MCU berikutnya: {formatTanggal(item.karyawan.tanggalMcuBerikutnya)}
-                          <br />
-                          Berlaku s/d {formatTanggal(item.karyawan.tanggalMcuExpired ?? null)}
-                        </div>
-                      ) : null}
-                    </td>
-
-                    <td>
-                      <div className={styles.rowAksi}>
-                        {adalahShe && item.status !== 'SELESAI' && milikSendiri(item.karyawan.id) ? (
-                          <span
-                            className={styles.badge}
-                            title="Induksi ulang Anda sendiri dijadwalkan dan diselesaikan oleh petugas SHE lain atau Admin HC"
-                          >
-                            Milik Anda - diproses SHE lain
-                          </span>
-                        ) : null}
-                        {adalahShe && item.status !== 'SELESAI' && !milikSendiri(item.karyawan.id) ? (
-                          <>
-                            <button
-                              type="button"
-                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
-                              onClick={() => {
-                                setDialogJadwal(item);
-                                setInputTanggal(item.tanggalPelaksanaan ? item.tanggalPelaksanaan.slice(0, 10) : '');
-                                setInputCatatan(item.catatan ?? '');
-                              }}
+                {induksiTampil.map((item) => {
+                  const sendiri = milikSendiri(item.karyawan.id);
+                  const putus = bolehPutus && !sendiri;
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <div className={styles.tableNama}>
+                          <strong>{item.karyawan.nama}</strong>
+                          <span>{item.karyawan.nik}</span>
+                          {item.tambahan ? (
+                            <span
+                              className={styles.badge}
+                              style={{ marginTop: 3 }}
+                              title={item.alasanTambahan ? `Alasan: ${item.alasanTambahan}` : undefined}
                             >
-                              <CalendarPlus size={12} />
-                              {item.tanggalPelaksanaan ? 'Ubah jadwal' : 'Jadwalkan'}
-                            </button>
+                              Tambahan{item.alasanTambahan ? ` - ${item.alasanTambahan}` : ''}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
 
+                      <td>{item.departemen.namaDepartemen}</td>
+                      <td>{formatWaktu(item.tanggalDaftar)}</td>
+                      <td>{formatTanggal(item.tanggalPelaksanaan)}</td>
+                      <td>{item.she?.name ?? '-'}</td>
+
+                      <td>
+                        <BadgeStatus nilai={item.status} />
+                        {item.alasanTolak && (item.status === 'DITOLAK' || item.status === 'TERJADWAL') ? (
+                          <div style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#b42318', maxWidth: 220 }}>
+                            {item.status === 'DITOLAK' ? 'Alasan ditolak' : 'Bukti ditolak'}: {item.alasanTolak}
+                          </div>
+                        ) : null}
+                        {item.status === 'SELESAI' && !item.tambahan && item.karyawan.tanggalMcuBerikutnya ? (
+                          <div
+                            style={{ marginTop: 4, fontSize: 10.5, lineHeight: 1.4, color: '#56637a', whiteSpace: 'nowrap' }}
+                            title="Masa berlaku MCU yang tersimpan di Data Karyawan"
+                          >
+                            MCU berikutnya: {formatTanggal(item.karyawan.tanggalMcuBerikutnya)}
+                            <br />
+                            Berlaku s/d {formatTanggal(item.karyawan.tanggalMcuExpired ?? null)}
+                          </div>
+                        ) : null}
+                      </td>
+
+                      <td>
+                        <div className={styles.rowAksi}>
+                          {adalahShe && sendiri && item.status !== 'SELESAI' ? (
+                            <span
+                              className={styles.badge}
+                              title="Induksi ulang Anda sendiri disetujui oleh petugas SHE lain atau Admin HC"
+                            >
+                              Milik Anda - diproses SHE lain
+                            </span>
+                          ) : null}
+
+                          {/* SHE: putuskan jadwal yang diajukan */}
+                          {putus && MENUNGGU_KEPUTUSAN.includes(item.status) ? (
+                            <>
+                              <button
+                                type="button"
+                                className={`${styles.tombol} ${styles.tombolKecil}`}
+                                onClick={() => void setujuiJadwal(item)}
+                                disabled={proses || !item.tanggalPelaksanaan}
+                              >
+                                <CheckCircle2 size={12} />
+                                Setujui
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                                onClick={() => {
+                                  resetInput();
+                                  setDialogTolak({ item, jenis: 'jadwal' });
+                                }}
+                                disabled={proses}
+                              >
+                                <XCircle size={12} />
+                                Tolak
+                              </button>
+                            </>
+                          ) : null}
+
+                          {/* SHE: verifikasi bukti pelaksanaan */}
+                          {putus && item.status === 'MENUNGGU_VERIFIKASI' ? (
                             <button
                               type="button"
                               className={`${styles.tombol} ${styles.tombolKecil}`}
                               onClick={() => {
-                                setDialogSelesai(item);
+                                resetInput();
                                 setInputCatatan(item.catatan ?? '');
+                                setDialogVerifikasi(item);
                               }}
                             >
                               <CheckCircle2 size={12} />
-                              Selesai
+                              Verifikasi Bukti
                             </button>
-                          </>
-                        ) : null}
+                          ) : null}
 
-                        {(bolehDaftarkan || (adalahShe && !milikSendiri(item.karyawan.id))) && item.status !== 'SELESAI' ? (
-                          <button
-                            type="button"
-                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
-                            onClick={() => void hapusInduksi(item)}
-                            disabled={proses}
-                            title="Hapus pendaftaran induksi yang salah"
-                          >
-                            <Trash2 size={12} />
-                            Hapus
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {/* Admin Dept: upload bukti setelah pelaksanaan */}
+                          {bolehAjukan && item.status === 'TERJADWAL' ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolKecil}`}
+                              onClick={() => {
+                                resetInput();
+                                setInputCatatan(item.catatan ?? '');
+                                setDialogBukti(item);
+                              }}
+                              disabled={!sudahLewat(item.tanggalPelaksanaan)}
+                              title={
+                                sudahLewat(item.tanggalPelaksanaan)
+                                  ? 'Upload bukti pelaksanaan induksi (absensi/foto)'
+                                  : `Bukti dapat diupload mulai ${formatTanggal(item.tanggalPelaksanaan)}`
+                              }
+                            >
+                              <UploadCloud size={12} />
+                              Upload Bukti
+                            </button>
+                          ) : null}
+
+                          {/* Admin Dept: ajukan ulang / ubah tanggal */}
+                          {bolehAjukan && BOLEH_AJUKAN_ULANG.includes(item.status) ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${item.status === 'DITOLAK' ? '' : styles.tombolLembut} ${styles.tombolKecil}`}
+                              onClick={() => {
+                                resetInput();
+                                setInputTanggal(
+                                  item.status === 'DITOLAK' || !item.tanggalPelaksanaan
+                                    ? ''
+                                    : item.tanggalPelaksanaan.slice(0, 10),
+                                );
+                                setInputCatatan(item.catatan ?? '');
+                                setDialogAjukanUlang(item);
+                              }}
+                              title={
+                                item.status === 'TERJADWAL'
+                                  ? 'Ubah tanggal - perlu persetujuan SHE lagi'
+                                  : 'Ajukan tanggal baru ke SHE'
+                              }
+                            >
+                              <CalendarPlus size={12} />
+                              {item.status === 'DITOLAK' ? 'Ajukan Ulang' : 'Ubah Tanggal'}
+                            </button>
+                          ) : null}
+
+                          {item.fileLampiran ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => void bukaBerkas(item, 'lampiran')}
+                            >
+                              <Download size={12} />
+                              Lampiran
+                            </button>
+                          ) : null}
+                          {item.fileBukti ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => void bukaBerkas(item, 'bukti')}
+                            >
+                              <Download size={12} />
+                              Bukti
+                            </button>
+                          ) : null}
+
+                          {(bolehAjukan || putus) && item.status !== 'SELESAI' ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              onClick={() => void hapusInduksi(item)}
+                              disabled={proses}
+                              title="Hapus pengajuan induksi yang salah"
+                            >
+                              <Trash2 size={12} />
+                              Hapus
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -595,27 +793,19 @@ export default function InduksiUlangPage() {
 
       {dialogDaftar ? (
         <Dialog
-          judul="Daftarkan Induksi Ulang"
-          keterangan={`${dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama} dinyatakan FIT dan akan diteruskan ke akun SHE.`}
+          judul="Ajukan Jadwal Induksi Ulang"
+          keterangan={`${dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama} dinyatakan FIT. Pengajuan dikirim ke SHE untuk disetujui atau ditolak.`}
           onTutup={() => setDialogDaftar(null)}
           aksi={
             <>
-              <button
-                type="button"
-                className={`${styles.tombol} ${styles.tombolNetral}`}
-                onClick={() => setDialogDaftar(null)}
-                disabled={proses}
-              >
-                Batal
-              </button>
-
+              {tombolBatal(() => setDialogDaftar(null))}
               <button
                 type="button"
                 className={styles.tombol}
                 onClick={daftarkan}
-                disabled={proses || !inputTanggal}
+                disabled={proses || mengunggah || !inputTanggal}
               >
-                {proses ? 'Mendaftarkan...' : 'Daftarkan ke SHE'}
+                {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
             </>
           }
@@ -630,7 +820,7 @@ export default function InduksiUlangPage() {
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
             </Field>
-
+            {inputUnggah('Lampiran (opsional)')}
             <Field label="Catatan (opsional)" lebar>
               <textarea
                 className={styles.textarea}
@@ -639,34 +829,24 @@ export default function InduksiUlangPage() {
               />
             </Field>
           </div>
-          <p style={{ margin: '10px 0 0', fontSize: 11, color: '#56637a' }}>
-            Induksi langsung berstatus Terjadwal. SHE masih bisa mengubah tanggalnya bila perlu.
-          </p>
         </Dialog>
       ) : null}
 
       {dialogTambahan ? (
         <Dialog
           judul="Induksi Ulang Tambahan"
-          keterangan="Induksi ulang tanpa MCU baru (mis. setelah MCU Khusus, kembali dari cuti panjang, pindah area kerja). Masa berlaku MCU karyawan tidak berubah."
+          keterangan="Induksi ulang tanpa MCU baru (mis. setelah MCU Khusus, kembali dari cuti panjang, pindah area kerja). Diajukan ke SHE; masa berlaku MCU karyawan tidak berubah."
           onTutup={() => setDialogTambahan(false)}
           aksi={
             <>
-              <button
-                type="button"
-                className={`${styles.tombol} ${styles.tombolNetral}`}
-                onClick={() => setDialogTambahan(false)}
-                disabled={proses}
-              >
-                Batal
-              </button>
+              {tombolBatal(() => setDialogTambahan(false))}
               <button
                 type="button"
                 className={styles.tombol}
                 onClick={daftarkanTambahan}
-                disabled={proses || !tambahanKaryawanId || !inputTanggal || !tambahanAlasan.trim()}
+                disabled={proses || mengunggah || !tambahanKaryawanId || !inputTanggal || !tambahanAlasan.trim()}
               >
-                {proses ? 'Mendaftarkan...' : 'Daftarkan ke SHE'}
+                {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
             </>
           }
@@ -707,6 +887,8 @@ export default function InduksiUlangPage() {
               />
             </Field>
 
+            {inputUnggah('Lampiran (opsional)')}
+
             <Field label="Catatan (opsional)" lebar>
               <textarea
                 className={styles.textarea}
@@ -718,42 +900,45 @@ export default function InduksiUlangPage() {
         </Dialog>
       ) : null}
 
-      {dialogJadwal ? (
+      {dialogAjukanUlang ? (
         <Dialog
-          judul={`Jadwalkan Induksi - ${dialogJadwal.karyawan.nama}`}
-          onTutup={() => setDialogJadwal(null)}
+          judul={`${dialogAjukanUlang.status === 'DITOLAK' ? 'Ajukan Ulang' : 'Ubah Tanggal'} Induksi - ${dialogAjukanUlang.karyawan.nama}`}
+          keterangan="Tanggal baru dikirim ke SHE dan perlu disetujui lagi."
+          onTutup={() => setDialogAjukanUlang(null)}
           aksi={
             <>
-              <button
-                type="button"
-                className={`${styles.tombol} ${styles.tombolNetral}`}
-                onClick={() => setDialogJadwal(null)}
-                disabled={proses}
-              >
-                Batal
-              </button>
-
+              {tombolBatal(() => setDialogAjukanUlang(null))}
               <button
                 type="button"
                 className={styles.tombol}
-                onClick={jadwalkan}
-                disabled={proses || !inputTanggal}
+                onClick={ajukanUlang}
+                disabled={proses || mengunggah || !inputTanggal}
               >
-                {proses ? 'Menyimpan...' : 'Simpan Jadwal'}
+                {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
             </>
           }
         >
+          {dialogAjukanUlang.alasanTolak && dialogAjukanUlang.status === 'DITOLAK' ? (
+            <div style={{ marginBottom: 12 }}>
+              <Pesan jenis="error">Alasan ditolak SHE: {dialogAjukanUlang.alasanTolak}</Pesan>
+            </div>
+          ) : null}
           <div className={styles.formGrid}>
-            <Field label="Tanggal Pelaksanaan">
+            <Field label="Tanggal Pelaksanaan Baru (wajib)">
               <input
                 className={styles.input}
                 type="date"
+                min={hariIniLokal()}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
             </Field>
-
+            {inputUnggah(
+              dialogAjukanUlang.fileLampiran
+                ? 'Lampiran (sudah ada; pilih file untuk mengganti)'
+                : 'Lampiran (opsional)',
+            )}
             <Field label="Catatan" lebar>
               <textarea
                 className={styles.textarea}
@@ -765,33 +950,89 @@ export default function InduksiUlangPage() {
         </Dialog>
       ) : null}
 
-      {dialogSelesai ? (
+      {dialogBukti ? (
         <Dialog
-          judul={`Selesaikan Induksi - ${dialogSelesai.karyawan.nama}`}
-          keterangan="Menyelesaikan induksi akan menetapkan masa berlaku MCU baru dan menghitung ulang jadwal reminder H-3 bulan."
-          onTutup={() => setDialogSelesai(null)}
+          judul={`Upload Bukti Induksi - ${dialogBukti.karyawan.nama}`}
+          keterangan={`Induksi ulang dilaksanakan ${formatTanggal(dialogBukti.tanggalPelaksanaan)}. Upload absensi / foto pelaksanaan; SHE akan memverifikasi.`}
+          onTutup={() => setDialogBukti(null)}
           aksi={
             <>
-              <button
-                type="button"
-                className={`${styles.tombol} ${styles.tombolNetral}`}
-                onClick={() => setDialogSelesai(null)}
-                disabled={proses}
-              >
-                Batal
-              </button>
-
+              {tombolBatal(() => setDialogBukti(null))}
               <button
                 type="button"
                 className={styles.tombol}
-                onClick={selesaikan}
-                disabled={proses}
+                onClick={kirimBukti}
+                disabled={proses || mengunggah || !inputBerkas}
               >
-                {proses ? 'Memproses...' : 'Tandai Selesai'}
+                {proses ? 'Mengirim...' : 'Kirim ke SHE'}
               </button>
             </>
           }
         >
+          {dialogBukti.alasanTolak ? (
+            <div style={{ marginBottom: 12 }}>
+              <Pesan jenis="error">Bukti sebelumnya ditolak SHE: {dialogBukti.alasanTolak}</Pesan>
+            </div>
+          ) : null}
+          <div className={styles.formGrid}>
+            {inputUnggah('Bukti Pelaksanaan (wajib)')}
+            <Field label="Catatan (opsional)" lebar>
+              <textarea
+                className={styles.textarea}
+                value={inputCatatan}
+                onChange={(event) => setInputCatatan(event.target.value)}
+              />
+            </Field>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {dialogVerifikasi ? (
+        <Dialog
+          judul={`Verifikasi Bukti Induksi - ${dialogVerifikasi.karyawan.nama}`}
+          keterangan={
+            dialogVerifikasi.tambahan
+              ? 'Induksi ulang tambahan: masa berlaku MCU tidak berubah.'
+              : 'Menyetujui bukti akan menyelesaikan induksi, menetapkan masa berlaku MCU baru dan menghitung ulang jadwal reminder H-3 bulan.'
+          }
+          onTutup={() => setDialogVerifikasi(null)}
+          aksi={
+            <>
+              {tombolBatal(() => setDialogVerifikasi(null))}
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolBahaya}`}
+                onClick={() => {
+                  setInputAlasan('');
+                  setDialogTolak({ item: dialogVerifikasi, jenis: 'bukti' });
+                }}
+                disabled={proses}
+              >
+                <XCircle size={14} />
+                Tolak Bukti
+              </button>
+              <button type="button" className={styles.tombol} onClick={selesaikan} disabled={proses}>
+                <CheckCircle2 size={14} />
+                {proses ? 'Memproses...' : 'Setujui & Selesai'}
+              </button>
+            </>
+          }
+        >
+          <div className={styles.rowAksi} style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className={`${styles.tombol} ${styles.tombolNetral}`}
+              onClick={() => void bukaBerkas(dialogVerifikasi, 'bukti')}
+            >
+              <Download size={14} />
+              Buka Bukti Pelaksanaan
+            </button>
+            <span style={{ fontSize: 11, color: '#56637a' }}>
+              Dilaksanakan {formatTanggal(dialogVerifikasi.tanggalPelaksanaan)}
+              {dialogVerifikasi.buktiDiunggahAt ? ` · diupload ${formatWaktu(dialogVerifikasi.buktiDiunggahAt)}` : ''}
+            </span>
+          </div>
+
           <Field label="Catatan Pelaksanaan (opsional)" lebar>
             <textarea
               className={styles.textarea}
@@ -800,7 +1041,7 @@ export default function InduksiUlangPage() {
             />
           </Field>
 
-          {dialogSelesai.karyawan.statusKerja === 'DIRUMAHKAN' ? (
+          {dialogVerifikasi.karyawan.statusKerja === 'DIRUMAHKAN' ? (
             <div style={{ marginTop: 12 }}>
               <Pesan jenis="info">
                 Karyawan berstatus dirumahkan. Setelah induksi selesai (FIT MCU
@@ -808,6 +1049,45 @@ export default function InduksiUlangPage() {
               </Pesan>
             </div>
           ) : null}
+        </Dialog>
+      ) : null}
+
+      {dialogTolak ? (
+        <Dialog
+          judul={`Tolak ${dialogTolak.jenis === 'jadwal' ? 'Jadwal' : 'Bukti'} - ${dialogTolak.item.karyawan.nama}`}
+          keterangan={
+            dialogTolak.jenis === 'jadwal'
+              ? 'Admin Dept akan menerima notifikasi WA untuk mengajukan tanggal baru.'
+              : 'Admin Dept akan menerima notifikasi WA untuk mengupload ulang bukti.'
+          }
+          onTutup={() => setDialogTolak(null)}
+          aksi={
+            <>
+              {tombolBatal(() => setDialogTolak(null))}
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolBahaya}`}
+                onClick={tolak}
+                disabled={proses || !inputAlasan.trim()}
+              >
+                {proses ? 'Mengirim...' : 'Tolak'}
+              </button>
+            </>
+          }
+        >
+          <Field label="Alasan Penolakan (wajib)" lebar>
+            <textarea
+              className={styles.textarea}
+              value={inputAlasan}
+              maxLength={500}
+              onChange={(event) => setInputAlasan(event.target.value)}
+              placeholder={
+                dialogTolak.jenis === 'jadwal'
+                  ? 'Contoh: Tanggal bentrok dengan jadwal induksi karyawan baru, mohon pilih tanggal lain'
+                  : 'Contoh: Foto absensi tidak terbaca'
+              }
+            />
+          </Field>
         </Dialog>
       ) : null}
     </>

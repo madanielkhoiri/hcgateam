@@ -32,8 +32,12 @@ function induksiFixture(overrides: Partial<{ status: StatusInduksiUlang; statusK
     id: 1,
     karyawanId: 7,
     sheId: overrides.sheId ?? null,
-    status: overrides.status ?? StatusInduksiUlang.MENUNGGU,
-    karyawan: { id: 7, nama: 'Budi', email: 'b@x.com', akunId: 70, statusKerja: overrides.statusKerjaKaryawan ?? StatusKerja.AKTIF },
+    status: overrides.status ?? StatusInduksiUlang.MENUNGGU_VERIFIKASI,
+    departemenId: 3,
+    tanggalPelaksanaan: new Date('2020-01-10T12:00:00.000Z'),
+    fileLampiran: null,
+    fileBukti: null,
+    karyawan: { id: 7, nik: '1', nama: 'Budi', email: 'b@x.com', akunId: 70, statusKerja: overrides.statusKerjaKaryawan ?? StatusKerja.AKTIF },
     departemen: { id: 3, namaDepartemen: 'GA', adminAkunId: 30, adminAkun: { id: 30, email: 'a@x.com' } },
     rekomendasiPemic: { hasilMcu: { jadwalMcu: { tanggalMcu: new Date() } } },
   };
@@ -157,15 +161,16 @@ describe('McuInduksiService.daftarkan', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('berhasil mendaftarkan dengan tanggal -> langsung TERJADWAL', async () => {
+  it('berhasil mengajukan -> DIAJUKAN (menunggu persetujuan SHE)', async () => {
     const { service, create } = buatService();
 
-    await service.daftarkan(1, { tanggalPelaksanaan: '2099-01-10', catatan: 'Segera' } as any, aktor(UserRole.HC));
+    await service.daftarkan(1, { tanggalPelaksanaan: '2099-01-10', catatan: 'Segera', fileLampiran: 'induksi-ulang/a.pdf' } as any, aktor(UserRole.HC));
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          status: StatusInduksiUlang.TERJADWAL,
+          status: StatusInduksiUlang.DIAJUKAN,
+          fileLampiran: 'induksi-ulang/a.pdf',
           tanggalPelaksanaan: new Date('2099-01-10T12:00:00.000Z'),
         }),
       }),
@@ -173,43 +178,87 @@ describe('McuInduksiService.daftarkan', () => {
   });
 });
 
-describe('McuInduksiService.jadwalkan', () => {
-  it('menolak role selain SHE', async () => {
-    const { service } = buatService();
+describe('McuInduksiService — persetujuan jadwal oleh SHE', () => {
+  const diajukan = () => induksiFixture({ status: StatusInduksiUlang.DIAJUKAN });
 
-    await expect(
-      service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.HC)),
-    ).rejects.toThrow(ForbiddenException);
+  it('Admin Dept tidak dapat menyetujui jadwal', async () => {
+    const { service } = buatService({ induksi: diajukan() });
+    await expect(service.setujuiJadwal(1, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
   });
 
-  it('menolak menjadwalkan induksi yang sudah SELESAI', async () => {
-    const { service } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.SELESAI }) });
-
-    await expect(
-      service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE)),
-    ).rejects.toThrow('Induksi ulang sudah selesai');
+  it('SHE menyetujui -> TERJADWAL & sheId tercatat', async () => {
+    const { service, update } = buatService({ induksi: diajukan() });
+    await service.setujuiJadwal(1, aktor(UserRole.SHE, 8));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusInduksiUlang.TERJADWAL, sheId: 8 }) }),
+    );
   });
 
-  it('berhasil menjadwalkan -> status TERJADWAL & sheId tercatat', async () => {
-    const { service, update } = buatService();
+  it('hanya pengajuan yang menunggu keputusan yang bisa disetujui', async () => {
+    const { service } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.TERJADWAL }) });
+    await expect(service.setujuiJadwal(1, aktor(UserRole.SHE))).rejects.toThrow('tidak sedang menunggu');
+  });
 
-    await service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE, 8));
+  it('SHE menolak -> DITOLAK dengan alasan, alasan wajib', async () => {
+    const { service, update } = buatService({ induksi: diajukan() });
+    await expect(service.tolakJadwal(1, { alasan: ' ' }, aktor(UserRole.SHE))).rejects.toThrow('Alasan');
+    await service.tolakJadwal(1, { alasan: 'Bentrok jadwal' }, aktor(UserRole.SHE));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusInduksiUlang.DITOLAK, alasanTolak: 'Bentrok jadwal' }) }),
+    );
+  });
 
+  it('Admin Dept mengajukan ulang setelah ditolak -> DIAJUKAN', async () => {
+    const { service, update } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.DITOLAK }) });
+    await service.ajukanUlang(1, { tanggalPelaksanaan: '2099-03-01' }, aktor(UserRole.ADMIN_DEPT));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusInduksiUlang.DIAJUKAN, alasanTolak: null }) }),
+    );
+  });
+
+  it('SHE tidak dapat mengajukan ulang', async () => {
+    const { service } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.DITOLAK }) });
+    await expect(service.ajukanUlang(1, { tanggalPelaksanaan: '2099-03-01' }, aktor(UserRole.SHE))).rejects.toThrow(ForbiddenException);
+  });
+});
+
+describe('McuInduksiService — bukti pelaksanaan', () => {
+  it('Admin Dept upload bukti -> MENUNGGU_VERIFIKASI', async () => {
+    const { service, update } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.TERJADWAL }) });
+    await service.unggahBukti(1, { fileBukti: 'induksi-ulang/b.pdf' }, aktor(UserRole.ADMIN_DEPT));
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ status: StatusInduksiUlang.TERJADWAL, sheId: 8 }),
+        data: expect.objectContaining({ status: StatusInduksiUlang.MENUNGGU_VERIFIKASI, fileBukti: 'induksi-ulang/b.pdf' }),
       }),
+    );
+  });
+
+  it('bukti ditolak sebelum jadwal disetujui', async () => {
+    const { service } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.DIAJUKAN }) });
+    await expect(service.unggahBukti(1, { fileBukti: 'x.pdf' }, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow('disetujui SHE');
+  });
+
+  it('bukti ditolak sebelum tanggal pelaksanaan tiba', async () => {
+    const { service } = buatService({
+      induksi: { ...induksiFixture({ status: StatusInduksiUlang.TERJADWAL }), tanggalPelaksanaan: new Date('2099-01-01T12:00:00.000Z') },
+    });
+    await expect(service.unggahBukti(1, { fileBukti: 'x.pdf' }, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow('setelah pelaksanaan');
+  });
+
+  it('SHE menolak bukti -> kembali TERJADWAL', async () => {
+    const { service, update } = buatService();
+    await service.tolakBukti(1, { alasan: 'Foto buram' }, aktor(UserRole.SHE, 8));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: StatusInduksiUlang.TERJADWAL, alasanTolak: 'Foto buram' }) }),
     );
   });
 });
 
 describe('McuInduksiService — SHE yang juga karyawan', () => {
-  it('SHE tidak dapat menjadwalkan induksi ulang miliknya sendiri', async () => {
-    const { service, update } = buatService({ karyawanAkun: { id: 7 } });
+  it('SHE tidak dapat menyetujui induksi ulang miliknya sendiri', async () => {
+    const { service, update } = buatService({ karyawanAkun: { id: 7 }, induksi: induksiFixture({ status: StatusInduksiUlang.DIAJUKAN }) });
 
-    await expect(
-      service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE, 8)),
-    ).rejects.toThrow('milik Anda sendiri');
+    await expect(service.setujuiJadwal(1, aktor(UserRole.SHE, 8))).rejects.toThrow('milik Anda sendiri');
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -221,18 +270,24 @@ describe('McuInduksiService — SHE yang juga karyawan', () => {
   });
 
   it('SHE tetap dapat memproses induksi karyawan lain', async () => {
-    const { service, update } = buatService({ karyawanAkun: { id: 99 } });
+    const { service, update } = buatService({ karyawanAkun: { id: 99 }, induksi: induksiFixture({ status: StatusInduksiUlang.DIAJUKAN }) });
 
-    await service.jadwalkan(1, { tanggalPelaksanaan: '2026-01-10' } as any, aktor(UserRole.SHE, 8));
+    await service.setujuiJadwal(1, aktor(UserRole.SHE, 8));
     expect(update).toHaveBeenCalled();
   });
 });
 
 describe('McuInduksiService.selesaikan', () => {
-  it('menolak role selain SHE', async () => {
+  it('menolak role selain SHE/HC', async () => {
     const { service } = buatService();
 
-    await expect(service.selesaikan(1, {} as any, aktor(UserRole.HC))).rejects.toThrow(ForbiddenException);
+    await expect(service.selesaikan(1, {} as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
+  });
+
+  it('menolak menyelesaikan sebelum bukti pelaksanaan diupload', async () => {
+    const { service } = buatService({ induksi: induksiFixture({ status: StatusInduksiUlang.TERJADWAL }) });
+
+    await expect(service.selesaikan(1, {}, aktor(UserRole.SHE))).rejects.toThrow('bukti pelaksanaan');
   });
 
   it('menolak menyelesaikan induksi yang sudah SELESAI', async () => {
@@ -337,7 +392,7 @@ describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => 
     await expect(service.daftarkanTambahan(dto as any, aktor(UserRole.HC))).rejects.toThrow('resign');
   });
 
-  it('berhasil -> tambahan, tanpa rekomendasi, langsung TERJADWAL', async () => {
+  it('berhasil -> tambahan, tanpa rekomendasi, menunggu persetujuan SHE', async () => {
     const { service, create } = buatService({ karyawan: karyawanSiti });
     await service.daftarkanTambahan(dto as any, aktor(UserRole.HC));
     expect(create).toHaveBeenCalledWith(
@@ -346,7 +401,7 @@ describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => 
           karyawanId: 7,
           tambahan: true,
           alasanTambahan: 'Setelah MCU Khusus',
-          status: StatusInduksiUlang.TERJADWAL,
+          status: StatusInduksiUlang.DIAJUKAN,
         }),
       }),
     );
@@ -354,7 +409,7 @@ describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => 
   });
 
   it('menyelesaikan induksi tambahan TIDAK mengubah masa berlaku MCU', async () => {
-    const tambahan = { ...induksiFixture({ status: StatusInduksiUlang.TERJADWAL }), tambahan: true, rekomendasiPemic: null };
+    const tambahan = { ...induksiFixture({ status: StatusInduksiUlang.MENUNGGU_VERIFIKASI }), tambahan: true, rekomendasiPemic: null };
     const { service, karyawanService, induksiUpdateDalamTx } = buatService({
       induksi: tambahan,
       induksiUpdateDalamTx: jest.fn(({ data }) => Promise.resolve({ ...tambahan, ...data })),

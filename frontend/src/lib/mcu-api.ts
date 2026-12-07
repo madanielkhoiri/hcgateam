@@ -41,7 +41,13 @@ export type StatusFollowUp =
   | 'TERLAKSANA'
   | 'TERLAMBAT_RESCHEDULE'
   | 'SELESAI';
-export type StatusInduksiUlang = 'MENUNGGU' | 'TERJADWAL' | 'SELESAI';
+export type StatusInduksiUlang =
+  | 'MENUNGGU'
+  | 'DIAJUKAN'
+  | 'DITOLAK'
+  | 'TERJADWAL'
+  | 'MENUNGGU_VERIFIKASI'
+  | 'SELESAI';
 export type TipePengunggah =
   | 'KARYAWAN'
   | 'KLINIK_TERKONEKSI'
@@ -194,6 +200,9 @@ export type Rekomendasi = {
   penyakit: string | null;
   filePdfRekomendasi: string | null;
   suratRujukanFu: string | null;
+  /** Opsional untuk FIT: Certificate of Fitness & Surat Keterangan. */
+  fileCof?: string | null;
+  fileSuk?: string | null;
   nomorSuratRujukan: string | null;
   siklusKe: number;
   tanggalSubmit: string;
@@ -227,6 +236,8 @@ export type RekomendasiSaya = {
     tanggalSubmit: string;
     diteruskanKeKaryawanAt: string | null;
     suratRujukanFu: string | null;
+    fileCof?: string | null;
+    fileSuk?: string | null;
     nomorSuratRujukan: string | null;
     followUp: {
       id: number;
@@ -294,6 +305,11 @@ export type InduksiUlang = {
   tanggalPelaksanaan: string | null;
   status: StatusInduksiUlang;
   catatan: string | null;
+  fileLampiran?: string | null;
+  fileBukti?: string | null;
+  buktiDiunggahAt?: string | null;
+  alasanTolak?: string | null;
+  jadwalDisetujuiAt?: string | null;
   karyawan: {
     id: number;
     nik: string;
@@ -588,6 +604,9 @@ export const LABEL_STATUS: Record<string, string> = {
   FOLLOW_UP: 'Follow Up',
   MENUNGGU_TANGGAL: 'Menunggu Tanggal',
   TERJADWAL: 'Terjadwal',
+  DIAJUKAN: 'Menunggu Persetujuan SHE',
+  DITOLAK: 'Ditolak SHE',
+  MENUNGGU_VERIFIKASI: 'Menunggu Verifikasi Bukti',
   // FU sudah dilaksanakan & hasilnya diupload; menunggu Dokter memutuskan FIT / FU lagi.
   TERLAKSANA: 'Menunggu Review Dokter',
   TERLAMBAT_RESCHEDULE: 'Terlambat - Jadwal Ulang',
@@ -632,10 +651,13 @@ export function nadaStatus(nilai: string | null | undefined): string {
     case 'TERLAMBAT_RESCHEDULE':
     case 'DIBATALKAN':
     case 'RESIGN':
+    case 'DITOLAK':
       return 'bahaya';
     case 'TERKUNCI':
     case 'MENUNGGU':
     case 'MENUNGGU_TANGGAL':
+    case 'DIAJUKAN':
+    case 'MENUNGGU_VERIFIKASI':
     case 'DIRUMAHKAN':
     case 'SAKIT':
       return 'peringatan';
@@ -695,7 +717,15 @@ export type LogAksesFileMcu = {
   userId: number;
   namaUser: string;
   roleUser: string;
-  jenisFile: 'HASIL_MCU' | 'HASIL_FU' | 'SURAT_RUJUKAN';
+  jenisFile:
+    | 'HASIL_MCU'
+    | 'HASIL_FU'
+    | 'SURAT_RUJUKAN'
+    | 'PDF_REKOMENDASI'
+    | 'COF'
+    | 'SUK'
+    | 'INDUKSI_LAMPIRAN'
+    | 'INDUKSI_BUKTI';
   refId: number;
   karyawanId: number | null;
   namaKaryawan: string | null;

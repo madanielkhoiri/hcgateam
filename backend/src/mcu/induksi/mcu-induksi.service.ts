@@ -1,13 +1,17 @@
 // ==================================================
 // FILE: backend/src/mcu/induksi/mcu-induksi.service.ts
-// FUNGSI: Pendaftaran & pelaksanaan induksi ulang setelah FIT
+// FUNGSI: Pengajuan, persetujuan & pelaksanaan induksi ulang setelah FIT
 // Referensi: Bagian 4.10 alur-workflow-mcu-periodik-v3.md
-// Alur: Rekom FIT -> Admin Dept daftar -> SHE jadwalkan & laksanakan
-//       -> set masa berlaku MCU baru.
+// Alur: Rekom FIT -> Admin Dept ajukan jadwal (+lampiran)
+//       -> SHE setujui / tolak (WA ke Admin Dept)
+//       -> Admin Dept upload bukti pelaksanaan
+//       -> SHE setujui (SELESAI, masa berlaku MCU baru) / tolak (upload ulang).
+// HC dapat bertindak sebagai cadangan di setiap langkah.
 // ==================================================
 
 import {
   BadRequestException,
+  Optional,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -25,22 +29,29 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
+import { McuFileService } from '../common/mcu-file.service';
+import { McuLogAksesService } from '../common/mcu-log-akses.service';
 import { formatTanggalIndonesia, hariIni, tanggalSaja } from '../mcu-date.util';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
-import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { McuNotifikasiService, TargetNotifikasi } from '../notifikasi/mcu-notifikasi.service';
 
 // ==================================================
 // DTO
 // ==================================================
 
 export class DaftarInduksiDto {
-  /** Tanggal pelaksanaan induksi ditentukan saat pendaftaran (SHE masih bisa mengubahnya). */
+  /** Tanggal pelaksanaan yang diajukan Admin Dept (disetujui/ditolak SHE). */
   @IsDateString()
   tanggalPelaksanaan: string;
 
   @IsOptional()
   @IsString()
   catatan?: string;
+
+  /** Lampiran pengajuan (opsional), path hasil upload /mcu/dokumen/induksi-ulang. */
+  @IsOptional()
+  @IsString()
+  fileLampiran?: string;
 }
 
 /** Induksi ulang tambahan tanpa MCU baru (Admin HC). */
@@ -60,11 +71,37 @@ export class DaftarInduksiTambahanDto {
   @IsOptional()
   @IsString()
   catatan?: string;
+
+  @IsOptional()
+  @IsString()
+  fileLampiran?: string;
 }
 
-export class JadwalkanInduksiDto {
+/** Ajukan ulang / ubah tanggal pengajuan (Admin Dept / HC). */
+export class AjukanUlangInduksiDto {
   @IsDateString()
   tanggalPelaksanaan: string;
+
+  @IsOptional()
+  @IsString()
+  catatan?: string;
+
+  @IsOptional()
+  @IsString()
+  fileLampiran?: string;
+}
+
+export class TolakInduksiDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Alasan penolakan wajib diisi' })
+  @MaxLength(500)
+  alasan: string;
+}
+
+export class UnggahBuktiInduksiDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Bukti pelaksanaan induksi wajib diupload' })
+  fileBukti: string;
 
   @IsOptional()
   @IsString()
@@ -113,6 +150,22 @@ const INDUKSI_INCLUDE = {
   she: { select: { id: true, name: true } },
 } satisfies Prisma.InduksiUlangInclude;
 
+type InduksiLengkap = Prisma.InduksiUlangGetPayload<{ include: typeof INDUKSI_INCLUDE }>;
+
+/** Status yang masih boleh diajukan ulang / diubah tanggalnya oleh Admin Dept. */
+const BOLEH_AJUKAN_ULANG: StatusInduksiUlang[] = [
+  StatusInduksiUlang.MENUNGGU,
+  StatusInduksiUlang.DIAJUKAN,
+  StatusInduksiUlang.DITOLAK,
+  StatusInduksiUlang.TERJADWAL,
+];
+
+/** Status pengajuan jadwal yang menunggu keputusan SHE. */
+const MENUNGGU_KEPUTUSAN_JADWAL: StatusInduksiUlang[] = [
+  StatusInduksiUlang.MENUNGGU,
+  StatusInduksiUlang.DIAJUKAN,
+];
+
 @Injectable()
 export class McuInduksiService {
   constructor(
@@ -120,6 +173,8 @@ export class McuInduksiService {
     private readonly akses: McuAksesService,
     private readonly karyawanService: McuKaryawanService,
     private readonly notifikasi: McuNotifikasiService,
+    @Optional() private readonly berkas?: McuFileService,
+    @Optional() private readonly logAkses?: McuLogAksesService,
   ) {}
 
   /**
@@ -213,7 +268,77 @@ export class McuInduksiService {
     });
   }
 
-  /** Admin Dept mendaftarkan induksi ulang, sistem meneruskan ke SHE. */
+  // ==================================================
+  // NOTIFIKASI
+  // ==================================================
+
+  private isi(induksi: { id: number }, judul: string, pesan: string) {
+    return {
+      tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
+      refTabel: 'induksi_ulang',
+      refId: induksi.id,
+      judul,
+      pesan,
+    };
+  }
+
+  /** SHE: in-app + WA (nomor karyawan atau nomor HP akun). */
+  private async kabariShe(induksi: { id: number }, judul: string, pesan: string) {
+    await this.notifikasi.kirimBanyak(
+      await this.notifikasi.untukPeran(UserRole.SHE, {
+        ...this.isi(induksi, judul, pesan),
+        waKeAkun: true,
+      }),
+    );
+  }
+
+  /** Admin Dept departemen terkait: in-app + WA ke nomor HP akunnya. */
+  private async kabariAdminDept(
+    induksi: InduksiLengkap,
+    judul: string,
+    pesan: string,
+    tambahan: TargetNotifikasi[] = [],
+  ) {
+    const target = [
+      ...(await this.notifikasi.penerimaAdminDept(induksi.departemen.namaDepartemen)),
+      ...tambahan,
+    ].filter((item) => item.penerimaId);
+
+    await this.notifikasi.kirimBanyak(
+      target.flatMap((item) =>
+        this.notifikasi.duaKanal({ ...this.isi(induksi, judul, pesan), waKeAkun: true, ...item }),
+      ),
+    );
+  }
+
+  private identitas(induksi: InduksiLengkap) {
+    return `${induksi.karyawan.nama} (NIK ${induksi.karyawan.nik}, ${induksi.departemen.namaDepartemen})`;
+  }
+
+  private tanggalValid(nilai: string | undefined) {
+    if (!nilai) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang wajib diisi');
+    }
+    const tanggal = tanggalSaja(nilai);
+    if (tanggal.getTime() < hariIni().getTime()) {
+      throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
+    }
+    return tanggal;
+  }
+
+  /** SHE/HC pemutus: SHE tidak boleh memutus induksinya sendiri. */
+  private async wajibPemutus(aktor: AktorMcu, induksi: { karyawanId: number }) {
+    this.akses.wajibPeran(aktor, UserRole.SHE, UserRole.HC);
+    if (!this.akses.punyaPeran(aktor, UserRole.HC)) {
+      await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
+    }
+  }
+
+  // ==================================================
+  // PENGAJUAN (Admin Dept / HC)
+  // ==================================================
+
+  /** Admin Dept mengajukan jadwal induksi ulang; menunggu persetujuan SHE. */
   async daftarkan(
     rekomendasiId: number,
     dto: DaftarInduksiDto,
@@ -253,54 +378,28 @@ export class McuInduksiService {
 
     await this.akses.wajibDepartemenSendiri(aktor, jadwal.departemenId);
 
-    if (!dto.tanggalPelaksanaan) {
-      throw new BadRequestException('Tanggal pelaksanaan induksi ulang wajib diisi');
-    }
-    const tanggalPelaksanaan = tanggalSaja(dto.tanggalPelaksanaan);
-    if (tanggalPelaksanaan.getTime() < hariIni().getTime()) {
-      throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
-    }
+    const tanggalPelaksanaan = this.tanggalValid(dto.tanggalPelaksanaan);
 
     const induksi = await this.prisma.induksiUlang.create({
       data: {
         karyawanId: jadwal.karyawanId,
         rekomendasiPemicId: rekomendasi.id,
         departemenId: jadwal.departemenId,
-        // Tanggal sudah ditentukan saat daftar -> langsung terjadwal.
-        // SHE tetap bisa mengubah jadwal lalu menyelesaikannya.
-        status: StatusInduksiUlang.TERJADWAL,
+        status: StatusInduksiUlang.DIAJUKAN,
         tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
+        fileLampiran: dto.fileLampiran || null,
       },
       include: INDUKSI_INCLUDE,
     });
 
-    const tanggalTeks = formatTanggalIndonesia(tanggalPelaksanaan);
-
-    await this.notifikasi.kirimBanyak([
-      ...(await this.notifikasi.untukPeran(UserRole.SHE, {
-        tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-        refTabel: 'induksi_ulang',
-        refId: induksi.id,
-        judul: `Pendaftaran induksi ulang: ${jadwal.karyawan.nama}`,
-        pesan:
-          `${jadwal.karyawan.nama} (NIK ${jadwal.karyawan.nik}, ` +
-          `${jadwal.departemen.namaDepartemen}) telah dinyatakan FIT dan ` +
-          `didaftarkan untuk induksi ulang K3 pada ${tanggalTeks}. ` +
-          'Mohon dilaksanakan (jadwal dapat diubah bila perlu).',
-      })),
-      ...(jadwal.karyawan.akunId
-        ? this.notifikasi.duaKanal({
-            tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-            refTabel: 'induksi_ulang',
-            refId: induksi.id,
-            judul: 'Jadwal induksi ulang K3',
-            pesan: `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`,
-            penerimaId: jadwal.karyawan.akunId,
-            penerimaEmail: jadwal.karyawan.email,
-          })
-        : []),
-    ]);
+    await this.kabariShe(
+      induksi,
+      `Pengajuan induksi ulang: ${induksi.karyawan.nama}`,
+      `${this.identitas(induksi)} telah dinyatakan FIT. Admin Dept mengajukan ` +
+        `induksi ulang K3 pada ${formatTanggalIndonesia(tanggalPelaksanaan)}. ` +
+        'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+    );
 
     return induksi;
   }
@@ -308,8 +407,8 @@ export class McuInduksiService {
   /**
    * Induksi ulang tambahan: tanpa MCU baru / rekomendasi FIT (mis. setelah
    * MCU Khusus, kembali dari cuti panjang, pindah area kerja). Hanya Admin HC
-   * & Admin Utama. Langsung terjadwal; saat selesai TIDAK mengubah masa
-   * berlaku MCU.
+   * & Admin Utama. Mengikuti alur persetujuan SHE yang sama; saat selesai
+   * TIDAK mengubah masa berlaku MCU.
    */
   async daftarkanTambahan(dto: DaftarInduksiTambahanDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
@@ -329,13 +428,7 @@ export class McuInduksiService {
     if (!alasan) {
       throw new BadRequestException('Alasan induksi ulang tambahan wajib diisi');
     }
-    if (!dto.tanggalPelaksanaan) {
-      throw new BadRequestException('Tanggal pelaksanaan induksi ulang wajib diisi');
-    }
-    const tanggalPelaksanaan = tanggalSaja(dto.tanggalPelaksanaan);
-    if (tanggalPelaksanaan.getTime() < hariIni().getTime()) {
-      throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
-    }
+    const tanggalPelaksanaan = this.tanggalValid(dto.tanggalPelaksanaan);
 
     const berjalan = await this.prisma.induksiUlang.findFirst({
       where: { karyawanId: karyawan.id, status: { not: StatusInduksiUlang.SELESAI } },
@@ -353,39 +446,229 @@ export class McuInduksiService {
         departemenId: karyawan.departemenId,
         tambahan: true,
         alasanTambahan: alasan,
-        status: StatusInduksiUlang.TERJADWAL,
+        status: StatusInduksiUlang.DIAJUKAN,
         tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
+        fileLampiran: dto.fileLampiran || null,
       },
       include: INDUKSI_INCLUDE,
     });
 
-    const tanggalTeks = formatTanggalIndonesia(tanggalPelaksanaan);
-
-    await this.notifikasi.kirimBanyak([
-      ...(await this.notifikasi.untukPeran(UserRole.SHE, {
-        tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-        refTabel: 'induksi_ulang',
-        refId: induksi.id,
-        judul: `Induksi ulang tambahan: ${karyawan.nama}`,
-        pesan:
-          `${karyawan.nama} (NIK ${karyawan.nik}, ${karyawan.departemen.namaDepartemen}) ` +
-          `didaftarkan induksi ulang K3 tambahan pada ${tanggalTeks}. Alasan: ${alasan}.`,
-      })),
-      ...(karyawan.akunId
-        ? this.notifikasi.duaKanal({
-            tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-            refTabel: 'induksi_ulang',
-            refId: induksi.id,
-            judul: 'Jadwal induksi ulang K3',
-            pesan: `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`,
-            penerimaId: karyawan.akunId,
-            penerimaEmail: karyawan.email,
-          })
-        : []),
-    ]);
+    await this.kabariShe(
+      induksi,
+      `Pengajuan induksi ulang tambahan: ${karyawan.nama}`,
+      `${this.identitas(induksi)} diajukan induksi ulang K3 tambahan pada ` +
+        `${formatTanggalIndonesia(tanggalPelaksanaan)}. Alasan: ${alasan}. ` +
+        'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+    );
 
     return induksi;
+  }
+
+  /**
+   * Admin Dept/HC mengajukan ulang tanggal (setelah ditolak SHE, atau ingin
+   * mengubah tanggal yang sudah disetujui). Status kembali DIAJUKAN.
+   */
+  async ajukanUlang(id: number, dto: AjukanUlangInduksiDto, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+    const induksi = await this.detail(id);
+    await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+
+    if (!BOLEH_AJUKAN_ULANG.includes(induksi.status)) {
+      throw new BadRequestException(
+        induksi.status === StatusInduksiUlang.SELESAI
+          ? 'Induksi ulang sudah selesai'
+          : 'Bukti pelaksanaan sedang diverifikasi SHE, jadwal tidak dapat diubah',
+      );
+    }
+
+    const tanggalPelaksanaan = this.tanggalValid(dto.tanggalPelaksanaan);
+    const lampiranBaru = dto.fileLampiran || null;
+
+    const diperbarui = await this.prisma.induksiUlang.update({
+      where: { id },
+      data: {
+        status: StatusInduksiUlang.DIAJUKAN,
+        tanggalPelaksanaan,
+        alasanTolak: null,
+        jadwalDisetujuiAt: null,
+        ...(lampiranBaru ? { fileLampiran: lampiranBaru } : {}),
+        ...(dto.catatan !== undefined ? { catatan: dto.catatan?.trim() || null } : {}),
+      },
+      include: INDUKSI_INCLUDE,
+    });
+
+    if (lampiranBaru && induksi.fileLampiran && induksi.fileLampiran !== lampiranBaru) {
+      this.berkas?.hapus(induksi.fileLampiran);
+    }
+
+    await this.kabariShe(
+      diperbarui,
+      `Pengajuan ulang induksi ulang: ${diperbarui.karyawan.nama}`,
+      `${this.identitas(diperbarui)} diajukan ulang induksi ulang K3 pada ` +
+        `${formatTanggalIndonesia(tanggalPelaksanaan)}. ` +
+        'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+    );
+
+    return diperbarui;
+  }
+
+  // ==================================================
+  // KEPUTUSAN JADWAL (SHE)
+  // ==================================================
+
+  /** SHE menyetujui jadwal yang diajukan -> TERJADWAL. */
+  async setujuiJadwal(id: number, aktor: AktorMcu) {
+    const induksi = await this.detail(id);
+    await this.wajibPemutus(aktor, induksi);
+
+    if (!MENUNGGU_KEPUTUSAN_JADWAL.includes(induksi.status)) {
+      throw new BadRequestException('Induksi ulang ini tidak sedang menunggu persetujuan jadwal');
+    }
+    if (!induksi.tanggalPelaksanaan) {
+      throw new BadRequestException('Tanggal pelaksanaan belum diajukan');
+    }
+
+    const diperbarui = await this.prisma.induksiUlang.update({
+      where: { id },
+      data: {
+        status: StatusInduksiUlang.TERJADWAL,
+        sheId: aktor.id,
+        jadwalDisetujuiAt: new Date(),
+        alasanTolak: null,
+      },
+      include: INDUKSI_INCLUDE,
+    });
+
+    const tanggalTeks = formatTanggalIndonesia(diperbarui.tanggalPelaksanaan);
+
+    await this.kabariAdminDept(
+      diperbarui,
+      `Jadwal induksi ulang disetujui: ${diperbarui.karyawan.nama}`,
+      `Jadwal induksi ulang K3 ${this.identitas(diperbarui)} pada ${tanggalTeks} ` +
+        'DISETUJUI SHE. Setelah dilaksanakan, upload bukti pelaksanaan di menu Induksi Ulang.',
+    );
+
+    if (diperbarui.karyawan.akunId) {
+      await this.notifikasi.kirimBanyak(
+        this.notifikasi.duaKanal({
+          ...this.isi(diperbarui, 'Jadwal induksi ulang K3', `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`),
+          penerimaId: diperbarui.karyawan.akunId,
+          penerimaEmail: diperbarui.karyawan.email,
+        }),
+      );
+    }
+
+    return diperbarui;
+  }
+
+  /** SHE menolak jadwal yang diajukan -> DITOLAK; Admin Dept mengajukan ulang. */
+  async tolakJadwal(id: number, dto: TolakInduksiDto, aktor: AktorMcu) {
+    const induksi = await this.detail(id);
+    await this.wajibPemutus(aktor, induksi);
+
+    if (!MENUNGGU_KEPUTUSAN_JADWAL.includes(induksi.status)) {
+      throw new BadRequestException('Induksi ulang ini tidak sedang menunggu persetujuan jadwal');
+    }
+    const alasan = dto.alasan?.trim();
+    if (!alasan) {
+      throw new BadRequestException('Alasan penolakan wajib diisi');
+    }
+
+    const diperbarui = await this.prisma.induksiUlang.update({
+      where: { id },
+      data: { status: StatusInduksiUlang.DITOLAK, sheId: aktor.id, alasanTolak: alasan },
+      include: INDUKSI_INCLUDE,
+    });
+
+    await this.kabariAdminDept(
+      diperbarui,
+      `Jadwal induksi ulang DITOLAK: ${diperbarui.karyawan.nama}`,
+      `Pengajuan induksi ulang K3 ${this.identitas(diperbarui)} pada ` +
+        `${formatTanggalIndonesia(diperbarui.tanggalPelaksanaan)} ditolak SHE. ` +
+        `Alasan: ${alasan}. Silakan ajukan ulang tanggal di menu Induksi Ulang.`,
+    );
+
+    return diperbarui;
+  }
+
+  // ==================================================
+  // BUKTI PELAKSANAAN
+  // ==================================================
+
+  /** Admin Dept/HC upload bukti pelaksanaan -> menunggu verifikasi SHE. */
+  async unggahBukti(id: number, dto: UnggahBuktiInduksiDto, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+    const induksi = await this.detail(id);
+    await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+
+    if (induksi.status !== StatusInduksiUlang.TERJADWAL) {
+      throw new BadRequestException(
+        'Bukti hanya dapat diupload untuk induksi ulang yang jadwalnya sudah disetujui SHE',
+      );
+    }
+    if (induksi.tanggalPelaksanaan && induksi.tanggalPelaksanaan.getTime() > hariIni().getTime()) {
+      throw new BadRequestException(
+        `Induksi ulang baru dilaksanakan ${formatTanggalIndonesia(induksi.tanggalPelaksanaan)}. Upload bukti setelah pelaksanaan.`,
+      );
+    }
+    if (!dto.fileBukti) {
+      throw new BadRequestException('Bukti pelaksanaan induksi wajib diupload');
+    }
+
+    const diperbarui = await this.prisma.induksiUlang.update({
+      where: { id },
+      data: {
+        status: StatusInduksiUlang.MENUNGGU_VERIFIKASI,
+        fileBukti: dto.fileBukti,
+        buktiDiunggahAt: new Date(),
+        alasanTolak: null,
+        ...(dto.catatan !== undefined ? { catatan: dto.catatan?.trim() || null } : {}),
+      },
+      include: INDUKSI_INCLUDE,
+    });
+
+    if (induksi.fileBukti && induksi.fileBukti !== dto.fileBukti) {
+      this.berkas?.hapus(induksi.fileBukti);
+    }
+
+    await this.kabariShe(
+      diperbarui,
+      `Bukti induksi ulang masuk: ${diperbarui.karyawan.nama}`,
+      `Admin Dept telah mengupload bukti pelaksanaan induksi ulang K3 ${this.identitas(diperbarui)}. ` +
+        'Mohon verifikasi (setujui/tolak) di menu Induksi Ulang.',
+    );
+
+    return diperbarui;
+  }
+
+  /** SHE menolak bukti -> kembali TERJADWAL; Admin Dept upload ulang. */
+  async tolakBukti(id: number, dto: TolakInduksiDto, aktor: AktorMcu) {
+    const induksi = await this.detail(id);
+    await this.wajibPemutus(aktor, induksi);
+
+    if (induksi.status !== StatusInduksiUlang.MENUNGGU_VERIFIKASI) {
+      throw new BadRequestException('Induksi ulang ini tidak sedang menunggu verifikasi bukti');
+    }
+    const alasan = dto.alasan?.trim();
+    if (!alasan) {
+      throw new BadRequestException('Alasan penolakan wajib diisi');
+    }
+
+    const diperbarui = await this.prisma.induksiUlang.update({
+      where: { id },
+      data: { status: StatusInduksiUlang.TERJADWAL, sheId: aktor.id, alasanTolak: alasan },
+      include: INDUKSI_INCLUDE,
+    });
+
+    await this.kabariAdminDept(
+      diperbarui,
+      `Bukti induksi ulang DITOLAK: ${diperbarui.karyawan.nama}`,
+      `Bukti pelaksanaan induksi ulang K3 ${this.identitas(diperbarui)} ditolak SHE. ` +
+        `Alasan: ${alasan}. Silakan upload ulang bukti di menu Induksi Ulang.`,
+    );
+
+    return diperbarui;
   }
 
   /**
@@ -409,72 +692,51 @@ export class McuInduksiService {
     }
 
     await this.prisma.induksiUlang.delete({ where: { id } });
+    this.berkas?.hapus(induksi.fileLampiran);
+    this.berkas?.hapus(induksi.fileBukti);
     return { message: 'Pendaftaran induksi ulang berhasil dihapus' };
   }
 
-  /** SHE menjadwalkan pelaksanaan induksi ulang. */
-  async jadwalkan(id: number, dto: JadwalkanInduksiDto, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.SHE);
+  /** Buka lampiran pengajuan / bukti pelaksanaan (petugas sesuai lingkup). */
+  async pathBerkas(id: number, jenis: string, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+    if (jenis !== 'lampiran' && jenis !== 'bukti') {
+      throw new NotFoundException('Jenis berkas tidak dikenal');
+    }
+    const induksi = await this.detailUntuk(id, aktor);
+    const path = jenis === 'lampiran' ? induksi.fileLampiran : induksi.fileBukti;
+    if (!path || !this.berkas) {
+      throw new NotFoundException(
+        jenis === 'lampiran' ? 'Pengajuan ini tidak memiliki lampiran' : 'Bukti pelaksanaan belum diupload',
+      );
+    }
 
+    await this.logAkses?.catat(
+      aktor,
+      jenis === 'lampiran' ? 'INDUKSI_LAMPIRAN' : 'INDUKSI_BUKTI',
+      id,
+      induksi.karyawan,
+    );
+
+    return this.berkas.resolveAbsolut(path);
+  }
+
+  /**
+   * SHE menyetujui bukti pelaksanaan -> SELESAI. Di titik ini masa berlaku
+   * MCU baru ditetapkan dan pemicu siklus berikutnya (H-3 bulan) dihitung
+   * ulang. Karyawan dirumahkan yang lolos FIT MCU (tahap 2) diaktifkan kembali.
+   */
+  async selesaikan(id: number, dto: SelesaikanInduksiDto, aktor: AktorMcu) {
     const induksi = await this.detail(id);
-    await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
+    await this.wajibPemutus(aktor, induksi);
 
     if (induksi.status === StatusInduksiUlang.SELESAI) {
       throw new BadRequestException('Induksi ulang sudah selesai');
     }
-
-    const diperbarui = await this.prisma.induksiUlang.update({
-      where: { id },
-      data: {
-        tanggalPelaksanaan: tanggalSaja(dto.tanggalPelaksanaan),
-        status: StatusInduksiUlang.TERJADWAL,
-        sheId: aktor.id,
-        ...(dto.catatan !== undefined
-          ? { catatan: dto.catatan?.trim() || null }
-          : {}),
-      },
-      include: INDUKSI_INCLUDE,
-    });
-
-    const target = [
-      {
-        penerimaId: diperbarui.karyawan.akunId,
-        penerimaEmail: diperbarui.karyawan.email,
-      },
-      ...(await this.notifikasi.penerimaAdminDept(diperbarui.departemen.namaDepartemen)),
-    ].filter((item) => item.penerimaId);
-
-    await this.notifikasi.kirimBanyak(
-      target.flatMap((item) =>
-        this.notifikasi.duaKanal({
-          tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-          refTabel: 'induksi_ulang',
-          refId: diperbarui.id,
-          judul: 'Jadwal induksi ulang K3',
-          pesan:
-            'Induksi ulang K3 dijadwalkan pada ' +
-            `${formatTanggalIndonesia(diperbarui.tanggalPelaksanaan)}.`,
-          ...item,
-        }),
-      ),
-    );
-
-    return diperbarui;
-  }
-
-  /**
-   * SHE menutup induksi ulang. Di titik ini masa berlaku MCU baru
-   * ditetapkan dan pemicu siklus berikutnya (H-3 bulan) dihitung ulang.
-   * Karyawan dirumahkan yang lolos FIT MCU (tahap 2) diaktifkan kembali.
-   */
-  async selesaikan(id: number, dto: SelesaikanInduksiDto, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.SHE);
-
-    const induksi = await this.detail(id);
-    await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
-
-    if (induksi.status === StatusInduksiUlang.SELESAI) {
-      throw new BadRequestException('Induksi ulang sudah selesai');
+    if (induksi.status !== StatusInduksiUlang.MENUNGGU_VERIFIKASI) {
+      throw new BadRequestException(
+        'Induksi ulang hanya dapat diselesaikan setelah Admin Dept mengupload bukti pelaksanaan',
+      );
     }
 
     // Induksi tambahan tidak punya MCU pemicu -> masa berlaku MCU tetap.
@@ -486,7 +748,8 @@ export class McuInduksiService {
         data: {
           status: StatusInduksiUlang.SELESAI,
           selesaiAt: new Date(),
-          sheId: induksi.sheId ?? aktor.id,
+          sheId: aktor.id,
+          alasanTolak: null,
           ...(dto.catatan !== undefined
             ? { catatan: dto.catatan?.trim() || null }
             : {}),
@@ -522,30 +785,23 @@ export class McuInduksiService {
     const berlakuSampai = formatTanggalIndonesia(masaBerlaku?.tanggalMcuExpired ?? null);
     const mcuBerikutnya = formatTanggalIndonesia(masaBerlaku?.tanggalMcuBerikutnya ?? null);
 
-    const target = [
-      {
-        penerimaId: diperbarui.karyawan.akunId,
-        penerimaEmail: diperbarui.karyawan.email,
-      },
+    const pesan = diperbarui.tambahan
+      ? 'Induksi ulang K3 tambahan telah dilaksanakan dan diverifikasi SHE. Masa berlaku MCU tidak berubah.'
+      : 'Induksi ulang K3 telah dilaksanakan dan diverifikasi SHE. MCU berlaku sampai ' +
+        `${berlakuSampai}; MCU periodik berikutnya mulai dijadwalkan ` +
+        `${mcuBerikutnya} (pengingat otomatis dikirim pada tanggal tersebut).`;
+    const judul = `Induksi ulang selesai: ${diperbarui.karyawan.nama}`;
+
+    // Admin Dept: in-app + WA ke nomor akun. Karyawan & HC: in-app (+ WA karyawan).
+    await this.kabariAdminDept(diperbarui, judul, pesan);
+
+    const lain = [
+      { penerimaId: diperbarui.karyawan.akunId, penerimaEmail: diperbarui.karyawan.email },
       ...(await this.notifikasi.penerimaPeran(UserRole.HC)),
-      ...(await this.notifikasi.penerimaAdminDept(diperbarui.departemen.namaDepartemen)),
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
-      target.flatMap((item) =>
-        this.notifikasi.duaKanal({
-          tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
-          refTabel: 'induksi_ulang',
-          refId: diperbarui.id,
-          judul: `Induksi ulang selesai: ${diperbarui.karyawan.nama}`,
-          pesan: diperbarui.tambahan
-            ? 'Induksi ulang K3 tambahan telah dilaksanakan. Masa berlaku MCU tidak berubah.'
-            : 'Induksi ulang K3 telah dilaksanakan. MCU berlaku sampai ' +
-              `${berlakuSampai}; MCU periodik berikutnya mulai dijadwalkan ` +
-              `${mcuBerikutnya} (pengingat otomatis dikirim pada tanggal tersebut).`,
-          ...item,
-        }),
-      ),
+      lain.flatMap((item) => this.notifikasi.duaKanal({ ...this.isi(diperbarui, judul, pesan), ...item })),
     );
 
     return diperbarui;

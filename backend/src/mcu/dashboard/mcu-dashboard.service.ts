@@ -132,7 +132,8 @@ export class McuDashboardService {
       }),
       this.prisma.induksiUlang.findMany({
         where: {
-          status: StatusInduksiUlang.MENUNGGU,
+          // Pengajuan yang belum diputuskan SHE / ditolak dan belum diajukan ulang.
+          status: { in: [StatusInduksiUlang.MENUNGGU, StatusInduksiUlang.DIAJUKAN, StatusInduksiUlang.DITOLAK] },
           tanggalDaftar: { lt: sebelum(BATAS_MACET_HARI.jadwalInduksi) },
         },
         select: { tanggalDaftar: true, karyawan: karyawanSelect, departemen: deptSelect },
@@ -184,8 +185,8 @@ export class McuDashboardService {
       })),
       ...induksi.map((item) => ({
         jenis: 'JADWAL_INDUKSI' as const,
-        tahap: 'Induksi ulang belum dijadwalkan',
-        pihak: 'SHE',
+        tahap: 'Pengajuan induksi ulang belum disetujui / diajukan ulang',
+        pihak: 'SHE / Admin Dept',
         karyawan: item.karyawan,
         departemen: item.departemen.namaDepartemen,
         sejak: item.tanggalDaftar,
@@ -446,10 +447,10 @@ export class McuDashboardService {
         },
       }),
       this.prisma.induksiUlang.count({
-        where: { status: StatusInduksiUlang.MENUNGGU },
+        where: { status: { in: [StatusInduksiUlang.MENUNGGU, StatusInduksiUlang.DIAJUKAN, StatusInduksiUlang.DITOLAK] } },
       }),
       this.prisma.induksiUlang.count({
-        where: { status: StatusInduksiUlang.TERJADWAL },
+        where: { status: { in: [StatusInduksiUlang.TERJADWAL, StatusInduksiUlang.MENUNGGU_VERIFIKASI] } },
       }),
       this.prisma.karyawan.count({
         where: { statusKerja: StatusKerja.DIRUMAHKAN },

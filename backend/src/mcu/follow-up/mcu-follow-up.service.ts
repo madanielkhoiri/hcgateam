@@ -484,6 +484,10 @@ export class McuFollowUpService {
       return dibuat;
     });
 
+    // Dokter juga menerima WA ke nomor HP akunnya.
+    const dokter = new Set(
+      (await this.notifikasi.penerimaPeran(UserRole.DOKTER)).map((item) => item.penerimaId),
+    );
     const target = [
       ...(await this.notifikasi.penerimaPeran(UserRole.HC)),
       ...(await this.notifikasi.penerimaPeran(UserRole.DOKTER)),
@@ -500,6 +504,7 @@ export class McuFollowUpService {
           pesan:
             `Hasil Follow Up siklus ke-${followUp.siklusKe} atas nama ` +
             `${followUp.karyawan.nama} menunggu review ulang Dokter.`,
+          waKeAkun: dokter.has(item.penerimaId),
           ...item,
         }),
       ),

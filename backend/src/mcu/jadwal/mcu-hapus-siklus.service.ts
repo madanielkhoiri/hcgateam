@@ -59,7 +59,7 @@ export class McuHapusSiklusService {
           include: {
             rekomendasi: {
               include: {
-                induksiUlang: { select: { id: true, status: true } },
+                induksiUlang: { select: { id: true, status: true, fileLampiran: true, fileBukti: true } },
                 followUp: { include: { hasilFollowUp: { select: { fileHasilFu: true } } } },
               },
             },
@@ -82,6 +82,10 @@ export class McuHapusSiklusService {
       ...rekomendasi.flatMap((item) => [
         item.filePdfRekomendasi,
         item.suratRujukanFu,
+        item.fileCof,
+        item.fileSuk,
+        item.induksiUlang?.fileLampiran,
+        item.induksiUlang?.fileBukti,
         ...(item.followUp?.hasilFollowUp.map((hasil) => hasil.fileHasilFu) ?? []),
       ]),
     ];

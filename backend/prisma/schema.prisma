@@ -1427,7 +1427,13 @@ enum TipePengunggah {
 
 enum StatusInduksiUlang {
   MENUNGGU
+  /// Admin Dept mengajukan tanggal, menunggu persetujuan SHE.
+  DIAJUKAN
+  /// Pengajuan jadwal ditolak SHE; Admin Dept mengajukan ulang.
+  DITOLAK
   TERJADWAL
+  /// Bukti pelaksanaan sudah diupload Admin Dept, menunggu verifikasi SHE.
+  MENUNGGU_VERIFIKASI
   SELESAI
 }
 
@@ -1665,6 +1671,9 @@ model RekomendasiMcu {
   penyakit               String?           @db.Text
   filePdfRekomendasi     String?           @map("file_pdf_rekomendasi")
   suratRujukanFu         String?           @map("surat_rujukan_fu")
+  /// Opsional untuk FIT (diupload Dokter): Certificate of Fitness & Surat Keterangan.
+  fileCof                String?           @map("file_cof")
+  fileSuk                String?           @map("file_suk")
   nomorSuratRujukan      String?           @unique @map("nomor_surat_rujukan")
   siklusKe               Int               @default(1) @map("siklus_ke")
   tanggalSubmit          DateTime          @default(now()) @map("tanggal_submit")
@@ -1772,6 +1781,14 @@ model InduksiUlang {
   status             StatusInduksiUlang @default(MENUNGGU)
   sheId              Int?               @map("she_id")
   catatan            String?            @db.Text
+  /// Lampiran pengajuan dari Admin Dept (opsional).
+  fileLampiran       String?            @map("file_lampiran")
+  /// Bukti pelaksanaan induksi (absensi/foto) dari Admin Dept.
+  fileBukti          String?            @map("file_bukti")
+  buktiDiunggahAt    DateTime?          @map("bukti_diunggah_at")
+  /// Alasan penolakan terakhir dari SHE (jadwal atau bukti).
+  alasanTolak        String?            @map("alasan_tolak") @db.Text
+  jadwalDisetujuiAt  DateTime?          @map("jadwal_disetujui_at")
   selesaiAt          DateTime?          @map("selesai_at")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")

@@ -91,3 +91,34 @@ describe('McuNotifikasiService.tandaiDibaca', () => {
     expect(hasil).toEqual({ diperbarui: 1 });
   });
 });
+
+describe('McuNotifikasiService.kirimBanyak - WA ke nomor HP akun', () => {
+  function siapkan(karyawan: unknown, akun: unknown) {
+    const prisma = {
+      logNotifikasiMcu: { create: jest.fn().mockResolvedValue({}) },
+      karyawan: { findFirst: jest.fn().mockResolvedValue(karyawan) },
+      user: { findUnique: jest.fn().mockResolvedValue(akun) },
+    } as unknown as PrismaService;
+    const whatsapp = { aktif: true, kirim: jest.fn().mockResolvedValue(undefined) };
+    const service = new McuNotifikasiService(prisma, undefined, whatsapp as never);
+    return { service, whatsapp };
+  }
+
+  it('waKeAkun: akun tanpa data karyawan (Dokter/Klinik/Admin Dept) dikirimi WA ke nomor akun', async () => {
+    const { service, whatsapp } = siapkan(null, { name: 'Dokter A', phoneNumber: '0812', isActive: true });
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true }]);
+    expect(whatsapp.kirim).toHaveBeenCalledWith('0812', expect.stringContaining('Dokter A'), undefined, 'HC');
+  });
+
+  it('tanpa waKeAkun, akun tanpa data karyawan tidak dikirimi WA', async () => {
+    const { service, whatsapp } = siapkan(null, { name: 'Dokter A', phoneNumber: '0812', isActive: true });
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5 }]);
+    expect(whatsapp.kirim).not.toHaveBeenCalled();
+  });
+
+  it('nomor WA karyawan tetap diutamakan', async () => {
+    const { service, whatsapp } = siapkan({ nama: 'Budi', noTelepon: '0899' }, { name: 'x', phoneNumber: '0812', isActive: true });
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true }]);
+    expect(whatsapp.kirim).toHaveBeenCalledWith('0899', expect.any(String), undefined, 'HC');
+  });
+});
