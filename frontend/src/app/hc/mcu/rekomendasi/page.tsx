@@ -28,6 +28,7 @@ import {
   Panel,
   Pesan,
   NamaRiwayat,
+  UmurAntrean,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -651,30 +652,31 @@ function RekomendasiAdminPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
-                  <th>Departemen</th>
                   <th>Tanggal MCU</th>
-                  <th>Upload Hasil</th>
+                  <th>Upload hasil</th>
                   <th>Status</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
 
               <tbody>
-                {antrean.map((item) => (
+                {[...antrean].sort((a, b) => a.tanggalUpload.localeCompare(b.tanggalUpload)).map((item) => (
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
                         <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
-                        <span>{item.jadwalMcu.karyawan.nik}</span>
+                        <span>{item.jadwalMcu.karyawan.nik} · {item.jadwalMcu.departemen.namaDepartemen}</span>
                       </div>
                     </td>
 
-                    <td>{item.jadwalMcu.departemen.namaDepartemen}</td>
                     <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
                     <td>{formatWaktu(item.tanggalUpload)}</td>
 
                     <td>
-                      <BadgeStatus nilai={item.statusReview} />
+                      <div className={styles.tableNama}>
+                        <BadgeStatus nilai={item.statusReview} />
+                        <UmurAntrean sejak={item.tanggalUpload} />
+                      </div>
                     </td>
 
                     <td>
@@ -725,14 +727,14 @@ function RekomendasiAdminPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Siklus FU</th>
-                  <th>Submit Hasil</th>
-                  <th>Catatan Sebelumnya</th>
+                  <th>Submit hasil</th>
+                  <th>Catatan sebelumnya</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
 
               <tbody>
-                {antreanFu.map((item) => (
+                {[...antreanFu].sort((a, b) => a.tanggalSubmit.localeCompare(b.tanggalSubmit)).map((item) => (
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
@@ -742,13 +744,18 @@ function RekomendasiAdminPage() {
                     </td>
 
                     <td>Siklus ke-{item.followUp.siklusKe}</td>
-                    <td>{formatWaktu(item.tanggalSubmit)}</td>
+                    <td>
+                      <div className={styles.tableNama}>
+                        <span style={{ color: '#1d2734', fontSize: 13 }}>{formatWaktu(item.tanggalSubmit)}</span>
+                        <UmurAntrean sejak={item.tanggalSubmit} />
+                      </div>
+                    </td>
 
                     <td
                       style={{
                         maxWidth: 280,
                         whiteSpace: 'normal',
-                        color: '#6d7f99',
+                        color: '#4a5768',
                       }}
                     >
                       {item.followUp.rekomendasi.catatanMedisTerbatas ?? '-'}
@@ -981,13 +988,13 @@ function RekomendasiAdminPage() {
                             </button>
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                               onClick={() => void hapusRekomendasi(item)}
                               disabled={proses}
                               title="Hapus rekomendasi yang salah (mis. salah pilih FIT/Follow Up)"
+                              aria-label="Hapus"
                             >
-                              <Trash2 size={12} />
-                              Hapus
+                              <Trash2 size={14} />
                             </button>
                           </>
                         ) : null}

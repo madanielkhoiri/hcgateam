@@ -8,7 +8,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Download, FolderOpen } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileText, FolderOpen } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BadgeStatus, Kosong, Memuat, Panel, Pesan, PilihCari } from '@/components/mcu/mcu-ui';
 import {
@@ -128,57 +128,44 @@ function hariRentang(mulai: string | null, sampai: string | null) {
   return Math.round((new Date(sampai).getTime() - new Date(mulai).getTime()) / 86_400_000) + 1;
 }
 
-/** Satu langkah pada garis waktu siklus. */
-function Langkah({
-  judul,
-  status,
-  teksStatus,
-  children,
-  aksi,
-  tingkat = 0,
-}: {
+// ==================================================
+// MODEL TAMPILAN: setiap siklus diratakan menjadi daftar langkah bernomor
+// ==================================================
+
+/** selesai = hijau, jalan = sedang menunggu tindakan, belum = tahap mendatang. */
+type Keadaan = 'selesai' | 'jalan' | 'belum' | 'gagal';
+
+type Berkas = { label: string; path: string; judul: string; tanggal: string | null };
+
+type LangkahData = {
+  kunci: string;
   judul: string;
-  status?: string | null;
+  keadaan: Keadaan;
+  status: string;
   teksStatus?: string;
-  children?: ReactNode;
-  aksi?: ReactNode;
-  tingkat?: number;
-}) {
-  return (
-    <div
-      style={{
-        position: 'relative',
-        marginLeft: tingkat * 22,
-        padding: '10px 12px 10px 18px',
-        borderLeft: '3px solid #c9d4e3',
-        marginBottom: 6,
-        background: tingkat ? 'rgba(255,255,255,.35)' : 'transparent',
-        borderRadius: '0 8px 8px 0',
-      }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          left: -7,
-          top: 14,
-          width: 11,
-          height: 11,
-          borderRadius: '50%',
-          background: '#1d3456',
-          border: '2px solid #eef2f7',
-        }}
-      />
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <strong style={{ fontSize: 13 }}>{judul}</strong>
-        {status ? <BadgeStatus nilai={status} teks={teksStatus} /> : null}
-        {aksi ? <div className={styles.rowAksi} style={{ marginLeft: 'auto' }}>{aksi}</div> : null}
-      </div>
-      {children ? (
-        <div style={{ marginTop: 4, fontSize: 12, lineHeight: 1.55, color: '#4a5768' }}>{children}</div>
-      ) : null}
-    </div>
-  );
+  tanggal: string | null;
+  isi?: ReactNode;
+  oleh?: string;
+  berkas: Berkas[];
+  /** Kalimat "yang perlu dilakukan" bila langkah ini sedang berjalan. */
+  todo?: string;
+};
+
+function inisial(nama: string) {
+  return nama
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((kata) => kata[0]?.toUpperCase() ?? '')
+    .join('');
 }
+
+const WARNA_BULAT: Record<Keadaan, { background: string; color: string }> = {
+  selesai: { background: '#0f8f5f', color: '#ffffff' },
+  jalan: { background: '#b45309', color: '#ffffff' },
+  belum: { background: '#cdd6e0', color: '#3b4858' },
+  gagal: { background: '#b42318', color: '#ffffff' },
+};
 
 export default function RiwayatKaryawanPage() {
   const { punyaPeran } = useMcu();
@@ -191,6 +178,8 @@ export default function RiwayatKaryawanPage() {
   const [data, setData] = useState<Riwayat | null>(null);
   const [memuat, setMemuat] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
+  /** Siklus yang dibuka; null = bawaan (hanya siklus terbaru). */
+  const [terbuka, setTerbuka] = useState<Set<number> | null>(null);
 
   // Karyawan dari URL (?karyawan=ID) - tautan dari halaman lain.
   useEffect(() => {
@@ -210,6 +199,7 @@ export default function RiwayatKaryawanPage() {
     let aktif = true;
     setMemuat(true);
     setGalat(null);
+    setTerbuka(null);
     window.history.replaceState(null, '', `/hc/mcu/riwayat?karyawan=${karyawanId}`);
     mcuApi
       .ambil<Riwayat>(`/riwayat/karyawan/${karyawanId}`)
@@ -239,39 +229,286 @@ export default function RiwayatKaryawanPage() {
     }
   }
 
-  const tombol = (label: string, path: string, judul: string) => (
+  function langkahInduksi(induksi: InduksiRiwayat, judul: string): LangkahData {
+    const selesai = induksi.status === 'SELESAI';
+    const berkas: Berkas[] = [];
+    if (bolehFileInduksi && induksi.fileLampiran) {
+      berkas.push({ label: 'Lampiran Pengajuan', path: `/induksi-ulang/${induksi.id}/berkas/lampiran`, judul: 'Lampiran Induksi', tanggal: induksi.tanggalDaftar });
+    }
+    if (bolehFileInduksi && induksi.fileBukti) {
+      berkas.push({ label: 'Bukti Induksi', path: `/induksi-ulang/${induksi.id}/berkas/bukti`, judul: 'Bukti Induksi', tanggal: induksi.buktiDiunggahAt });
+    }
+    return {
+      kunci: `induksi-${induksi.id}`,
+      judul,
+      keadaan: selesai ? 'selesai' : 'jalan',
+      status: induksi.status,
+      tanggal: induksi.selesaiAt ?? induksi.tanggalPelaksanaan ?? induksi.tanggalDaftar,
+      isi: (
+        <>
+          Pelaksanaan {formatTanggal(induksi.tanggalPelaksanaan)}
+          {induksi.alasanTambahan ? <div>Alasan: {induksi.alasanTambahan}</div> : null}
+          {induksi.alasanTolak ? <div style={{ color: '#b42318' }}>Ditolak SHE: {induksi.alasanTolak}</div> : null}
+          {induksi.selesaiAt ? <div>Selesai {formatWaktu(induksi.selesaiAt)}, masa berlaku MCU diperbarui.</div> : null}
+        </>
+      ),
+      oleh: induksi.she ? `PIC SHE - ${induksi.she.name}` : undefined,
+      berkas,
+      todo: selesai ? undefined : `Induksi ulang: ${labelStatus(induksi.status)}.`,
+    };
+  }
+
+  function susunLangkah(siklus: SiklusRiwayat): LangkahData[] {
+    const daftar: LangkahData[] = [];
+    const hasil = siklus.hasilMcu;
+    const batal = siklus.statusPendaftaran === 'DIBATALKAN';
+    const namaKlinik = siklus.klinik?.namaKlinik;
+
+    daftar.push({
+      kunci: `jadwal-${siklus.id}`,
+      judul: 'Jadwal MCU',
+      keadaan: batal ? 'gagal' : hasil || siklus.statusPendaftaran === 'SELESAI' ? 'selesai' : 'jalan',
+      status: siklus.statusPendaftaran,
+      teksStatus: hasil ? 'Terlaksana' : LABEL_JADWAL[siklus.statusPendaftaran],
+      tanggal: siklus.tanggalMcu,
+      isi: (
+        <>
+          {labelStatus(siklus.jenisMcu)} di {namaKlinik ?? 'klinik belum ditentukan'}.
+          {siklus.suratPengantar
+            ? ` Surat pengantar ${siklus.suratPengantar.nomorSurat} (${labelStatus(siklus.suratPengantar.status).toLowerCase()}).`
+            : ' Belum ada surat pengantar.'}
+          {siklus.catatan ? <div>Catatan: {siklus.catatan}</div> : null}
+        </>
+      ),
+      oleh: siklus.dibuatOleh ? `Dijadwalkan oleh ${siklus.dibuatOleh.name}` : undefined,
+      berkas: [],
+    });
+    if (batal) return daftar;
+
+    if (!hasil) {
+      daftar.push({
+        kunci: `hasil-${siklus.id}`,
+        judul: 'Hasil MCU',
+        keadaan: 'jalan',
+        status: 'MENUNGGU',
+        teksStatus: 'Belum diupload',
+        tanggal: null,
+        isi: `Menunggu hasil dari ${namaKlinik ?? 'klinik'}.`,
+        berkas: [],
+        todo: `${namaKlinik ?? 'Klinik'} belum upload hasil MCU (jadwal ${formatTanggal(siklus.tanggalMcu)}).`,
+      });
+      daftar.push({ kunci: `rekom-${siklus.id}`, judul: 'Rekomendasi Dokter', keadaan: 'belum', status: 'MENUNGGU', teksStatus: 'Belum', tanggal: null, berkas: [] });
+      daftar.push({ kunci: `induksi-${siklus.id}`, judul: 'Induksi Ulang', keadaan: 'belum', status: 'MENUNGGU', teksStatus: 'Belum', tanggal: null, isi: 'Dibuka setelah Dokter menyatakan FIT.', berkas: [] });
+      return daftar;
+    }
+
+    const sudahReview = hasil.statusReview === 'SELESAI';
+    daftar.push({
+      kunci: `hasil-${hasil.id}`,
+      judul: 'Hasil MCU',
+      keadaan: sudahReview ? 'selesai' : 'jalan',
+      status: hasil.statusReview,
+      teksStatus: sudahReview ? 'Sudah direview' : 'Menunggu review Dokter',
+      tanggal: hasil.tanggalUpload,
+      isi: hasil.fileDihapusAt ? 'File sudah dihapus sesuai masa retensi.' : 'Hasil pemeriksaan diterima.',
+      oleh: `Diunggah oleh ${namaPengunggah(hasil.tipePengunggah, hasil.diunggahOleh, namaKlinik)}`,
+      berkas:
+        bolehFileMedis && !hasil.fileDihapusAt
+          ? [{ label: 'Hasil MCU', path: `/hasil/${hasil.id}/file`, judul: 'Hasil MCU', tanggal: hasil.tanggalUpload }]
+          : [],
+      todo: sudahReview ? undefined : 'Hasil MCU menunggu review Dokter.',
+    });
+
+    let nomorFu = 0;
+    for (const rekom of hasil.rekomendasi) {
+      const fu = rekom.followUp;
+      const berkasRekom: Berkas[] = [];
+      if (bolehFileRekom) {
+        if (rekom.suratRujukanFu) berkasRekom.push({ label: 'Surat Rujukan FU', path: `/rekomendasi/${rekom.id}/surat-rujukan`, judul: 'Surat Rujukan', tanggal: rekom.tanggalSubmit });
+        if (rekom.filePdfRekomendasi) berkasRekom.push({ label: 'PDF Rekomendasi', path: `/rekomendasi/${rekom.id}/berkas/rekomendasi`, judul: 'PDF Rekomendasi', tanggal: rekom.tanggalSubmit });
+        if (rekom.fileCof) berkasRekom.push({ label: 'COF', path: `/rekomendasi/${rekom.id}/berkas/cof`, judul: 'COF', tanggal: rekom.tanggalSubmit });
+        if (rekom.fileSuk) berkasRekom.push({ label: 'SUK', path: `/rekomendasi/${rekom.id}/berkas/suk`, judul: 'SUK', tanggal: rekom.tanggalSubmit });
+      }
+      const durasi = fu ? hariRentang(fu.tanggalMulaiFu, fu.batasWaktuFu) : null;
+      daftar.push({
+        kunci: `rekom-${rekom.id}`,
+        judul: rekom.hasilFollowUpAsalId ? 'Review ulang Dokter' : 'Rekomendasi Dokter',
+        keadaan: rekom.status === 'FIT' ? 'selesai' : fu && fu.status !== 'SELESAI' ? 'jalan' : 'selesai',
+        status: rekom.status,
+        tanggal: rekom.tanggalSubmit,
+        isi: (
+          <>
+            {rekom.status === 'FIT'
+              ? 'Karyawan dinyatakan FIT bekerja.'
+              : `Perlu Follow Up. Rentang FU: ${formatTanggal(fu?.tanggalMulaiFu ?? null)} s/d ${formatTanggal(fu?.batasWaktuFu ?? null)}${durasi ? ` (${durasi} hari)` : ''}.`}
+            {rekom.nomorSuratRujukan ? ` No. rujukan ${rekom.nomorSuratRujukan}.` : ''}
+            {rekom.penyakit ? <div>Penyakit: {rekom.penyakit}</div> : null}
+            {rekom.catatanMedisTerbatas ? <div>Catatan: {rekom.catatanMedisTerbatas}</div> : null}
+          </>
+        ),
+        oleh: rekom.dokter.name,
+        berkas: berkasRekom,
+      });
+
+      if (fu) {
+        nomorFu += 1;
+        const fuSelesai = fu.status === 'SELESAI' || Boolean(fu.ditutupAt);
+        let todo: string | undefined;
+        if (!fuSelesai) {
+          if (!fu.tanggalPilihanKaryawan) {
+            todo = `Admin Dept perlu mengajukan jadwal & klinik Follow Up (rentang ${formatTanggal(fu.tanggalMulaiFu)} s/d ${formatTanggal(fu.batasWaktuFu)}).`;
+          } else if (fu.hasilFollowUp.length === 0) {
+            todo = `${fu.klinik?.namaKlinik ?? 'Klinik'} belum upload hasil Follow Up. Jadwal FU: ${formatTanggal(fu.tanggalPilihanKaryawan)}.`;
+          }
+        }
+        daftar.push({
+          kunci: `fu-${fu.id}`,
+          judul: `Follow Up #${nomorFu}`,
+          keadaan: fuSelesai ? 'selesai' : 'jalan',
+          status: fu.status,
+          teksStatus: !fuSelesai && fu.tanggalPilihanKaryawan && fu.hasilFollowUp.length === 0 ? 'Menunggu hasil' : undefined,
+          tanggal: fu.tanggalPilihanKaryawan,
+          isi: (
+            <>
+              {fu.tanggalPilihanKaryawan
+                ? `Dijadwalkan ${formatTanggal(fu.tanggalPilihanKaryawan)} di ${fu.klinik?.namaKlinik ?? 'klinik belum ditentukan'}.`
+                : 'Jadwal & klinik belum diajukan Admin Dept.'}
+              {` Biaya ${fu.posBiaya === 'DITANGGUNG_HCGA' ? 'ditanggung perusahaan' : 'mandiri'}.`}
+              {fu.ditutupAt ? <div>Ditutup {formatWaktu(fu.ditutupAt)}</div> : null}
+            </>
+          ),
+          berkas: [],
+          todo,
+        });
+
+        fu.hasilFollowUp.forEach((hasilFu, index) => {
+          const selesai = hasilFu.statusReview === 'SELESAI';
+          daftar.push({
+            kunci: `hasilfu-${hasilFu.id}`,
+            judul: `Hasil Follow Up #${nomorFu}${fu.hasilFollowUp.length > 1 ? `.${index + 1}` : ''}`,
+            keadaan: selesai ? 'selesai' : 'jalan',
+            status: hasilFu.statusReview,
+            teksStatus: selesai ? 'Sudah direview' : 'Menunggu review Dokter',
+            tanggal: hasilFu.tanggalSubmit,
+            isi: hasilFu.fileDihapusAt ? 'File sudah dihapus sesuai masa retensi.' : undefined,
+            oleh: `Diunggah oleh ${namaPengunggah(hasilFu.tipePengunggah, hasilFu.diunggahOleh, fu.klinik?.namaKlinik)}`,
+            berkas:
+              bolehFileMedis && !hasilFu.fileDihapusAt
+                ? [{ label: `Hasil Follow Up #${nomorFu}`, path: `/follow-up/hasil/${hasilFu.id}/file`, judul: 'Hasil Follow Up', tanggal: hasilFu.tanggalSubmit }]
+                : [],
+            todo: selesai ? undefined : 'Hasil Follow Up menunggu review ulang Dokter.',
+          });
+        });
+      }
+
+      if (rekom.induksiUlang) daftar.push(langkahInduksi(rekom.induksiUlang, 'Induksi Ulang'));
+    }
+
+    // Tahap mendatang agar alur terlihat utuh sampai induksi ulang.
+    const terakhir = hasil.rekomendasi[hasil.rekomendasi.length - 1];
+    if (!terakhir) {
+      daftar.push({ kunci: `rekom-${siklus.id}`, judul: 'Rekomendasi Dokter', keadaan: 'belum', status: 'MENUNGGU', teksStatus: 'Belum', tanggal: null, berkas: [] });
+    } else if (terakhir.status === 'FOLLOW_UP' && terakhir.followUp?.status !== 'SELESAI') {
+      daftar.push({ kunci: `review-${terakhir.id}`, judul: 'Review ulang Dokter', keadaan: 'belum', status: 'MENUNGGU', teksStatus: 'Belum', tanggal: null, isi: 'Menunggu hasil Follow Up.', berkas: [] });
+    }
+    if (!terakhir || !terakhir.induksiUlang) {
+      const fitBelumAjukan = terakhir?.status === 'FIT';
+      daftar.push({
+        kunci: `induksi-${siklus.id}`,
+        judul: 'Induksi Ulang',
+        keadaan: fitBelumAjukan ? 'jalan' : 'belum',
+        status: 'MENUNGGU',
+        teksStatus: fitBelumAjukan ? 'Belum diajukan' : 'Belum',
+        tanggal: null,
+        isi: fitBelumAjukan ? 'Karyawan sudah FIT, induksi ulang K3 belum diajukan Admin Dept.' : 'Dibuka setelah Dokter menyatakan FIT.',
+        berkas: [],
+        todo: fitBelumAjukan ? 'Admin Dept perlu mengajukan jadwal induksi ulang K3.' : undefined,
+      });
+    }
+    return daftar;
+  }
+
+  const tampilan = data
+    ? data.siklus.map((siklus) => {
+        const langkah = susunLangkah(siklus);
+        const berjalan = langkah.find((item) => item.keadaan === 'jalan');
+        const gagal = langkah.some((item) => item.keadaan === 'gagal');
+        const fit = siklus.hasilMcu?.rekomendasi.some((rekom) => rekom.status === 'FIT');
+        return { siklus, langkah, berjalan, gagal, fit };
+      })
+    : [];
+  const induksiTambahan = data ? data.induksiTambahan.map((item) => langkahInduksi(item, 'Induksi Ulang Tambahan')) : [];
+  const terbaru = tampilan[0];
+  const semuaBerkas = [...tampilan.flatMap((item) => item.langkah), ...induksiTambahan]
+    .flatMap((item) => item.berkas)
+    .sort((a, b) => (b.tanggal ?? '').localeCompare(a.tanggal ?? ''));
+  const todo = [...(terbaru?.langkah ?? []), ...induksiTambahan].filter((item) => item.todo).map((item) => item.todo as string);
+  const jumlahFu = tampilan.reduce(
+    (total, item) => total + (item.siklus.hasilMcu?.rekomendasi.filter((rekom) => rekom.followUp).length ?? 0),
+    0,
+  );
+  const jumlahInduksi =
+    tampilan.reduce(
+      (total, item) => total + (item.siklus.hasilMcu?.rekomendasi.filter((rekom) => rekom.induksiUlang).length ?? 0),
+      0,
+    ) + induksiTambahan.length;
+
+  function statusSiklus(item: (typeof tampilan)[number]) {
+    if (item.gagal) return <BadgeStatus nilai="DIBATALKAN" />;
+    if (item.berjalan) return <BadgeStatus nilai="MENUNGGU" teks="Sedang berjalan" />;
+    return <BadgeStatus nilai="SELESAI" teks={item.fit ? 'FIT · Selesai' : 'Selesai'} />;
+  }
+
+  function sikluTerbuka(id: number, index: number) {
+    return terbuka ? terbuka.has(id) : index === 0;
+  }
+
+  function alihSiklus(id: number, index: number) {
+    const sekarang = new Set(terbuka ?? (tampilan[0] ? [tampilan[0].siklus.id] : []));
+    if (sikluTerbuka(id, index)) sekarang.delete(id);
+    else sekarang.add(id);
+    setTerbuka(sekarang);
+  }
+
+  const tombolBerkas = (item: Berkas) => (
     <button
-      key={label}
+      key={item.path}
       type="button"
       className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
-      onClick={() => void buka(path, judul)}
+      onClick={() => void buka(item.path, item.judul)}
     >
-      <Download size={12} />
-      {label}
+      <FileText size={13} />
+      {item.label}
     </button>
   );
 
-  const tampilInduksi = (induksi: InduksiRiwayat, tingkat: number) => (
-    <Langkah
-      key={`induksi-${induksi.id}`}
-      tingkat={tingkat}
-      judul={induksi.tambahan ? 'Induksi Ulang Tambahan' : 'Induksi Ulang K3'}
-      status={induksi.status}
-      aksi={
-        bolehFileInduksi ? (
-          <>
-            {induksi.fileLampiran ? tombol('Lampiran', `/induksi-ulang/${induksi.id}/berkas/lampiran`, 'Lampiran Induksi') : null}
-            {induksi.fileBukti ? tombol('Bukti', `/induksi-ulang/${induksi.id}/berkas/bukti`, 'Bukti Induksi') : null}
-          </>
-        ) : null
-      }
-    >
-      Diajukan {formatWaktu(induksi.tanggalDaftar)} · pelaksanaan {formatTanggal(induksi.tanggalPelaksanaan)}
-      {induksi.she ? ` · PIC SHE ${induksi.she.name}` : ''}
-      {induksi.alasanTambahan ? <div>Alasan: {induksi.alasanTambahan}</div> : null}
-      {induksi.alasanTolak ? <div style={{ color: '#b42318' }}>Ditolak SHE: {induksi.alasanTolak}</div> : null}
-      {induksi.selesaiAt ? <div>Selesai {formatWaktu(induksi.selesaiAt)}</div> : null}
-    </Langkah>
+  const garisWaktu = (langkah: LangkahData[]) => (
+    <ol className={styles.rwTimeline}>
+      {langkah.map((item, index) => (
+        <li key={item.kunci} className={styles.rwLangkah}>
+          <div className={styles.rwJalur}>
+            <span className={styles.rwBulat} style={WARNA_BULAT[item.keadaan]}>
+              {index + 1}
+            </span>
+            {index < langkah.length - 1 ? <span className={styles.rwGaris} /> : null}
+          </div>
+          <div className={styles.rwIsi}>
+            <div className={styles.rwKepala}>
+              <strong>{item.judul}</strong>
+              {item.keadaan === 'belum' ? (
+                <span className={`${styles.badge} ${styles.netral}`}>{item.teksStatus ?? 'Belum'}</span>
+              ) : (
+                <BadgeStatus nilai={item.status} teks={item.teksStatus} />
+              )}
+              <span className={styles.rwTanggal}>{item.tanggal ? formatTanggal(item.tanggal) : '-'}</span>
+            </div>
+            {item.isi ? <div className={styles.rwTeks}>{item.isi}</div> : null}
+            {item.oleh ? <div className={styles.rwOleh}>{item.oleh}</div> : null}
+            {item.berkas.length ? <div className={styles.rwBerkas}>{item.berkas.map(tombolBerkas)}</div> : null}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 
   return (
@@ -289,29 +526,15 @@ export default function RiwayatKaryawanPage() {
           </span>
           <div>
             <h1>Riwayat MCU Karyawan</h1>
-            <p>
-              Seluruh siklus MCU satu karyawan dalam satu halaman: jadwal, hasil,
-              rekomendasi Dokter, Follow Up (berulang sampai FIT), dan induksi ulang.
-            </p>
+            <p>Seluruh siklus MCU satu karyawan: jadwal, hasil, rekomendasi Dokter, Follow Up, sampai induksi ulang.</p>
           </div>
         </div>
-        <div className={styles.headActions}>
-          <Link href="/hc/mcu" className={`${styles.tombol} ${styles.tombolNetral}`}>
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-        </div>
-      </div>
-
-      {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
-
-      <Panel judul="Pilih Karyawan">
-        <div style={{ maxWidth: 520 }}>
+        <div style={{ width: 'min(380px, 100%)' }}>
           <PilihCari
             nilai={karyawanId}
             onPilih={setKaryawanId}
             disabled={daftarKaryawan === null}
-            placeholder={daftarKaryawan === null ? 'Memuat daftar karyawan...' : 'Ketik nama, NIK, atau departemen...'}
+            placeholder={daftarKaryawan === null ? 'Memuat daftar karyawan...' : 'Cari nama / NIK karyawan...'}
             kosong="Karyawan tidak ditemukan"
             opsi={(daftarKaryawan ?? []).map((item) => ({
               value: String(item.id),
@@ -320,143 +543,135 @@ export default function RiwayatKaryawanPage() {
             }))}
           />
         </div>
-      </Panel>
+      </div>
+
+      {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
 
       {memuat ? (
         <Memuat />
       ) : !data ? (
-        <Kosong judul="Belum ada karyawan dipilih" keterangan="Pilih karyawan untuk melihat seluruh riwayat MCU-nya." />
+        <Kosong judul="Belum ada karyawan dipilih" keterangan="Cari karyawan di kotak kanan atas untuk melihat seluruh riwayat MCU-nya." />
       ) : (
         <>
-          <Panel judul={`${data.karyawan.nama} - NIK ${data.karyawan.nik}`}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 28px', fontSize: 12.5 }}>
-              <span>Departemen: <b>{data.karyawan.departemen.namaDepartemen}</b></span>
-              <span>Jabatan: <b>{data.karyawan.jabatan ?? '-'}</b></span>
-              <span>Status kerja: <BadgeStatus nilai={data.karyawan.statusKerja} /></span>
-              <span>MCU terakhir: <b>{formatTanggal(data.karyawan.tanggalMcuTerakhir)}</b></span>
-              <span>Berlaku s/d: <b>{formatTanggal(data.karyawan.tanggalMcuExpired)}</b></span>
-              <span>MCU berikutnya: <b>{formatTanggal(data.karyawan.tanggalMcuBerikutnya)}</b></span>
+          <section className={`${styles.panel} ${styles.rwProfil}`}>
+            <div className={styles.rwIdentitas}>
+              <span className={styles.rwAvatar}>{inisial(data.karyawan.nama)}</span>
+              <div>
+                <h2>{data.karyawan.nama}</h2>
+                <p>
+                  NIK {data.karyawan.nik} · {data.karyawan.jabatan ?? 'Jabatan -'} · {data.karyawan.departemen.namaDepartemen}
+                </p>
+              </div>
             </div>
-          </Panel>
+            <div className={styles.rwFakta}>
+              <div>
+                <span>Status terakhir</span>
+                {terbaru ? statusSiklus(terbaru) : <BadgeStatus nilai={null} teks="Belum ada MCU" />}
+              </div>
+              <div>
+                <span>MCU berlaku s/d</span>
+                <strong>{formatTanggal(data.karyawan.tanggalMcuExpired)}</strong>
+              </div>
+              <div>
+                <span>MCU berikutnya</span>
+                <strong>{formatTanggal(data.karyawan.tanggalMcuBerikutnya)}</strong>
+              </div>
+              <div>
+                <span>Total</span>
+                <strong>
+                  {data.siklus.length} MCU · {jumlahFu} FU · {jumlahInduksi} Induksi
+                </strong>
+              </div>
+            </div>
+          </section>
 
-          {data.siklus.length === 0 ? (
-            <Kosong judul="Belum ada riwayat MCU" keterangan="Karyawan ini belum pernah dijadwalkan MCU." />
-          ) : (
-            data.siklus.map((siklus) => {
-              const hasil = siklus.hasilMcu;
-              return (
-                <Panel
-                  key={siklus.id}
-                  judul={`MCU ${labelStatus(siklus.jenisMcu).replace(/^MCU /, '')} - ${formatTanggal(siklus.tanggalMcu)}`}
-                  keterangan={siklus.klinik ? `Klinik: ${siklus.klinik.namaKlinik}` : 'Klinik belum ditentukan'}
-                >
-                  <Langkah
-                    judul="Jadwal MCU"
-                    status={siklus.statusPendaftaran}
-                    teksStatus={LABEL_JADWAL[siklus.statusPendaftaran]}
-                  >
-                    Dibuat {formatWaktu(siklus.createdAt)}
-                    {siklus.dibuatOleh ? ` oleh ${siklus.dibuatOleh.name}` : ''}
-                    {siklus.suratPengantar
-                      ? ` · Surat pengantar ${siklus.suratPengantar.nomorSurat} (${labelStatus(siklus.suratPengantar.status)})`
-                      : ' · Belum ada surat pengantar'}
-                    {siklus.catatan ? <div>Catatan: {siklus.catatan}</div> : null}
-                  </Langkah>
-
-                  {hasil ? (
-                    <Langkah
-                      judul="Hasil MCU"
-                      status={hasil.statusReview}
-                      teksStatus={hasil.statusReview === 'SELESAI' ? 'Sudah direview' : 'Menunggu review Dokter'}
-                      aksi={
-                        bolehFileMedis && !hasil.fileDihapusAt
-                          ? tombol('File Hasil', `/hasil/${hasil.id}/file`, 'Hasil MCU')
-                          : null
-                      }
-                    >
-                      Diupload {formatWaktu(hasil.tanggalUpload)} oleh{' '}
-                      {namaPengunggah(hasil.tipePengunggah, hasil.diunggahOleh, siklus.klinik?.namaKlinik)}
-                      {hasil.fileDihapusAt ? ' · file sudah dihapus (retensi)' : ''}
-                    </Langkah>
-                  ) : (
-                    <Langkah judul="Hasil MCU" status="MENUNGGU" teksStatus="Belum diupload" />
-                  )}
-
-                  {hasil?.rekomendasi.map((rekom) => {
-                    const fu = rekom.followUp;
-                    const durasi = fu ? hariRentang(fu.tanggalMulaiFu, fu.batasWaktuFu) : null;
-                    return (
-                      <div key={rekom.id}>
-                        <Langkah
-                          tingkat={rekom.siklusKe > 1 ? 1 : 0}
-                          judul={`Rekomendasi Dokter (siklus ${rekom.siklusKe})${rekom.hasilFollowUpAsalId ? ' - dari hasil FU' : ''}`}
-                          status={rekom.status}
-                          aksi={
-                            bolehFileRekom ? (
-                              <>
-                                {rekom.suratRujukanFu ? tombol('Surat Rujukan', `/rekomendasi/${rekom.id}/surat-rujukan`, 'Surat Rujukan') : null}
-                                {rekom.filePdfRekomendasi ? tombol('PDF', `/rekomendasi/${rekom.id}/berkas/rekomendasi`, 'PDF Rekomendasi') : null}
-                                {rekom.fileCof ? tombol('COF', `/rekomendasi/${rekom.id}/berkas/cof`, 'COF') : null}
-                                {rekom.fileSuk ? tombol('SUK', `/rekomendasi/${rekom.id}/berkas/suk`, 'SUK') : null}
-                              </>
-                            ) : null
-                          }
-                        >
-                          {formatWaktu(rekom.tanggalSubmit)} oleh {rekom.dokter.name}
-                          {rekom.nomorSuratRujukan ? ` · No. rujukan ${rekom.nomorSuratRujukan}` : ''}
-                          {rekom.penyakit ? <div>Penyakit: {rekom.penyakit}</div> : null}
-                          {rekom.catatanMedisTerbatas ? <div>Catatan: {rekom.catatanMedisTerbatas}</div> : null}
-                        </Langkah>
-
-                        {fu ? (
-                          <>
-                            <Langkah tingkat={rekom.siklusKe > 1 ? 2 : 1} judul={`Follow Up siklus ${fu.siklusKe}`} status={fu.status}>
-                              Rentang dari Dokter: {formatTanggal(fu.tanggalMulaiFu)} s/d {formatTanggal(fu.batasWaktuFu)}
-                              {durasi ? ` (${durasi} hari)` : ''}
-                              <div>
-                                Jadwal FU: {formatTanggal(fu.tanggalPilihanKaryawan)}
-                                {fu.klinik ? ` di ${fu.klinik.namaKlinik}` : ''} · Biaya{' '}
-                                {fu.posBiaya === 'DITANGGUNG_HCGA' ? 'ditanggung perusahaan' : 'mandiri'}
-                              </div>
-                              {fu.ditutupAt ? <div>Ditutup {formatWaktu(fu.ditutupAt)}</div> : null}
-                            </Langkah>
-                            {fu.hasilFollowUp.map((hasilFu, index) => (
-                              <Langkah
-                                key={hasilFu.id}
-                                tingkat={rekom.siklusKe > 1 ? 3 : 2}
-                                judul={`Hasil Follow Up ${fu.hasilFollowUp.length > 1 ? index + 1 : ''}`.trim()}
-                                status={hasilFu.statusReview}
-                                teksStatus={hasilFu.statusReview === 'SELESAI' ? 'Sudah direview' : 'Menunggu review Dokter'}
-                                aksi={
-                                  bolehFileMedis && !hasilFu.fileDihapusAt
-                                    ? tombol('File Hasil FU', `/follow-up/hasil/${hasilFu.id}/file`, 'Hasil Follow Up')
-                                    : null
-                                }
-                              >
-                                Diupload {formatWaktu(hasilFu.tanggalSubmit)} oleh{' '}
-                                {namaPengunggah(hasilFu.tipePengunggah, hasilFu.diunggahOleh, fu.klinik?.namaKlinik)}
-                              </Langkah>
-                            ))}
-                          </>
-                        ) : null}
-
-                        {rekom.induksiUlang ? tampilInduksi(rekom.induksiUlang, rekom.siklusKe > 1 ? 2 : 1) : null}
-                        {rekom.status === 'FIT' && !rekom.induksiUlang ? (
-                          <Langkah tingkat={rekom.siklusKe > 1 ? 2 : 1} judul="Induksi Ulang K3" status="MENUNGGU" teksStatus="Belum diajukan" />
-                        ) : null}
+          <div className={styles.rwKolom}>
+            <div className={styles.rwUtama}>
+              {tampilan.length === 0 ? (
+                <Kosong judul="Belum ada riwayat MCU" keterangan="Karyawan ini belum pernah dijadwalkan MCU." />
+              ) : (
+                tampilan.map((item, index) => {
+                  const dibuka = sikluTerbuka(item.siklus.id, index);
+                  return (
+                    <section key={item.siklus.id} className={styles.panel}>
+                      <div className={styles.rwSiklusKepala}>
+                        <div>
+                          <h2>
+                            Siklus MCU {formatTanggal(item.siklus.tanggalMcu)}
+                            <span> · {labelStatus(item.siklus.jenisMcu)}</span>
+                          </h2>
+                          {!dibuka ? (
+                            <p>
+                              {item.langkah.filter((langkah) => langkah.keadaan === 'selesai').length} dari {item.langkah.length} tahap
+                              selesai · {item.siklus.klinik?.namaKlinik ?? 'klinik belum ditentukan'}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className={styles.rowAksi}>
+                          {statusSiklus(item)}
+                          <button
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            aria-expanded={dibuka}
+                            onClick={() => alihSiklus(item.siklus.id, index)}
+                          >
+                            {dibuka ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                            {dibuka ? 'Tutup' : 'Buka siklus'}
+                          </button>
+                        </div>
                       </div>
-                    );
-                  })}
-                </Panel>
-              );
-            })
-          )}
+                      {dibuka ? garisWaktu(item.langkah) : null}
+                    </section>
+                  );
+                })
+              )}
 
-          {data.induksiTambahan.length ? (
-            <Panel judul="Induksi Ulang Tambahan" keterangan="Induksi tanpa MCU baru (mis. setelah MCU Khusus / cuti panjang).">
-              {data.induksiTambahan.map((item) => tampilInduksi(item, 0))}
-            </Panel>
-          ) : null}
+              {induksiTambahan.length ? (
+                <section className={styles.panel}>
+                  <div className={styles.rwSiklusKepala}>
+                    <div>
+                      <h2>Induksi Ulang Tambahan</h2>
+                      <p>Induksi tanpa MCU baru (mis. setelah MCU Khusus / cuti panjang).</p>
+                    </div>
+                  </div>
+                  {garisWaktu(induksiTambahan)}
+                </section>
+              ) : null}
+            </div>
+
+            <aside className={styles.rwSamping}>
+              <section className={styles.panel}>
+                <h3 className={styles.rwJudulKecil}>Yang perlu dilakukan</h3>
+                {todo.length ? (
+                  todo.map((teks) => (
+                    <div key={teks} className={styles.rwTodo}>
+                      {teks}
+                    </div>
+                  ))
+                ) : (
+                  <p className={styles.rwTeks}>Tidak ada tindakan yang menunggu untuk siklus terbaru.</p>
+                )}
+              </section>
+              <section className={styles.panel}>
+                <h3 className={styles.rwJudulKecil}>Semua dokumen</h3>
+                {semuaBerkas.length ? (
+                  <ul className={styles.rwDokumen}>
+                    {semuaBerkas.map((item) => (
+                      <li key={item.path}>
+                        <button type="button" onClick={() => void buka(item.path, item.judul)}>
+                          <FileText size={14} />
+                          <span>{item.label}</span>
+                        </button>
+                        <span>{formatTanggal(item.tanggal)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={styles.rwTeks}>Belum ada dokumen yang bisa Anda buka.</p>
+                )}
+              </section>
+            </aside>
+          </div>
         </>
       )}
     </>

@@ -773,13 +773,13 @@ export default function InduksiUlangPage() {
                           {(bolehAjukan || putus) && item.status !== 'SELESAI' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                               onClick={() => void hapusInduksi(item)}
                               disabled={proses}
                               title="Hapus pengajuan induksi yang salah"
+                              aria-label="Hapus"
                             >
-                              <Trash2 size={12} />
-                              Hapus
+                              <Trash2 size={14} />
                             </button>
                           ) : null}
                         </div>

@@ -7,7 +7,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Building2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarDays, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -112,6 +112,9 @@ export default function KlinikMcuPage() {
       return true;
     });
   }, [klinik, filterStatus, filterTipe, cari]);
+
+  const jumlahTerkoneksi = klinik.filter((item) => item.terkoneksi).length;
+  const totalJadwal = klinik.reduce((total, item) => total + (item._count?.jadwalMcu ?? 0), 0);
 
   function bukaTambah() {
     setIdDiedit(null);
@@ -239,18 +242,51 @@ export default function KlinikMcuPage() {
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
+      <div className={styles.statGrid}>
+        <div className={styles.statCard}>
+          <span className={styles.statIcon}><Building2 size={18} /></span>
+          <div><strong>{klinik.length}</strong><p>Total klinik</p></div>
+        </div>
+        <div className={`${styles.statCard} ${styles.statHijau}`}>
+          <span className={styles.statIcon}><Link2 size={18} /></span>
+          <div><strong>{jumlahTerkoneksi}</strong><p>Terkoneksi (punya akun)</p></div>
+        </div>
+        <div className={styles.statCard}>
+          <span className={styles.statIcon}><CalendarDays size={18} /></span>
+          <div><strong>{totalJadwal}</strong><p>Jadwal MCU memakai klinik</p></div>
+        </div>
+      </div>
+
       <Panel
         judul="Daftar Klinik"
-        keterangan={`${klinikTampil.length} dari ${klinik.length} klinik terdaftar.`}
+        keterangan={`${klinikTampil.length} dari ${klinik.length} klinik ditampilkan.`}
       >
         <div className={styles.filterBar}>
           <input
             className={styles.input}
-            style={{ maxWidth: 220 }}
+            style={{ maxWidth: 300 }}
             placeholder="Cari nama klinik atau PIC..."
             value={cari}
             onChange={(event) => setCari(event.target.value)}
           />
+
+          <div className={styles.segmen} role="group" aria-label="Filter tipe klinik">
+            {[
+              { nilai: '', label: 'Semua', jumlah: klinik.length },
+              { nilai: 'TERKONEKSI', label: 'Terkoneksi', jumlah: jumlahTerkoneksi },
+              { nilai: 'NON_TERKONEKSI', label: 'Non-terkoneksi', jumlah: klinik.length - jumlahTerkoneksi },
+            ].map((opsi) => (
+              <button
+                key={opsi.nilai || 'semua'}
+                type="button"
+                aria-pressed={filterTipe === opsi.nilai}
+                onClick={() => setFilterTipe(opsi.nilai)}
+              >
+                {opsi.label}
+                <span>{opsi.jumlah}</span>
+              </button>
+            ))}
+          </div>
 
           <select
             className={styles.select}
@@ -258,20 +294,9 @@ export default function KlinikMcuPage() {
             value={filterStatus}
             onChange={(event) => setFilterStatus(event.target.value)}
           >
-            <option value="">Semua Status</option>
+            <option value="">Semua status</option>
             <option value="AKTIF">Aktif</option>
             <option value="NONAKTIF">Nonaktif</option>
-          </select>
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 190 }}
-            value={filterTipe}
-            onChange={(event) => setFilterTipe(event.target.value)}
-          >
-            <option value="">Semua Tipe</option>
-            <option value="TERKONEKSI">Terkoneksi</option>
-            <option value="NON_TERKONEKSI">Non-terkoneksi</option>
           </select>
         </div>
 
@@ -287,13 +312,12 @@ export default function KlinikMcuPage() {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th>Nama Klinik</th>
+                  <th>Klinik</th>
                   <th>PIC</th>
-                  <th>Alamat</th>
-                  <th>Tipe</th>
-                  <th>Jadwal Terpakai</th>
+                  <th>Akun login klinik</th>
+                  <th className={styles.angka}>Jadwal terpakai</th>
                   <th>Status</th>
-                  <th>Aksi</th>
+                  {adalahHc ? <th>Aksi</th> : null}
                 </tr>
               </thead>
 
@@ -301,66 +325,68 @@ export default function KlinikMcuPage() {
                 {klinikTampil.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <strong>{item.namaKlinik}</strong>
+                      <div className={styles.tableNama}>
+                        <strong>{item.namaKlinik}</strong>
+                        <span style={{ whiteSpace: 'normal', maxWidth: 280 }}>{item.alamat ?? 'Alamat belum diisi'}</span>
+                      </div>
                     </td>
-                    <td>{item.picKlinik ?? '-'}</td>
+                    <td>{item.picKlinik ?? <span style={{ color: '#4a5768' }}>Belum diisi</span>}</td>
 
-                    <td
-                      style={{
-                        maxWidth: 260,
-                        whiteSpace: 'normal',
-                        color: '#6d7f99',
-                      }}
-                    >
-                      {item.alamat ?? '-'}
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <BadgeStatus
+                          nilai={item.terkoneksi ? 'FIT' : 'netral'}
+                          teks={item.terkoneksi ? 'Terkoneksi' : 'Non-terkoneksi'}
+                        />
+                        <span style={{ color: '#2c3a4b' }}>
+                          {item.terkoneksi
+                            ? item.akun
+                              ? item.akun.username
+                                ? `@${item.akun.username}`
+                                : item.akun.name
+                              : 'Akun belum ditautkan'
+                            : 'Hasil diupload HC / Admin Dept'}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className={styles.angka}>
+                      <strong>{item._count?.jadwalMcu ?? 0}</strong>
                     </td>
 
                     <td>
                       <BadgeStatus
-                        nilai={item.terkoneksi ? 'FIT' : 'netral'}
-                        teks={item.terkoneksi ? 'Terkoneksi' : 'Non-terkoneksi'}
-                      />
-                      {item.terkoneksi && item.akun ? (
-                        <div className={styles.infoKlinik}>
-                          Akun: {item.akun.name}
-                          {item.akun.username ? ` (@${item.akun.username})` : ''}
-                        </div>
-                      ) : null}
-                    </td>
-
-                    <td>{item._count?.jadwalMcu ?? 0}</td>
-
-                    <td>
-                      <BadgeStatus
-                        nilai={item.statusAktif ? 'AKTIF' : 'RESIGN'}
+                        nilai={item.statusAktif ? 'AKTIF' : 'netral'}
                         teks={item.statusAktif ? 'Aktif' : 'Nonaktif'}
                       />
                     </td>
 
-                    <td>
-                      {adalahHc ? (
+                    {adalahHc ? (
+                      <td>
                         <div className={styles.rowAksi}>
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                             onClick={() => bukaEdit(item)}
+                            aria-label={`Edit ${item.namaKlinik}`}
+                            title="Edit klinik"
                           >
-                            <Pencil size={12} />
-                            Edit
+                            <Pencil size={15} />
                           </button>
 
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                             onClick={() => void hapus(item)}
                             disabled={proses}
+                            aria-label={`Hapus ${item.namaKlinik}`}
+                            title="Hapus klinik"
                           >
-                            <Trash2 size={12} />
-                            Hapus
+                            <Trash2 size={15} />
                           </button>
                         </div>
-                      ) : null}
-                    </td>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

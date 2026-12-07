@@ -551,13 +551,13 @@ export default function SuratPengantarPage() {
                         {adalahHc ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                             onClick={() => void hapusSurat(item)}
                             disabled={proses}
                             title="Hapus surat yang salah terbit"
-                          >
-                            <Trash2 size={12} />
-                            Hapus
+                              aria-label="Hapus"
+                            >
+                            <Trash2 size={14} />
                           </button>
                         ) : null}
                       </div>

@@ -37,6 +37,31 @@ export function NamaRiwayat({
   );
 }
 
+/**
+ * Umur antrean di bawah tanggal, mis. "Menunggu 9 hari". Merah bila lebih
+ * dari `batasLama` hari; tanggal di masa depan tampil "Jadwal N hari lagi".
+ */
+export function UmurAntrean({
+  sejak,
+  teks = 'Menunggu',
+  batasLama = 3,
+}: {
+  sejak: string | null | undefined;
+  teks?: string;
+  batasLama?: number;
+}) {
+  if (!sejak) return null;
+  const hari = Math.floor((Date.now() - new Date(sejak).getTime()) / 86_400_000);
+  if (hari < 0) {
+    return <span className={styles.umur}>Jadwal {-hari} hari lagi</span>;
+  }
+  return (
+    <span className={`${styles.umur} ${hari > batasLama ? styles.umurLama : ''}`}>
+      {hari === 0 ? `${teks} sejak hari ini` : `${teks} ${hari} hari`}
+    </span>
+  );
+}
+
 // ==================================================
 // BADGE STATUS
 // ==================================================

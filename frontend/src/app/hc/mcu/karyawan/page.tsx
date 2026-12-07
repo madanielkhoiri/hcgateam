@@ -508,12 +508,13 @@ export default function KaryawanMcuPage() {
                         {bolehKelola ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                             onClick={() => void hapus(item)}
                             disabled={proses}
-                          >
-                            <Trash2 size={12} />
-                            Hapus
+                              aria-label="Hapus"
+                              title="Hapus"
+                            >
+                            <Trash2 size={14} />
                           </button>
                         ) : null}
                       </div>

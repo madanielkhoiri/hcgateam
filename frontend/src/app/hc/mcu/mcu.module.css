@@ -964,3 +964,425 @@
   font-size: 11.5px;
   text-align: center;
 }
+
+/* ==================================================
+   POLA TABEL MCU (versi baca-cepat)
+   - teks rata kiri, angka rata kanan (.angka)
+   - judul kolom huruf biasa, bukan kapital kecil
+   - info pendukung (NIK, alamat, no HP) di bawah nama, warna redup
+   - kolom aksi di kanan, tanpa belang zebra
+   ================================================== */
+
+.table {
+  font-size: 13px;
+}
+
+.table thead th {
+  padding: 11px 14px;
+  color: #3b4858;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.table tbody td {
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.table tbody tr:nth-child(even) td {
+  background: transparent;
+}
+
+.table tbody tr:hover td {
+  background: #d9e0e8;
+}
+
+.table .angka,
+.table thead th.angka {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .tengah,
+.table thead th.tengah {
+  text-align: center;
+}
+
+.tableNama {
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.tableNama strong {
+  font-size: 13px;
+}
+
+.tableNama span {
+  color: #4a5768;
+  font-size: 12px;
+}
+
+.rowAksi {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* Kolom aksi (sel yang berisi .rowAksi) rata kanan beserta judulnya. */
+.table tbody td:has(> .rowAksi) .rowAksi {
+  justify-content: flex-end;
+}
+
+.table:has(tbody td:last-child > .rowAksi) thead th:last-child {
+  text-align: right;
+}
+
+/* Tombol ikon (Edit / Hapus) di baris tabel. */
+.tombolIkon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.tombolIkonBahaya:hover:not(:disabled) {
+  color: #9b231b;
+  background: #e8d0d0;
+  border-color: #d8b4b2;
+}
+
+/* Filter berbentuk tombol pilihan dengan angka (Semua 12 · Terkoneksi 9 ...). */
+.segmen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: #cdd6e0;
+  border-radius: 10px;
+}
+
+.segmen button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: #2c3a4b;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segmen button[aria-pressed='true'] {
+  color: #1d2734;
+  background: #eef2f6;
+  box-shadow: 0 1px 3px rgba(29, 39, 52, 0.12);
+}
+
+.segmen button span {
+  padding: 1px 7px;
+  color: #2f3c4c;
+  background: #dae1e9;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.segmen button[aria-pressed='true'] span {
+  color: #ffffff;
+  background: #0f8f5f;
+}
+
+.tableFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  color: #4a5768;
+  font-size: 12px;
+}
+
+/* Umur antrean di bawah tanggal: merah bila terlalu lama. */
+.umur {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a5768;
+}
+
+.umurLama {
+  color: #b42318;
+}
+
+/* ==================================================
+   RIWAYAT KARYAWAN (timeline vertikal)
+   ================================================== */
+
+.rwProfil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+
+.rwIdentitas {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rwIdentitas h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.rwIdentitas p {
+  margin: 3px 0 0;
+  color: #4a5768;
+  font-size: 12.5px;
+}
+
+.rwAvatar {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #0f5e3a;
+  background: #cde0d6;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.rwFakta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+
+.rwFakta > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.rwFakta > div > span:first-child {
+  color: #4a5768;
+  font-size: 11.5px;
+}
+
+.rwFakta strong {
+  font-size: 13.5px;
+}
+
+.rwKolom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.rwUtama {
+  flex: 999 1 600px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rwSamping {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rwUtama > .panel + .panel,
+.rwSamping > .panel + .panel {
+  margin-top: 0;
+}
+
+.rwSiklusKepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rwSiklusKepala h2 {
+  margin: 0;
+  font-size: 15.5px;
+}
+
+.rwSiklusKepala h2 span {
+  color: #4a5768;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rwSiklusKepala p {
+  margin: 4px 0 0;
+  color: #4a5768;
+  font-size: 12px;
+}
+
+.rwTimeline {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rwLangkah {
+  display: flex;
+  gap: 14px;
+}
+
+.rwJalur {
+  width: 32px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rwBulat {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rwGaris {
+  flex: 1;
+  width: 2px;
+  min-height: 18px;
+  background: #c5cfda;
+}
+
+.rwIsi {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rwKepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.rwKepala strong {
+  font-size: 14px;
+}
+
+.rwTanggal {
+  margin-left: auto;
+  color: #4a5768;
+  font-size: 12px;
+}
+
+.rwTeks {
+  margin: 0;
+  color: #2c3a4b;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.rwOleh {
+  color: #4a5768;
+  font-size: 12px;
+}
+
+.rwBerkas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.rwJudulKecil {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.rwTodo {
+  padding: 11px 13px;
+  color: #5c3a00;
+  background: #e9dcbc;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rwTodo + .rwTodo {
+  margin-top: 8px;
+}
+
+.rwDokumen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rwDokumen li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #d0d8e1;
+  font-size: 12.5px;
+}
+
+.rwDokumen li:last-child {
+  border-bottom: 0;
+}
+
+.rwDokumen li > span {
+  flex-shrink: 0;
+  color: #4a5768;
+}
+
+.rwDokumen button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  color: #0b6e49;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rwDokumen button:hover {
+  text-decoration: underline;
+}
+
+/* Tombol aksi di baris tabel tetap satu baris agar tinggi baris rapi. */
+.table .rowAksi {
+  flex-wrap: nowrap;
+}

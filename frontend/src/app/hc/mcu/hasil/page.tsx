@@ -19,6 +19,7 @@ import {
   Panel,
   Pesan,
   NamaRiwayat,
+  UmurAntrean,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -415,7 +416,6 @@ function HasilAdminPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
-                  <th>Departemen</th>
                   <th>Tanggal MCU</th>
                   <th>Klinik</th>
                   <th>Aksi</th>
@@ -423,20 +423,25 @@ function HasilAdminPage() {
               </thead>
 
               <tbody>
-                {menunggu.map((item) => (
+                {[...menunggu].sort((a, b) => a.tanggalMcu.localeCompare(b.tanggalMcu)).map((item) => (
                   <tr key={item.id}>
                     <td>
                       <div className={styles.tableNama}>
                         <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
-                        <span>{item.karyawan.nik}</span>
+                        <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
                       </div>
                     </td>
 
-                    <td>{item.departemen.namaDepartemen}</td>
-                    <td>{formatTanggal(item.tanggalMcu)}</td>
+                    <td>
+                      <div className={styles.tableNama}>
+                        <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalMcu)}</span>
+                        <UmurAntrean sejak={item.tanggalMcu} teks="Belum diupload" />
+                      </div>
+                    </td>
                     <td>{item.klinik?.namaKlinik ?? '-'}</td>
 
                     <td>
+                      <div className={styles.rowAksi}>
                       <button
                         type="button"
                         className={`${styles.tombol} ${styles.tombolKecil}`}
@@ -449,6 +454,7 @@ function HasilAdminPage() {
                         <Upload size={12} />
                         Upload Hasil
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -516,12 +522,11 @@ function HasilAdminPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Tanggal MCU</th>
-                  <th>Upload</th>
-                  <th>Diunggah Oleh</th>
-                  <th>Status Review</th>
+                  <th>Diunggah oleh</th>
+                  <th>Status review</th>
                   <th>Rekomendasi</th>
-                  <th>Retensi</th>
-                  <th>File</th>
+                  <th>Retensi file</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
 
@@ -536,17 +541,28 @@ function HasilAdminPage() {
                         <div className={styles.tableNama}>
                           <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
                           <span>
-                            {item.jadwalMcu.departemen.namaDepartemen}
+                            {item.jadwalMcu.karyawan.nik} · {item.jadwalMcu.departemen.namaDepartemen}
                           </span>
                         </div>
                       </td>
 
                       <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
-                      <td>{formatWaktu(item.tanggalUpload)}</td>
-                      <td>{namaPengunggah(item.tipePengunggah, item.diunggahOleh, item.jadwalMcu.klinik?.namaKlinik)}</td>
+                      <td>
+                        <div className={styles.tableNama}>
+                          <span style={{ color: '#1d2734', fontSize: 13 }}>
+                            {namaPengunggah(item.tipePengunggah, item.diunggahOleh, item.jadwalMcu.klinik?.namaKlinik)}
+                          </span>
+                          <span>{formatWaktu(item.tanggalUpload)}</span>
+                        </div>
+                      </td>
 
                       <td>
-                        <BadgeStatus nilai={item.statusReview} />
+                        <div className={styles.tableNama}>
+                          <BadgeStatus nilai={item.statusReview} />
+                          {item.statusReview !== 'SELESAI' ? (
+                            <UmurAntrean sejak={item.tanggalUpload} />
+                          ) : null}
+                        </div>
                       </td>
 
                       <td>
@@ -573,6 +589,7 @@ function HasilAdminPage() {
                       </td>
 
                       <td>
+                        <div className={styles.rowAksi}>
                         {bolehBukaFile && !item.fileDihapusAt ? (
                           <button
                             type="button"
@@ -580,7 +597,7 @@ function HasilAdminPage() {
                             onClick={() => unduh(item)}
                           >
                             <Download size={12} />
-                            Unduh
+                            Lihat File
                           </button>
                         ) : (
                           <span style={{ color: '#4a5768', fontSize: 11 }}>
@@ -589,7 +606,7 @@ function HasilAdminPage() {
                         )}
 
                         {bolehUnggah && item.statusReview !== 'SELESAI' ? (
-                          <div className={styles.rowAksi} style={{ marginTop: 6 }}>
+                          <>
                             <label
                               className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
                               title="Ganti file yang salah upload"
@@ -610,16 +627,17 @@ function HasilAdminPage() {
                             </label>
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                               onClick={() => void hapusHasil(item)}
                               disabled={proses}
                               title="Hapus hasil yang salah upload"
+                              aria-label="Hapus hasil yang salah upload"
                             >
-                              <Trash2 size={12} />
-                              Hapus
+                              <Trash2 size={14} />
                             </button>
-                          </div>
+                          </>
                         ) : null}
+                        </div>
                       </td>
                     </tr>
                   );

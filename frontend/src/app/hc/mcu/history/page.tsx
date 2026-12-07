@@ -449,11 +449,11 @@ function HistoryMcuContent() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Tanggal MCU</th>
-                  <th>Daftar → Surat</th>
-                  <th>Pelaksanaan → Upload</th>
-                  <th>Upload → Rekomendasi</th>
-                  <th>Rekom → Karyawan</th>
-                  <th>Total Siklus FU</th>
+                  <th className={styles.angka}>Daftar → Surat</th>
+                  <th className={styles.angka}>Pelaksanaan → Upload</th>
+                  <th className={styles.angka}>Upload → Rekomendasi</th>
+                  <th className={styles.angka}>Rekom → Karyawan</th>
+                  <th className={styles.angka}>Total Siklus FU</th>
                   <th>Status Akhir</th>
                 </tr>
               </thead>
@@ -469,11 +469,11 @@ function HistoryMcuContent() {
                     </td>
 
                     <td>{formatTanggal(item.tanggalMcu)}</td>
-                    <td>{item.pendaftaranKeSurat ?? '-'} hari</td>
-                    <td>{item.pelaksanaanKeUpload ?? '-'} hari</td>
-                    <td>{item.uploadKeRekomendasi ?? '-'} hari</td>
-                    <td>{item.rekomendasiKeKaryawan ?? '-'} hari</td>
-                    <td>{item.totalSiklusFu ?? '-'} hari</td>
+                    <td className={styles.angka}>{item.pendaftaranKeSurat ?? '-'} hari</td>
+                    <td className={styles.angka}>{item.pelaksanaanKeUpload ?? '-'} hari</td>
+                    <td className={styles.angka}>{item.uploadKeRekomendasi ?? '-'} hari</td>
+                    <td className={styles.angka}>{item.rekomendasiKeKaryawan ?? '-'} hari</td>
+                    <td className={styles.angka}>{item.totalSiklusFu ?? '-'} hari</td>
 
                     <td>
                       {item.statusAkhir ? (

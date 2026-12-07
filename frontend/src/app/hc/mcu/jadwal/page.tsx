@@ -32,6 +32,7 @@ import {
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
+  labelStatus,
   mcuApi,
   nilaiInputTanggal,
   type Departemen,
@@ -573,10 +574,8 @@ export default function JadwalMcuPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
-                  <th>Departemen</th>
-                  <th>Jenis</th>
                   <th>Tanggal MCU</th>
-                  <th>Tanggal Lock</th>
+                  <th>Kunci H-3</th>
                   <th>Klinik</th>
                   <th>Status</th>
                   <th>Surat</th>
@@ -597,27 +596,22 @@ export default function JadwalMcuPage() {
                       <td>
                         <div className={styles.tableNama}>
                           <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
-                          <span>{item.karyawan.nik}</span>
+                          <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
                         </div>
                       </td>
 
-                      <td>{item.departemen.namaDepartemen}</td>
                       <td>
-                        <BadgeStatus nilai={item.jenisMcu} />
+                        <div className={styles.tableNama}>
+                          <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalMcu)}</span>
+                          <span>{labelStatus(item.jenisMcu)}</span>
+                        </div>
                       </td>
-                      <td>{formatTanggal(item.tanggalMcu)}</td>
 
                       <td>
-                        {formatTanggal(item.tanggalLock)}
-                        {item.terkunci ? (
-                          <div style={{ marginTop: 4 }}>
-                            <BadgeStatus nilai="TERKUNCI" teks="Terkunci" />
-                          </div>
-                        ) : (
-                          <div style={{ marginTop: 4, fontSize: 10.5, color: '#4a5768' }}>
-                            {item.sisaHariLock} hari lagi
-                          </div>
-                        )}
+                        <div className={styles.tableNama}>
+                          <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalLock)}</span>
+                          <span>{item.terkunci ? 'Sudah terkunci' : `${item.sisaHariLock} hari lagi`}</span>
+                        </div>
                       </td>
 
                       <td>{item.klinik?.namaKlinik ?? '-'}</td>
@@ -683,13 +677,13 @@ export default function JadwalMcuPage() {
                           !item.suratPengantar ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                               onClick={() => void hapusJadwal(item)}
                               disabled={proses}
                               title="Hapus jadwal yang salah input"
+                              aria-label="Hapus"
                             >
-                              <Trash2 size={12} />
-                              Hapus
+                              <Trash2 size={14} />
                             </button>
                           ) : null}
 
