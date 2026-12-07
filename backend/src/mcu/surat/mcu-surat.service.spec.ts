@@ -184,3 +184,51 @@ describe('McuSuratService.kirim', () => {
     );
   });
 });
+
+describe('McuSuratService — menu Surat Pengantar akun Klinik', () => {
+  function buat(o: { klinikAkun?: { id: number } | null; surat?: unknown } = {}) {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      klinik: { findFirst: jest.fn().mockResolvedValue('klinikAkun' in o ? o.klinikAkun : { id: 5 }) },
+      suratPengantar: {
+        findMany,
+        findUnique: jest.fn().mockResolvedValue(o.surat ?? null),
+      },
+    } as unknown as PrismaService;
+    const akses = new McuAksesService(prisma);
+    const service = new McuSuratService(prisma, akses, {} as McuNotifikasiService);
+    return { service, findMany };
+  }
+
+  it('akun Klinik hanya melihat surat terkirim untuk kliniknya, tanpa email karyawan', async () => {
+    const { service, findMany } = buat();
+    await service.daftarUntukKlinik(aktor(UserRole.KLINIK));
+    const arg = findMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ status: StatusSuratPengantar.TERKIRIM, klinikId: 5 });
+    expect(arg.select.jadwalMcu.select.karyawan.select).toEqual({ nik: true, nama: true, jabatan: true });
+  });
+
+  it('akun Klinik yang belum tertaut ke klinik tidak melihat surat siapa pun', async () => {
+    const { service, findMany } = buat({ klinikAkun: null });
+    await service.daftarUntukKlinik(aktor(UserRole.KLINIK));
+    expect(findMany.mock.calls[0][0].where.klinikId).toBe(-1);
+  });
+
+  it('role lain (Karyawan, Admin Dept, Dokter) ditolak', async () => {
+    const { service } = buat();
+    for (const role of [UserRole.KARYAWAN, UserRole.ADMIN_DEPT, UserRole.DOKTER, UserRole.SHE]) {
+      await expect(service.daftarUntukKlinik(aktor(role))).rejects.toThrow(ForbiddenException);
+    }
+  });
+
+  it('PDF surat klinik lain atau yang belum terkirim -> 404', async () => {
+    for (const surat of [
+      { klinikId: 9, status: StatusSuratPengantar.TERKIRIM, filePdf: 'x.pdf' },
+      { klinikId: 5, status: StatusSuratPengantar.DRAFT, filePdf: 'x.pdf' },
+      null,
+    ]) {
+      const { service } = buat({ surat });
+      await expect(service.pathPdfUntukKlinik(1, aktor(UserRole.KLINIK))).rejects.toThrow(NotFoundException);
+    }
+  });
+});

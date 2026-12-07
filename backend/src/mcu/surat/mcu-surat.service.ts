@@ -119,6 +119,82 @@ export class McuSuratService {
     });
   }
 
+  // ==================================================
+  // AKUN KLINIK - lihat & unduh surat yang ditujukan ke kliniknya
+  // ==================================================
+
+  /**
+   * Lingkup klinik untuk akun Klinik. Admin HC / portal (bukan akun Klinik)
+   * tidak dibatasi; akun Klinik yang belum tertaut ke klinik aktif -> -1.
+   */
+  private async lingkupKlinik(aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.KLINIK, UserRole.HC);
+    return this.akses.klinikLingkup(aktor);
+  }
+
+  /**
+   * Surat pengantar yang sudah terkirim ke klinik akun ini. Data karyawan
+   * dibatasi yang perlu klinik (NIK, nama, jabatan, departemen, tanggal &
+   * jenis pemeriksaan) - tanpa email/akun karyawan.
+   */
+  async daftarUntukKlinik(aktor: AktorMcu) {
+    const klinikId = await this.lingkupKlinik(aktor);
+
+    return this.prisma.suratPengantar.findMany({
+      where: {
+        status: StatusSuratPengantar.TERKIRIM,
+        ...(klinikId !== null ? { klinikId } : {}),
+      },
+      select: {
+        id: true,
+        nomorSurat: true,
+        tanggalTerbit: true,
+        tanggalKirim: true,
+        catatan: true,
+        filePdf: true,
+        klinik: { select: { id: true, namaKlinik: true } },
+        jadwalMcu: {
+          select: {
+            id: true,
+            tanggalMcu: true,
+            jenisMcu: true,
+            jenisPemeriksaan: true,
+            statusPendaftaran: true,
+            karyawan: { select: { nik: true, nama: true, jabatan: true } },
+            departemen: { select: { namaDepartemen: true } },
+            hasilMcu: { select: { id: true } },
+          },
+          orderBy: [{ tanggalMcu: 'asc' }, { id: 'asc' }],
+        },
+      },
+      orderBy: [{ tanggalTerbit: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  /** Path absolut PDF surat, hanya bila surat itu ditujukan ke klinik akun ini. */
+  async pathPdfUntukKlinik(id: number, aktor: AktorMcu) {
+    const klinikId = await this.lingkupKlinik(aktor);
+    const surat = await this.prisma.suratPengantar.findUnique({
+      where: { id },
+      select: { klinikId: true, status: true, filePdf: true },
+    });
+
+    if (
+      !surat ||
+      surat.status !== StatusSuratPengantar.TERKIRIM ||
+      (klinikId !== null && surat.klinikId !== klinikId)
+    ) {
+      throw new NotFoundException('Surat pengantar tidak ditemukan');
+    }
+
+    const path = surat.filePdf ? join(process.cwd(), 'uploads', surat.filePdf) : null;
+    if (!path || !existsSync(path)) {
+      throw new NotFoundException('File PDF surat belum tersedia. Hubungi Admin HC.');
+    }
+
+    return path;
+  }
+
   /** Jadwal yang sudah tersimpan tetapi suratnya belum diterbitkan. */
   async jadwalMenungguSurat() {
     return this.prisma.jadwalMcu.findMany({

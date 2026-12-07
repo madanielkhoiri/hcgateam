@@ -46,6 +46,8 @@ import styles from './mcu.module.css';
 type ItemMenuMcu = ModuleShellMenuItem & {
   peran: PeranMcu[];
   khususAdmin?: boolean;
+  /** Hanya untuk akun ber-role portal KLINIK (bukan admin yang memegang semua peran). */
+  khususKlinik?: boolean;
   /** Menu data MCU pribadi: juga tampil untuk SHE yang tertaut ke data karyawan. */
   pribadi?: boolean;
 };
@@ -72,6 +74,8 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
   { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE'] },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
+  // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.
+  { label: 'Surat Pengantar', href: '/hc/mcu/surat-klinik', initial: 'SP', icon: <FileText size={18} />, peran: ['KLINIK'], khususKlinik: true },
   { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'] },
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
@@ -90,6 +94,7 @@ function menuUntukPeran(
     adaDataKaryawan && peran.some((p) => PERAN_PUNYA_MCU_PRIBADI.includes(p));
   return MENU_MCU.flatMap((item) => {
     if (item.khususAdmin && !adminDashboard) return [];
+    if (item.khususKlinik && rolePortal !== 'KLINIK') return [];
     if (item.peran.some((p) => peran.includes(p))) return [item];
     if (item.pribadi && mcuPribadi) return [{ ...item, label: `${item.label} Saya` }];
     return [];

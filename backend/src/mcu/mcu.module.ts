@@ -30,6 +30,7 @@ import { McuRekomendasiService } from './rekomendasi/mcu-rekomendasi.service';
 import { McuRetensiController } from './retensi/mcu-retensi.controller';
 import { McuRetensiService } from './retensi/mcu-retensi.service';
 import { McuSuratController } from './surat/mcu-surat.controller';
+import { McuSuratKlinikController } from './surat/mcu-surat-klinik.controller';
 import { McuSuratService } from './surat/mcu-surat.service';
 import { McuLogAksesService } from './common/mcu-log-akses.service';
 import { McuSchedulerService } from './scheduler/mcu-scheduler.service';
@@ -44,6 +45,7 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuKlinikController,
     McuJadwalController,
     McuSuratController,
+    McuSuratKlinikController,
     McuHasilController,
     McuRekomendasiController,
     McuFollowUpController,
