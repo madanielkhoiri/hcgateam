@@ -49,16 +49,30 @@ describe('Katalog Inspeksi Peralatan', () => {
     expect(daftar.some((x) => x.item === 'Kondisi fisik dan kelengkapan aman')).toBe(true);
   });
 
-  it('alat tanpa template = null', () => {
-    expect(checklistPeralatan('Palu')).toBeNull();
+  it('alat di luar katalog = null', () => {
     expect(checklistPeralatan('Alat Fiktif')).toBeNull();
+  });
+
+  it('semua alat di katalog punya checklist khusus dengan pemeriksaan Fungsi dan Safety', () => {
+    const { KATALOG_INSPEKSI_PERALATAN } = jest.requireActual('./katalog-inspeksi-peralatan');
+    const semua = Object.keys(KATALOG_INSPEKSI_PERALATAN);
+    expect(semua.length).toBe(66);
+    for (const nama of semua) {
+      const daftar = checklistPeralatan(nama);
+      expect(daftar).not.toBeNull();
+      expect(daftar!.some((item) => item.aspek === 'Fungsi')).toBe(true);
+      expect(daftar!.some((item) => item.aspek === 'Safety')).toBe(true);
+      // Tidak ada item ganda dalam satu alat.
+      expect(new Set(daftar!.map((item) => item.item)).size).toBe(daftar!.length);
+    }
+    expect(checklistPeralatan('Palu')!.map((item) => item.item)).toContain('Kepala palu terpasang kuat, tidak goyang atau retak');
   });
 });
 
 describe('Inspeksi Peralatan digital', () => {
   it('menolak alat yang checklist-nya belum tersedia', async () => {
     const { service } = siapkanProgress();
-    await expect(service.buatForm(aktor, 'inspeksi-peralatan', 1, JSON.stringify({ ...isianGerinda(() => ['Baik', '']), jenisPeralatan: 'Palu' }), [await foto()]))
+    await expect(service.buatForm(aktor, 'inspeksi-peralatan', 1, JSON.stringify({ ...isianGerinda(() => ['Baik', '']), jenisPeralatan: 'Alat Fiktif' }), [await foto()]))
       .rejects.toThrow(/belum tersedia/);
   });
 

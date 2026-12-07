@@ -550,3 +550,17 @@ textarea.input {
   .segmented .seg { flex: 1 1 0; }
   .footer > * { flex: 1 1 auto; }
 }
+
+/* Dropdown jenis peralatan yang bisa diketik (combobox). */
+.combo { position: relative; }
+.combo .input { padding-left: 34px; padding-right: 38px; cursor: text; }
+.combo .input::placeholder { color: #50637d; }
+.comboIcon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #7f93ad; pointer-events: none; }
+.comboToggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: transparent; color: #50637d; cursor: pointer; border-radius: 8px; }
+.comboToggle:hover { background: #eef4fd; }
+.comboList { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); max-height: 300px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #d5e1f0; border-radius: 12px; box-shadow: 0 14px 34px rgba(15, 39, 74, 0.16); }
+.comboOption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #1c3354; cursor: pointer; }
+.comboOption small { color: #7f93ad; font-size: 11px; white-space: nowrap; }
+.comboOptionAktif { background: #eef4fd; }
+.comboOptionTerpilih { font-weight: 800; color: #0868f6; }
+.comboKosong { padding: 12px; font-size: 13px; color: #7f93ad; }

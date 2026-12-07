@@ -9,8 +9,8 @@
 // Owner hanya memantau. PDF laporan dibuat otomatis oleh server.
 // ==================================================
 
-import { Camera, CheckCircle2, CircleAlert, ImagePlus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Camera, CheckCircle2, ChevronDown, CircleAlert, ImagePlus, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { epromApi, urlFileEprom, type ProgressItem } from "@/lib/eprom-api";
 import { KATALOG_INSPEKSI_PERALATAN, checklistPeralatan } from "./equipment-inspection-catalog";
 import styles from "./eprom-digital-form.module.css";
@@ -73,6 +73,95 @@ export function PemilihFoto({ files, onChange, maks, label = "Tambah foto" }: { 
   );
 }
 
+/**
+ * Dropdown jenis peralatan yang bisa diketik untuk mencari (combobox).
+ * Panah atas/bawah + Enter untuk memilih, Esc untuk menutup.
+ */
+function PilihAlat({ nilai, onPilih }: { nilai: string; onPilih: (nama: string) => void }) {
+  const [buka, setBuka] = useState(false);
+  const [kata, setKata] = useState("");
+  const [sorot, setSorot] = useState(0);
+  const wadah = useRef<HTMLDivElement>(null);
+  const daftar = useRef<HTMLUListElement>(null);
+
+  const hasil = useMemo(() => {
+    const q = kata.trim().toLowerCase();
+    return SEMUA_ALAT
+      .filter((nama) => !q || nama.toLowerCase().includes(q))
+      .sort((a, b) => {
+        // Yang diawali kata kunci tampil lebih dulu.
+        const awalA = Number(!a.toLowerCase().startsWith(q));
+        const awalB = Number(!b.toLowerCase().startsWith(q));
+        return awalA - awalB || a.localeCompare(b);
+      });
+  }, [kata]);
+
+  useEffect(() => {
+    if (!buka) return;
+    const tutup = (event: MouseEvent) => {
+      if (!wadah.current?.contains(event.target as Node)) setBuka(false);
+    };
+    document.addEventListener("mousedown", tutup);
+    return () => document.removeEventListener("mousedown", tutup);
+  }, [buka]);
+
+  useEffect(() => {
+    daftar.current?.querySelector<HTMLElement>(`[data-index="${sorot}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [sorot]);
+
+  const pilih = (nama: string) => {
+    onPilih(nama);
+    setKata("");
+    setBuka(false);
+  };
+
+  return (
+    <div ref={wadah} className={styles.combo}>
+      <Search size={15} className={styles.comboIcon} aria-hidden="true" />
+      <input
+        className={styles.input}
+        role="combobox"
+        aria-expanded={buka}
+        aria-controls="daftar-jenis-peralatan"
+        aria-label="Jenis peralatan"
+        value={buka ? kata : nilai}
+        placeholder={nilai || "Ketik atau pilih alat… (mis. gerinda, genset, scaffolding)"}
+        onFocus={() => { setBuka(true); setKata(""); setSorot(0); }}
+        onClick={() => setBuka(true)}
+        onChange={(e) => { setKata(e.target.value); setBuka(true); setSorot(0); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setBuka(true); setSorot((i) => Math.min(i + 1, hasil.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setSorot((i) => Math.max(i - 1, 0)); }
+          else if (e.key === "Enter") { e.preventDefault(); if (buka && hasil[sorot]) pilih(hasil[sorot]); }
+          else if (e.key === "Escape") { setBuka(false); }
+        }}
+      />
+      <button type="button" className={styles.comboToggle} aria-label="Tampilkan daftar alat" tabIndex={-1} onClick={() => setBuka((x) => !x)}>
+        <ChevronDown size={16} />
+      </button>
+      {buka && (
+        <ul ref={daftar} id="daftar-jenis-peralatan" role="listbox" className={styles.comboList}>
+          {hasil.map((nama, index) => (
+            <li
+              key={nama}
+              role="option"
+              data-index={index}
+              aria-selected={nama === nilai}
+              className={`${styles.comboOption} ${index === sorot ? styles.comboOptionAktif : ""} ${nama === nilai ? styles.comboOptionTerpilih : ""}`}
+              onMouseEnter={() => setSorot(index)}
+              onMouseDown={(e) => { e.preventDefault(); pilih(nama); }}
+            >
+              <span>{nama}</span>
+              <small>{checklistPeralatan(nama)?.length ?? 0} item</small>
+            </li>
+          ))}
+          {!hasil.length && <li className={styles.comboKosong}>Alat &quot;{kata}&quot; tidak ditemukan.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function TombolHasil({ nilai, onPilih }: { nilai: Hasil; onPilih: (hasil: Hasil) => void }) {
   const opsi: Array<[Exclude<Hasil, "">, string]> = [["Baik", styles.segBaik], ["Tidak Baik", styles.segTidak], ["N/A", styles.segNa]];
   return (
@@ -95,7 +184,6 @@ export function EquipmentInspectionForm({ projectId, projectName, vendorName, di
 }) {
   const [pengawas, setPengawas] = useState("");
   const [tanggal, setTanggal] = useState(hariIni);
-  const [cari, setCari] = useState("");
   const [alat, setAlat] = useState("");
   const [merk, setMerk] = useState("");
   const [nomorUnit, setNomorUnit] = useState("");
@@ -106,9 +194,6 @@ export function EquipmentInspectionForm({ projectId, projectName, vendorName, di
   const [error, setError] = useState("");
 
   const checklist = alat ? checklistPeralatan(alat) : null;
-  const daftarAlat = SEMUA_ALAT
-    .filter((nama) => nama.toLowerCase().includes(cari.trim().toLowerCase()))
-    .sort((a, b) => Number(!KATALOG_INSPEKSI_PERALATAN[a]) - Number(!KATALOG_INSPEKSI_PERALATAN[b]) || a.localeCompare(b));
 
   const pilihAlat = (nama: string) => {
     setAlat(nama);
@@ -153,8 +238,8 @@ export function EquipmentInspectionForm({ projectId, projectName, vendorName, di
   return (
     <div className={styles.form}>
       <p className={styles.notice}>
-        Isi langsung di sini, tidak perlu upload PDF. Laporan PDF dibuat otomatis. Mode simulasi: checklist tersedia untuk alat bertemplate;
-        alat lain ditandai belum tersedia. Tidak untuk keputusan kelayakan aktual.
+        Isi langsung di sini, tidak perlu upload PDF. Laporan PDF dibuat otomatis. Keputusan kelayakan alat tetap
+        menjadi tanggung jawab pengawas yang memeriksa.
       </p>
 
       <section className={styles.card}>
@@ -177,22 +262,8 @@ export function EquipmentInspectionForm({ projectId, projectName, vendorName, di
         </div>
         <div className={styles.picker}>
           <span className={styles.field}><span>Jenis peralatan <span className={styles.wajib}>*</span></span></span>
-          <div style={{ position: "relative" }}>
-            <Search size={15} style={{ position: "absolute", left: 12, top: 14, color: "#7f93ad" }} aria-hidden="true" />
-            <input className={styles.input} style={{ paddingLeft: 34 }} value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari alat… (mis. gerinda, genset, scaffolding)" aria-label="Cari jenis peralatan" />
-          </div>
-          <div className={styles.pickerList}>
-            {daftarAlat.map((nama) => {
-              const punyaTemplate = Boolean(KATALOG_INSPEKSI_PERALATAN[nama]);
-              return (
-                <button key={nama} type="button" onClick={() => pilihAlat(nama)} aria-pressed={alat === nama} className={`${styles.chip} ${punyaTemplate ? "" : styles.chipMuted} ${alat === nama ? styles.chipOn : ""}`} title={punyaTemplate ? "Checklist tersedia" : "Checklist khusus belum tersedia"}>
-                  <span className={styles.dot} aria-hidden="true" />{nama}
-                </button>
-              );
-            })}
-            {!daftarAlat.length && <span className={styles.muted}>Alat tidak ditemukan.</span>}
-          </div>
-          <p className={styles.muted}>Titik hijau = checklist tersedia. Garis putus-putus = checklist khusus belum tersedia.</p>
+          <PilihAlat nilai={alat} onPilih={pilihAlat} />
+          <p className={styles.muted}>{SEMUA_ALAT.length} jenis alat, masing-masing dengan checklist fungsi &amp; safety. Ketik untuk mencari.</p>
         </div>
       </section>
 
