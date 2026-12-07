@@ -340,7 +340,7 @@ export default function RiwayatKaryawanPage() {
           <>
             {rekom.status === 'FIT'
               ? 'Karyawan dinyatakan FIT bekerja.'
-              : `Perlu Follow Up. Rentang FU: ${formatTanggal(fu?.tanggalMulaiFu ?? null)} s/d ${formatTanggal(fu?.batasWaktuFu ?? null)}${durasi ? ` (${durasi} hari)` : ''}.`}
+              : `Perlu Follow Up. ${fu?.tanggalMulaiFu ? `Rentang FU: ${formatTanggal(fu.tanggalMulaiFu)} s/d ` : 'Batas FU: '}${formatTanggal(fu?.batasWaktuFu ?? null)}${durasi ? ` (${durasi} hari)` : ''}.`}
             {rekom.nomorSuratRujukan ? ` No. rujukan ${rekom.nomorSuratRujukan}.` : ''}
             {rekom.penyakit ? <div>Penyakit: {rekom.penyakit}</div> : null}
             {rekom.catatanMedisTerbatas ? <div>Catatan: {rekom.catatanMedisTerbatas}</div> : null}
@@ -356,7 +356,7 @@ export default function RiwayatKaryawanPage() {
         let todo: string | undefined;
         if (!fuSelesai) {
           if (!fu.tanggalPilihanKaryawan) {
-            todo = `Admin Dept perlu mengajukan jadwal & klinik Follow Up (rentang ${formatTanggal(fu.tanggalMulaiFu)} s/d ${formatTanggal(fu.batasWaktuFu)}).`;
+            todo = `Admin Dept perlu mengajukan jadwal & klinik Follow Up (${fu.tanggalMulaiFu ? `${formatTanggal(fu.tanggalMulaiFu)} s/d ` : 'paling lambat '}${formatTanggal(fu.batasWaktuFu)}).`;
           } else if (fu.hasilFollowUp.length === 0) {
             todo = `${fu.klinik?.namaKlinik ?? 'Klinik'} belum upload hasil Follow Up. Jadwal FU: ${formatTanggal(fu.tanggalPilihanKaryawan)}.`;
           }

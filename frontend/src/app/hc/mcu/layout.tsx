@@ -65,27 +65,30 @@ const PERAN_PUNYA_MCU_PRIBADI: PeranMcu[] = ['SHE'];
 // tampilan ringkas khusus (Rekomendasi -> /rekomendasi/saya, Hasil MCU ->
 // /hasil/saya). Menu murni administratif (Surat Pengantar, Klinik, dst)
 // tetap disembunyikan karena endpoint-nya memang menolak role Karyawan.
+// Urutan mengikuti alur MCU: pantau -> jadwal -> surat -> hasil -> rekomendasi
+// -> follow up -> induksi ulang, lalu arsip/laporan. Master data (Karyawan,
+// Klinik) dipisah di bawah dengan pembatas kelompok.
 const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Dashboard', href: '/hc/mcu/dashboard', initial: 'DB', icon: <LayoutDashboard size={18} />, peran: ['HC'], khususAdmin: true },
   { label: 'Monitoring', href: '/hc/mcu/pantauan', initial: 'MO', icon: <Activity size={18} />, peran: ['HC'] },
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'], pribadi: true },
-  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'], pribadi: true },
-  // Admin Dept mengajukan tanggal & klinik FU dalam rentang dari Dokter.
-  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'ADMIN_DEPT', 'KARYAWAN', 'KLINIK'], pribadi: true },
-  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
-  // Satu karyawan, seluruh siklus: jadwal -> hasil -> rekomendasi -> FU -> induksi.
-  { label: 'Riwayat Karyawan', href: '/hc/mcu/riwayat', initial: 'RW', icon: <FolderOpen size={18} />, peran: ['HC', 'DOKTER', 'SHE', 'ADMIN_DEPT'] },
-  { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-klinik', initial: 'SP', icon: <FileText size={18} />, peran: ['KLINIK'], khususKlinik: true },
-  { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'] },
+  { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'], pribadi: true },
+  { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
+  // Admin Dept mengajukan tanggal & klinik FU dalam rentang dari Dokter.
+  { label: 'Follow Up', href: '/hc/mcu/follow-up', initial: 'FU', icon: <RefreshCw size={18} />, peran: ['HC', 'DOKTER', 'ADMIN_DEPT', 'KARYAWAN', 'KLINIK'], pribadi: true },
+  { label: 'Induksi Ulang', href: '/hc/mcu/induksi-ulang', initial: 'IU', icon: <GraduationCap size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
+  // Satu karyawan, seluruh siklus: jadwal -> hasil -> rekomendasi -> FU -> induksi.
+  { label: 'Riwayat Karyawan', href: '/hc/mcu/riwayat', initial: 'RW', icon: <FolderOpen size={18} />, peran: ['HC', 'DOKTER', 'SHE', 'ADMIN_DEPT'] },
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
-  { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', icon: <Archive size={18} />, peran: ['HC'] },
   { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
-  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'] },
+  { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', icon: <Archive size={18} />, peran: ['HC'] },
+  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
+  { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'], group: 'Master Data' },
 ];
 
 function menuUntukPeran(
@@ -230,7 +233,7 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
   return (
     <McuContext.Provider value={konteks}>
       <ModuleShell
-        title="Modul MCU"
+        title="MCU"
         subtitle="Human Capital"
         deptBadge={{ text: 'HC', color: '#45566b', soft: '#3a4859' }}
         tone="slate"
