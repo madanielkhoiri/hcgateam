@@ -61,8 +61,13 @@ export class BarisSuratPengantarDto {
 }
 
 export class TerbitkanSuratBatchDto {
+  /**
+   * Opsional: klinik tujuan diambil otomatis dari klinik pada Jadwal MCU.
+   * Hanya wajib bila semua jadwal yang dipilih belum punya klinik.
+   */
+  @IsOptional()
   @IsInt()
-  klinikId: number;
+  klinikId?: number;
 
   @IsOptional()
   @IsString()
@@ -229,6 +234,9 @@ export class McuSuratService {
   /**
    * Generate surat pengantar batch (PDF + nomor otomatis) mencakup
    * beberapa Jadwal MCU sekaligus ke satu klinik tujuan yang sama.
+   * Klinik tujuan = klinik yang sudah dipilih pada Jadwal MCU (otomatis);
+   * jadwal dari klinik berbeda ditolak agar tidak dipindah diam-diam.
+   * Jadwal yang belum punya klinik ikut klinik surat.
    * Jenis Pemeriksaan & Tanggal MCU diisi manual per baris di sini;
    * identitas karyawan (NIK/Nama/Jabatan/Departemen) tetap diambil dari
    * Jadwal MCU -> Database Karyawan, tidak diketik ulang.
@@ -236,23 +244,54 @@ export class McuSuratService {
   async terbitkan(dto: TerbitkanSuratBatchDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
 
-    const klinik = await this.prisma.klinik.findUnique({
-      where: { id: dto.klinikId },
-    });
-
-    if (!klinik) {
-      throw new NotFoundException('Klinik tidak ditemukan');
-    }
-
     const jadwalIds = dto.jadwal.map((item) => item.jadwalMcuId);
     const jadwalList = await this.prisma.jadwalMcu.findMany({
       where: { id: { in: jadwalIds } },
+      include: {
+        karyawan: { select: { nama: true } },
+        klinik: { select: { namaKlinik: true } },
+      },
     });
 
     if (jadwalList.length !== jadwalIds.length) {
       throw new BadRequestException(
         'Sebagian Jadwal MCU yang dipilih tidak ditemukan',
       );
+    }
+
+    // Klinik tujuan mengikuti klinik di Jadwal MCU.
+    const klinikJadwal = [
+      ...new Set(
+        jadwalList
+          .map((jadwal) => jadwal.klinikId)
+          .filter((id): id is number => id !== null),
+      ),
+    ];
+    if (klinikJadwal.length > 1) {
+      throw new BadRequestException(
+        'Jadwal yang dipilih berada di klinik berbeda. Satu surat pengantar hanya untuk satu klinik - terbitkan surat terpisah per klinik.',
+      );
+    }
+    const klinikId = klinikJadwal[0] ?? dto.klinikId;
+    if (!klinikId) {
+      throw new BadRequestException(
+        'Jadwal yang dipilih belum punya klinik. Pilih klinik tujuan terlebih dahulu.',
+      );
+    }
+    if (dto.klinikId && dto.klinikId !== klinikId) {
+      const beda = jadwalList.find((jadwal) => jadwal.klinikId && jadwal.klinikId !== dto.klinikId);
+      throw new BadRequestException(
+        `Jadwal ${beda?.karyawan.nama ?? ''} dijadwalkan di ${beda?.klinik?.namaKlinik ?? 'klinik lain'}. ` +
+          'Ubah kliniknya di menu Jadwal bila memang pindah klinik.',
+      );
+    }
+
+    const klinik = await this.prisma.klinik.findUnique({
+      where: { id: klinikId },
+    });
+
+    if (!klinik) {
+      throw new NotFoundException('Klinik tidak ditemukan');
     }
 
     for (const jadwal of jadwalList) {
@@ -288,7 +327,7 @@ export class McuSuratService {
           nomorSurat,
           nomorUrut,
           tahunTerbit,
-          klinikId: dto.klinikId,
+          klinikId,
           tanggalTerbit,
           catatan,
           status: StatusSuratPengantar.DRAFT,
@@ -300,7 +339,7 @@ export class McuSuratService {
         await tx.jadwalMcu.update({
           where: { id: baris.jadwalMcuId },
           data: {
-            klinikId: dto.klinikId,
+            klinikId,
             jenisPemeriksaan: baris.jenisPemeriksaan.trim(),
             tanggalMcu: tanggalSaja(baris.tanggalMcu),
             suratPengantarId: dibuat.id,

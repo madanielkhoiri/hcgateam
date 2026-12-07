@@ -165,8 +165,28 @@ export default function SuratPengantarPage() {
 
   const jumlahDipilih = Object.keys(dipilih).length;
 
+  // Klinik tujuan otomatis = klinik yang sudah dipilih di Jadwal MCU.
+  // Satu surat untuk satu klinik: jadwal klinik lain tidak bisa dicentang.
+  const klinikOtomatis = useMemo(() => {
+    const pertama = menunggu.find((item) => dipilih[item.id] && item.klinik);
+    return pertama?.klinik ?? null;
+  }, [menunggu, dipilih]);
+  const klinikTujuanId = klinikOtomatis ? String(klinikOtomatis.id) : klinikId;
+  const klinikLain = (item: JadwalMenunggu) =>
+    Boolean(item.klinik && klinikTujuanId && String(item.klinik.id) !== klinikTujuanId);
+  // Jadwal diurutkan per klinik supaya mudah memilih satu klinik sekaligus.
+  const menungguUrut = useMemo(
+    () =>
+      [...menunggu].sort((a, b) =>
+        Number(!a.klinik) - Number(!b.klinik) ||
+        (a.klinik?.namaKlinik ?? '').localeCompare(b.klinik?.namaKlinik ?? '') ||
+        a.tanggalMcu.localeCompare(b.tanggalMcu),
+      ),
+    [menunggu],
+  );
+
   const bisaTerbitkan =
-    klinikId &&
+    klinikTujuanId &&
     jumlahDipilih > 0 &&
     Object.values(dipilih).every(
       (baris) => baris.jenisPemeriksaan.trim() && baris.tanggalMcu,
@@ -178,7 +198,7 @@ export default function SuratPengantarPage() {
 
     try {
       const hasil = await mcuApi.kirim<SuratPengantar>('/surat-pengantar/terbitkan', {
-        klinikId: Number(klinikId),
+        klinikId: Number(klinikTujuanId),
         catatan: catatan.trim() || undefined,
         jadwal: Object.entries(dipilih).map(([jadwalMcuId, baris]) => ({
           jadwalMcuId: Number(jadwalMcuId),
@@ -553,7 +573,7 @@ export default function SuratPengantarPage() {
       {dialogTerbuka ? (
         <Dialog
           judul="Terbitkan Surat Pengantar"
-          keterangan="Pilih klinik tujuan, lalu centang jadwal MCU yang akan digabung dalam 1 surat."
+          keterangan="Centang jadwal MCU yang akan digabung dalam 1 surat. Klinik tujuan otomatis mengikuti klinik di jadwal."
           onTutup={() => setDialogTerbuka(false)}
           aksi={
             <>
@@ -581,12 +601,19 @@ export default function SuratPengantarPage() {
         >
           <div className={styles.formGrid}>
             <Field label="Klinik Tujuan" lebar>
+              {klinikOtomatis ? (
+                <input
+                  className={styles.input}
+                  readOnly
+                  value={`${klinikOtomatis.namaKlinik}${klinikOtomatis.terkoneksi ? ' (terkoneksi)' : ''} - otomatis dari jadwal`}
+                />
+              ) : (
               <select
                 className={styles.select}
                 value={klinikId}
                 onChange={(event) => setKlinikId(event.target.value)}
               >
-                <option value="">Pilih klinik</option>
+                <option value="">Otomatis dari jadwal yang dicentang</option>
                 {klinikList.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.namaKlinik}
@@ -594,6 +621,7 @@ export default function SuratPengantarPage() {
                   </option>
                 ))}
               </select>
+              )}
             </Field>
 
             <Field label="Catatan Tambahan pada Surat (opsional)" lebar>
@@ -613,21 +641,25 @@ export default function SuratPengantarPage() {
                   <tr>
                     <th />
                     <th>Karyawan</th>
+                    <th>Klinik di Jadwal</th>
                     <th>Jenis Pemeriksaan</th>
                     <th>Tanggal MCU</th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {menunggu.map((item) => {
+                  {menungguUrut.map((item) => {
                     const baris = dipilih[item.id];
+                    const terkunci = !baris && klinikLain(item);
 
                     return (
-                      <tr key={item.id}>
+                      <tr key={item.id} style={terkunci ? { opacity: 0.45 } : undefined}>
                         <td>
                           <input
                             type="checkbox"
                             checked={Boolean(baris)}
+                            disabled={terkunci}
+                            title={terkunci ? 'Klinik berbeda - terbitkan di surat terpisah' : undefined}
                             onChange={() => toggleJadwal(item)}
                           />
                         </td>
@@ -637,6 +669,14 @@ export default function SuratPengantarPage() {
                             <strong>{item.karyawan.nama}</strong>
                             <span>{item.karyawan.nik}</span>
                           </div>
+                        </td>
+
+                        <td>
+                          {item.klinik ? (
+                            item.klinik.namaKlinik
+                          ) : (
+                            <span style={{ color: '#a35a00' }}>Belum ada - ikut klinik surat</span>
+                          )}
                         </td>
 
                         <td>
@@ -677,6 +717,17 @@ export default function SuratPengantarPage() {
             {daftarTerpilih.length === 0 ? (
               <p style={{ marginTop: 10, color: '#4a5768', fontSize: 11.5 }}>
                 Centang minimal 1 karyawan untuk diterbitkan surat pengantarnya.
+              </p>
+            ) : null}
+            {klinikTujuanId && menunggu.some(klinikLain) ? (
+              <p style={{ marginTop: 6, color: '#4a5768', fontSize: 11.5 }}>
+                Jadwal di klinik lain diredupkan - terbitkan di surat terpisah. Bila karyawan memang pindah klinik,
+                ubah kliniknya dulu di menu Jadwal.
+              </p>
+            ) : null}
+            {!klinikOtomatis && jumlahDipilih > 0 && !klinikId ? (
+              <p style={{ marginTop: 6, color: '#a35a00', fontSize: 11.5 }}>
+                Jadwal yang dicentang belum punya klinik. Pilih Klinik Tujuan di atas.
               </p>
             ) : null}
           </div>

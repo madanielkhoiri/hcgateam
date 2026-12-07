@@ -91,9 +91,43 @@ describe('McuSuratService.terbitkan — validasi', () => {
   });
 
   it('melempar NotFoundException kalau klinik tidak ada', async () => {
-    const { service } = buatService({ klinik: null });
+    const { service } = buatService({ klinik: null, jadwalList: [jadwalFixture(1)] });
 
     await expect(service.terbitkan(DTO_DASAR as any, aktor(UserRole.HC))).rejects.toThrow(NotFoundException);
+  });
+
+  it('klinik tujuan otomatis dari klinik di Jadwal MCU (tanpa memilih klinik)', async () => {
+    const { service } = buatService({ jadwalList: [{ ...jadwalFixture(1), klinikId: 5, karyawan: { nama: 'Budi' }, klinik: { namaKlinik: 'A' } }] });
+    const prisma = (service as any).prisma;
+    jest.spyOn(service, 'cetakUlang').mockResolvedValue({} as never);
+    jest.spyOn(service, 'kirim').mockResolvedValue({} as never);
+    await service.terbitkan({ jadwal: DTO_DASAR.jadwal } as any, aktor(UserRole.HC));
+    expect(prisma.klinik.findUnique).toHaveBeenCalledWith({ where: { id: 5 } });
+  });
+
+  it('menolak jadwal dari klinik berbeda dalam satu surat', async () => {
+    const { service } = buatService({
+      jadwalList: [
+        { ...jadwalFixture(1), klinikId: 5, karyawan: { nama: 'Budi' }, klinik: { namaKlinik: 'A' } },
+        { ...jadwalFixture(2), klinikId: 7, karyawan: { nama: 'Sari' }, klinik: { namaKlinik: 'B' } },
+      ],
+    });
+    await expect(
+      service.terbitkan(
+        { jadwal: [...DTO_DASAR.jadwal, { jadwalMcuId: 2, jenisPemeriksaan: 'Berkala', tanggalMcu: '2026-01-10' }] } as any,
+        aktor(UserRole.HC),
+      ),
+    ).rejects.toThrow('klinik berbeda');
+  });
+
+  it('menolak bila klinik yang dipilih HC beda dengan klinik di jadwal (tidak dipindah diam-diam)', async () => {
+    const { service } = buatService({ jadwalList: [{ ...jadwalFixture(1), klinikId: 7, karyawan: { nama: 'Sari' }, klinik: { namaKlinik: 'Klinik B' } }] });
+    await expect(service.terbitkan(DTO_DASAR as any, aktor(UserRole.HC))).rejects.toThrow('Sari dijadwalkan di Klinik B');
+  });
+
+  it('jadwal tanpa klinik wajib memilih klinik tujuan', async () => {
+    const { service } = buatService({ jadwalList: [jadwalFixture(1)] });
+    await expect(service.terbitkan({ jadwal: DTO_DASAR.jadwal } as any, aktor(UserRole.HC))).rejects.toThrow('belum punya klinik');
   });
 
   it('menolak kalau sebagian jadwal MCU yang dipilih tidak ditemukan', async () => {
