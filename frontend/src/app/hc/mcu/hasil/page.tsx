@@ -212,7 +212,9 @@ function HasilSayaPage() {
 }
 
 function HasilAdminPage() {
-  const { punyaPeran } = useMcu();
+  const { punyaPeran, user, profil } = useMcu();
+  // Akun Klinik wajib tertaut ke data klinik (menu Klinik) agar bisa upload.
+  const klinikBelumTertaut = user.role === 'KLINIK' && profil !== null && !profil.klinik;
   const bolehUnggah = punyaPeran('HC', 'KLINIK');
   const bolehBukaFile = punyaPeran('HC', 'DOKTER');
 
@@ -384,6 +386,12 @@ function HasilAdminPage() {
         </div>
       </div>
 
+      {klinikBelumTertaut ? (
+        <Pesan jenis="error">
+          Akun Anda belum ditautkan ke data klinik mana pun, jadi daftar upload kosong. Minta Admin HC membuka menu
+          Klinik, menandai klinik Anda sebagai terkoneksi, dan memilih akun ini sebagai akun kliniknya.
+        </Pesan>
+      ) : null}
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 

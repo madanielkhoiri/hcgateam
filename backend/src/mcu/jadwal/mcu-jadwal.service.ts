@@ -379,6 +379,20 @@ export class McuJadwalService {
       await this.akses.wajibDepartemenSendiri(aktor, jadwal.departemenId);
     }
 
+    // Surat pengantar sudah dikirim ke klinik: isi surat harus tetap cocok.
+    if (jadwal.suratPengantarId) {
+      if (!olehHc) {
+        throw new ForbiddenException(
+          'Surat pengantar untuk jadwal ini sudah dikirim ke klinik. Perubahan hanya dapat dilakukan Admin HC.',
+        );
+      }
+      if (dto.klinikId !== undefined && dto.klinikId !== jadwal.klinikId) {
+        throw new BadRequestException(
+          'Jadwal ini sudah masuk surat pengantar ke klinik lain. Hapus surat pengantarnya dulu bila klinik perlu diganti.',
+        );
+      }
+    }
+
     const tanggalMcu = dto.tanggalMcu
       ? tanggalSaja(dto.tanggalMcu)
       : jadwal.tanggalMcu;

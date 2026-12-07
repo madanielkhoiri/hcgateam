@@ -461,7 +461,7 @@ export default function JadwalMcuPage() {
             </div>
             <div>
               <strong>{ringkasan.draft}</strong>
-              <p>Masih draft</p>
+              <p>Terjadwal (belum terkunci)</p>
             </div>
           </article>
           <article className={`${styles.statCard} ${styles.statKuning}`}>
@@ -505,7 +505,7 @@ export default function JadwalMcuPage() {
             onChange={(event) => setFilterStatus(event.target.value)}
           >
             <option value="">Semua Status</option>
-            <option value="DRAFT">Draft</option>
+            <option value="DRAFT">Terjadwal</option>
             <option value="TERKUNCI">Terkunci</option>
             <option value="SELESAI">Selesai</option>
             <option value="DIBATALKAN">Dibatalkan</option>
@@ -587,7 +587,8 @@ export default function JadwalMcuPage() {
                   const bolehUbah =
                     item.statusPendaftaran !== 'SELESAI' &&
                     item.statusPendaftaran !== 'DIBATALKAN' &&
-                    (adalahHc || (bolehJadwalkan && !item.terkunci));
+                    // Surat sudah dikirim ke klinik: perubahan lewat HC saja.
+                    (adalahHc || (bolehJadwalkan && !item.terkunci && !item.suratPengantar));
 
                   return (
                     <tr key={item.id}>
@@ -620,7 +621,11 @@ export default function JadwalMcuPage() {
                       <td>{item.klinik?.namaKlinik ?? '-'}</td>
 
                       <td>
-                        <BadgeStatus nilai={item.statusPendaftaran} />
+                        {/* DRAFT = jadwal sah, hanya belum dikunci H-3 (masih bisa diubah). */}
+                        <BadgeStatus
+                          nilai={item.statusPendaftaran}
+                          teks={item.statusPendaftaran === 'DRAFT' ? 'Terjadwal' : undefined}
+                        />
                         {item.statusPendaftaran === 'DIBATALKAN' && item.alasanPerubahanHc ? (
                           <div
                             style={{ marginTop: 4, maxWidth: 200, marginInline: 'auto', whiteSpace: 'normal', fontSize: 10.5, lineHeight: 1.4, color: '#7a1d16' }}

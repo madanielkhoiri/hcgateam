@@ -16,6 +16,7 @@ import {
   Prisma,
   StatusPendaftaran,
   StatusReview,
+  StatusSuratPengantar,
   TipeNotifikasiMcu,
   UserRole,
 } from '@prisma/client';
@@ -153,7 +154,12 @@ export class McuHasilService {
         statusPendaftaran: {
           in: [StatusPendaftaran.DRAFT, StatusPendaftaran.TERKUNCI],
         },
-        tanggalMcu: { lte: hariIni() },
+        // Sudah lewat tanggal MCU, ATAU surat pengantarnya sudah dikirim ke
+        // klinik (karyawan bisa datang lebih awal/tanggal bergeser).
+        OR: [
+          { tanggalMcu: { lte: hariIni() } },
+          { suratPengantar: { status: StatusSuratPengantar.TERKIRIM } },
+        ],
       },
       include: {
         karyawan: { select: { id: true, nik: true, nama: true } },

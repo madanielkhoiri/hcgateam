@@ -314,6 +314,15 @@ describe('McuJadwalService.ubah', () => {
     await expect(service.ubah(1, {} as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
   });
 
+  it('jadwal yang suratnya sudah dikirim ke klinik: Admin Dept ditolak, HC tidak boleh ganti klinik', async () => {
+    const jadwal = { ...jadwalFixture({ statusPendaftaran: StatusPendaftaran.DRAFT, departemenId: 3 }), suratPengantarId: 9, klinikId: 5 };
+    const admin = buatService({ jadwalFindUnique: jadwal, departemenFindMany: jest.fn().mockResolvedValue([{ id: 3 }]) });
+    await expect(admin.service.ubah(1, { catatan: 'x' } as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow('sudah dikirim ke klinik');
+
+    const hc = buatService({ jadwalFindUnique: jadwal });
+    await expect(hc.service.ubah(1, { klinikId: 6 } as any, aktor(UserRole.HC))).rejects.toThrow('Hapus surat pengantarnya dulu');
+  });
+
   it('jadwal belum terkunci: Admin Dept di luar departemennya ditolak', async () => {
     const { service } = buatService({
       jadwalFindUnique: jadwalFixture({ statusPendaftaran: StatusPendaftaran.DRAFT, departemenId: 3 }),
