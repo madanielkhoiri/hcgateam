@@ -967,7 +967,7 @@
 
 /* ==================================================
    POLA TABEL MCU (versi baca-cepat)
-   - teks rata kiri, angka rata kanan (.angka)
+   - judul kolom & isi rata tengah (permintaan user)
    - judul kolom huruf biasa, bukan kapital kecil
    - info pendukung (NIK, alamat, no HP) di bawah nama, warna redup
    - kolom aksi di kanan, tanpa belang zebra
@@ -983,13 +983,13 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
-  text-align: left;
+  text-align: center;
   text-transform: none;
 }
 
 .table tbody td {
   padding: 12px 14px;
-  text-align: left;
+  text-align: center;
 }
 
 .table tbody tr:nth-child(even) td {
@@ -1002,7 +1002,7 @@
 
 .table .angka,
 .table thead th.angka {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1012,7 +1012,7 @@
 }
 
 .tableNama {
-  align-items: flex-start;
+  align-items: center;
   gap: 3px;
 }
 
@@ -1026,17 +1026,8 @@
 }
 
 .rowAksi {
-  justify-content: flex-start;
+  justify-content: center;
   align-items: center;
-}
-
-/* Kolom aksi (sel yang berisi .rowAksi) rata kanan beserta judulnya. */
-.table tbody td:has(> .rowAksi) .rowAksi {
-  justify-content: flex-end;
-}
-
-.table:has(tbody td:last-child > .rowAksi) thead th:last-child {
-  text-align: right;
 }
 
 /* Tombol ikon (Edit / Hapus) di baris tabel. */

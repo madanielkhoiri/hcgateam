@@ -333,7 +333,7 @@ export default function KlinikMcuPage() {
                     <td>{item.picKlinik ?? <span style={{ color: '#4a5768' }}>Belum diisi</span>}</td>
 
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                         <BadgeStatus
                           nilai={item.terkoneksi ? 'FIT' : 'netral'}
                           teks={item.terkoneksi ? 'Terkoneksi' : 'Non-terkoneksi'}
