@@ -1399,9 +1399,13 @@ enum StatusReview {
   SELESAI
 }
 
+// UNFIT = Dokter menyatakan tidak layak bekerja: tanpa Follow Up / induksi,
+// karyawan otomatis masuk daftar "Tidak Boleh Bekerja" sampai ada
+// rekomendasi FIT/FU yang lebih baru (tindak lanjut HC, mis. proses PHK).
 enum StatusRekomendasi {
   FIT
   FOLLOW_UP
+  UNFIT
 }
 
 // Pembiayaan FU dipilih HC: mandiri atau ditanggung HCGA.

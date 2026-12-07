@@ -116,6 +116,7 @@ export default function DashboardMcuPage() {
     ? [
         { label: 'FIT', value: tren.statusRekomendasi.fit, color: '#079669' },
         { label: 'Follow Up', value: tren.statusRekomendasi.followUp, color: '#f17c16' },
+        { label: 'UNFIT', value: tren.statusRekomendasi.unfit ?? 0, color: '#b42318' },
       ]
     : [];
 

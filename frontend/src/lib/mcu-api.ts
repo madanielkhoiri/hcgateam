@@ -34,7 +34,7 @@ export type StatusPendaftaran =
   | 'DIBATALKAN';
 export type StatusSuratPengantar = 'DRAFT' | 'TERKIRIM';
 export type StatusReview = 'MENUNGGU' | 'DIREVIEW' | 'SELESAI';
-export type StatusRekomendasi = 'FIT' | 'FOLLOW_UP';
+export type StatusRekomendasi = 'FIT' | 'FOLLOW_UP' | 'UNFIT';
 export type StatusFollowUp =
   | 'MENUNGGU_TANGGAL'
   | 'TERJADWAL'
@@ -369,7 +369,7 @@ export type RekapPenyakitMcu = {
 export type TrenDashboardMcu = {
   tahun: number;
   trenBulanan: Array<{ bulan: number; total: number }>;
-  statusRekomendasi: { fit: number; followUp: number };
+  statusRekomendasi: { fit: number; followUp: number; unfit?: number };
 };
 
 export type PeranSaya = {
@@ -607,6 +607,7 @@ export const LABEL_STATUS: Record<string, string> = {
   DIREVIEW: 'Direview',
   FIT: 'FIT',
   FOLLOW_UP: 'Follow Up',
+  UNFIT: 'UNFIT',
   MENUNGGU_TANGGAL: 'Menunggu Tanggal',
   TERJADWAL: 'Terjadwal',
   DIAJUKAN: 'Menunggu Persetujuan SHE',
@@ -675,6 +676,7 @@ export function nadaStatus(nilai: string | null | undefined): string {
     case 'FIT_SAKIT':
       return 'sukses';
     case 'FOLLOW_UP':
+    case 'UNFIT':
     case 'TERLAMBAT_RESCHEDULE':
     case 'DIBATALKAN':
     case 'RESIGN':
@@ -732,10 +734,12 @@ export type KepatuhanMcu = {
 export type TidakBolehBekerjaMcu = {
   karyawan: { id: number; nik: string; nama: string; jabatan: string | null };
   departemen: { id: number; namaDepartemen: string };
-  alasan: Array<'MCU_EXPIRED' | 'FOLLOW_UP'>;
+  alasan: Array<'MCU_EXPIRED' | 'FOLLOW_UP' | 'UNFIT'>;
   tanggalMcuExpired: string | null;
   hariExpired: number | null;
   followUp: { status: StatusFollowUp; batasWaktuFu: string | null; tanggalPilihanKaryawan: string | null; sejak: string } | null;
+  /** Tanggal Dokter menyatakan UNFIT (rekomendasi terakhir). */
+  unfitSejak: string | null;
   jadwalMcuBerikutnya: string | null;
 };
 

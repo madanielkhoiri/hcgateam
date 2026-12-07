@@ -227,6 +227,57 @@ describe('McuRekomendasiService.submit', () => {
   });
 });
 
+describe('McuRekomendasiService.submit — UNFIT (tidak layak bekerja)', () => {
+  it('menolak UNFIT tanpa diagnosis / alasan', async () => {
+    const { service } = buatService();
+    await expect(
+      service.submit(100, { status: StatusRekomendasi.UNFIT } as any, aktor(UserRole.DOKTER)),
+    ).rejects.toThrow('Diagnosis / alasan UNFIT wajib diisi Dokter');
+  });
+
+  it('UNFIT menyimpan diagnosis, TIDAK membuat Follow Up, tanpa surat rujukan/COF/SUK', async () => {
+    const { service, create, followUpCreate, hasilMcuUpdate } = buatService();
+
+    await service.submit(
+      100,
+      { status: StatusRekomendasi.UNFIT, penyakit: 'Gagal ginjal kronis', fileCof: 'x.pdf', ...rentang } as any,
+      aktor(UserRole.DOKTER),
+    );
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: StatusRekomendasi.UNFIT,
+          penyakit: 'Gagal ginjal kronis',
+          fileCof: null,
+          nomorSuratRujukan: null,
+        }),
+      }),
+    );
+    expect(followUpCreate).not.toHaveBeenCalled();
+    expect(hasilMcuUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { statusReview: StatusReview.SELESAI } }),
+    );
+  });
+
+  it('review ulang FU dengan hasil UNFIT menutup siklus Follow Up asalnya', async () => {
+    const { service, followUpUpdate } = buatService();
+
+    await service.submit(
+      100,
+      { status: StatusRekomendasi.UNFIT, penyakit: 'TBC', hasilFollowUpAsalId: 55 } as any,
+      aktor(UserRole.DOKTER),
+    );
+
+    expect(followUpUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 5 },
+        data: expect.objectContaining({ status: StatusFollowUp.SELESAI }),
+      }),
+    );
+  });
+});
+
 describe('McuRekomendasiService — nama penyakit rekomendasi Follow Up', () => {
   const pdf = { filePdfRekomendasi: 'mcu/rekomendasi/hasil.pdf' };
   const fu = { status: StatusRekomendasi.FOLLOW_UP, suratRujukanFu: 'mcu/rujukan/1.pdf', ...pdf, ...rentang };

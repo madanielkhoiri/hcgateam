@@ -222,6 +222,7 @@ describe('McuDashboardService.historyKaryawan', () => {
       totalJadwal: 3,
       totalRekomendasi: 3,
       totalSiklusFollowUp: 1,
+      totalUnfit: 0,
       totalFit: 2,
     });
   });

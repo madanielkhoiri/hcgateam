@@ -52,7 +52,7 @@ type HasilFuRiwayat = {
 
 type RekomRiwayat = {
   id: number;
-  status: 'FIT' | 'FOLLOW_UP';
+  status: 'FIT' | 'FOLLOW_UP' | 'UNFIT';
   siklusKe: number;
   tanggalSubmit: string;
   penyakit: string | null;
@@ -333,12 +333,21 @@ export default function RiwayatKaryawanPage() {
       daftar.push({
         kunci: `rekom-${rekom.id}`,
         judul: rekom.hasilFollowUpAsalId ? 'Review ulang Dokter' : 'Rekomendasi Dokter',
-        keadaan: rekom.status === 'FIT' ? 'selesai' : fu && fu.status !== 'SELESAI' ? 'jalan' : 'selesai',
+        keadaan:
+          rekom.status === 'UNFIT'
+            ? 'gagal'
+            : rekom.status === 'FIT'
+              ? 'selesai'
+              : fu && fu.status !== 'SELESAI'
+                ? 'jalan'
+                : 'selesai',
         status: rekom.status,
         tanggal: rekom.tanggalSubmit,
         isi: (
           <>
-            {rekom.status === 'FIT'
+            {rekom.status === 'UNFIT'
+              ? 'Karyawan dinyatakan UNFIT (tidak layak bekerja) dan masuk daftar Tidak Boleh Bekerja.'
+              : rekom.status === 'FIT'
               ? 'Karyawan dinyatakan FIT bekerja.'
               : `Perlu Follow Up. ${fu?.tanggalMulaiFu ? `Rentang FU: ${formatTanggal(fu.tanggalMulaiFu)} s/d ` : 'Batas FU: '}${formatTanggal(fu?.batasWaktuFu ?? null)}${durasi ? ` (${durasi} hari)` : ''}.`}
             {rekom.nomorSuratRujukan ? ` No. rujukan ${rekom.nomorSuratRujukan}.` : ''}
@@ -348,6 +357,7 @@ export default function RiwayatKaryawanPage() {
         ),
         oleh: rekom.dokter.name,
         berkas: berkasRekom,
+        todo: rekom.status === 'UNFIT' ? 'Karyawan UNFIT: perlu tindak lanjut HC (status kepegawaian).' : undefined,
       });
 
       if (fu) {
@@ -411,6 +421,7 @@ export default function RiwayatKaryawanPage() {
     } else if (terakhir.status === 'FOLLOW_UP' && terakhir.followUp?.status !== 'SELESAI') {
       daftar.push({ kunci: `review-${terakhir.id}`, judul: 'Review ulang Dokter', keadaan: 'belum', status: 'MENUNGGU', teksStatus: 'Belum', tanggal: null, isi: 'Menunggu hasil Follow Up.', berkas: [] });
     }
+    if (terakhir?.status === 'UNFIT') return daftar;
     if (!terakhir || !terakhir.induksiUlang) {
       const fitBelumAjukan = terakhir?.status === 'FIT';
       daftar.push({
@@ -432,9 +443,11 @@ export default function RiwayatKaryawanPage() {
     ? data.siklus.map((siklus) => {
         const langkah = susunLangkah(siklus);
         const berjalan = langkah.find((item) => item.keadaan === 'jalan');
-        const gagal = langkah.some((item) => item.keadaan === 'gagal');
+        const gagal = siklus.statusPendaftaran === 'DIBATALKAN';
         const fit = siklus.hasilMcu?.rekomendasi.some((rekom) => rekom.status === 'FIT');
-        return { siklus, langkah, berjalan, gagal, fit };
+        const rekomAkhir = siklus.hasilMcu?.rekomendasi[siklus.hasilMcu.rekomendasi.length - 1];
+        const unfit = rekomAkhir?.status === 'UNFIT';
+        return { siklus, langkah, berjalan, gagal, fit, unfit };
       })
     : [];
   const induksiTambahan = data ? data.induksiTambahan.map((item) => langkahInduksi(item, 'Induksi Ulang Tambahan')) : [];
@@ -455,6 +468,7 @@ export default function RiwayatKaryawanPage() {
 
   function statusSiklus(item: (typeof tampilan)[number]) {
     if (item.gagal) return <BadgeStatus nilai="DIBATALKAN" />;
+    if (item.unfit) return <BadgeStatus nilai="UNFIT" teks="UNFIT · Tidak boleh bekerja" />;
     if (item.berjalan) return <BadgeStatus nilai="MENUNGGU" teks="Sedang berjalan" />;
     return <BadgeStatus nilai="SELESAI" teks={item.fit ? 'FIT · Selesai' : 'Selesai'} />;
   }

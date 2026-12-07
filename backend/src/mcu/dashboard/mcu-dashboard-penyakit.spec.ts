@@ -79,13 +79,13 @@ describe('McuDashboardService.penyakitTerbanyak', () => {
     expect(hasil.bulan).toBe(2);
   });
 
-  it('mengirim rentang tanggal yang benar ke database (hanya FOLLOW_UP berpenyakit)', async () => {
+  it('mengirim rentang tanggal yang benar ke database (hanya FOLLOW_UP / UNFIT berpenyakit)', async () => {
     const { service, findMany } = buatService([]);
 
     await service.penyakitTerbanyak('BULAN', 2026, 12);
 
     const where = findMany.mock.calls[0][0].where;
-    expect(where.status).toBe('FOLLOW_UP');
+    expect(where.status).toEqual({ in: ['FOLLOW_UP', 'UNFIT'] });
     expect(where.penyakit).toEqual({ not: null });
     expect(where.tanggalSubmit.gte).toEqual(new Date(Date.UTC(2026, 11, 1)));
     expect(where.tanggalSubmit.lt).toEqual(new Date(Date.UTC(2027, 0, 1)));

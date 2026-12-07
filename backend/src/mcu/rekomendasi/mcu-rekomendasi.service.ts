@@ -124,6 +124,28 @@ export class UbahRekomendasiDto {
 }
 
 /** Validasi rentang FU dari Dokter: mulai >= hari ini, sampai >= mulai. */
+/** Label status rekomendasi untuk judul notifikasi. */
+export function labelRekomendasi(status: StatusRekomendasi): string {
+  if (status === StatusRekomendasi.FIT) return 'FIT';
+  if (status === StatusRekomendasi.UNFIT) return 'UNFIT';
+  return 'Follow Up';
+}
+
+/** Pesan ke karyawan sesuai keputusan Dokter (tanpa catatan medis). */
+function pesanKaryawan(status: StatusRekomendasi, teksRentangFu: string): string {
+  if (status === StatusRekomendasi.FIT) {
+    return 'Anda dinyatakan FIT. Proses dilanjutkan ke pendaftaran induksi ulang K3.';
+  }
+  if (status === StatusRekomendasi.UNFIT) {
+    return 'Berdasarkan hasil MCU, Dokter menyatakan Anda belum layak bekerja (UNFIT). ' +
+      'Untuk sementara Anda tidak diperkenankan bekerja; HC akan menghubungi Anda untuk tindak lanjut.';
+  }
+  return 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia. ' +
+    (teksRentangFu
+      ? `Follow Up dilaksanakan ${teksRentangFu}; jadwal & klinik akan diajukan Admin Dept Anda.`
+      : 'Jadwal & klinik Follow Up akan diajukan Admin Dept Anda sesuai rentang dari Dokter.');
+}
+
 export function rentangFuValid(mulaiTeks?: string, sampaiTeks?: string, cekMulai = true) {
   if (!mulaiTeks || !sampaiTeks) {
     throw new BadRequestException(
@@ -341,7 +363,7 @@ export class McuRekomendasiService {
   }
 
   /**
-   * Dokter submit rekomendasi FIT atau FU.
+   * Dokter submit rekomendasi FIT, Follow Up, atau UNFIT (tidak layak bekerja).
    * Bila FU, surat rujukan Dokter wajib dilampirkan dan
    * record FOLLOW_UP otomatis dibuat; pembiayaan kemudian ditentukan HC.
    */
@@ -375,6 +397,11 @@ export class McuRekomendasiService {
         'Nama penyakit wajib diisi Dokter untuk rekomendasi Follow Up',
       );
     }
+    if (dto.status === StatusRekomendasi.UNFIT && !penyakit) {
+      throw new BadRequestException(
+        'Diagnosis / alasan UNFIT wajib diisi Dokter',
+      );
+    }
 
     const rentangFu =
       dto.status === StatusRekomendasi.FOLLOW_UP ? rentangFuValid(dto.fuMulai, dto.fuSampai) : null;
@@ -390,7 +417,7 @@ export class McuRekomendasiService {
           dokterId: aktor.id,
           status: dto.status,
           catatanMedisTerbatas: dto.catatanMedisTerbatas?.trim() || null,
-          penyakit: dto.status === StatusRekomendasi.FOLLOW_UP ? penyakit : null,
+          penyakit: dto.status === StatusRekomendasi.FIT ? null : penyakit,
           filePdfRekomendasi: dto.filePdfRekomendasi ?? null,
           suratRujukanFu: dto.suratRujukanFu ?? null,
           // COF & SUK hanya untuk FIT (opsional).
@@ -424,8 +451,8 @@ export class McuRekomendasiService {
           select: { followUpId: true },
         });
 
-        // FIT menutup siklus FU asal; masih FU berarti loop berlanjut.
-        if (dto.status === StatusRekomendasi.FIT) {
+        // FIT / UNFIT menutup siklus FU asal; masih FU berarti loop berlanjut.
+        if (dto.status !== StatusRekomendasi.FOLLOW_UP) {
           await tx.followUp.update({
             where: { id: hasilFu.followUpId },
             data: { status: StatusFollowUp.SELESAI, ditutupAt: sekarang },
@@ -455,7 +482,7 @@ export class McuRekomendasiService {
     });
 
     // Visibilitas rekomendasi: HC dan Admin Dept (Bagian 4.5 poin 5).
-    const label = dto.status === StatusRekomendasi.FIT ? 'FIT' : 'Follow Up';
+    const label = labelRekomendasi(dto.status);
     const teksRentang = rentangFu
       ? `${formatTanggalIndonesia(rentangFu.mulai)} s/d ${formatTanggalIndonesia(rentangFu.sampai)} (${rentangFu.hari} hari)`
       : '';
@@ -470,7 +497,10 @@ export class McuRekomendasiService {
         (dto.status === StatusRekomendasi.FOLLOW_UP
           ? ` Surat rujukan FU sudah tersedia. Follow Up dilaksanakan ${teksRentang}; ` +
             'Admin Dept mohon mengajukan tanggal & klinik FU di menu Follow Up.'
-          : ' Silakan lanjutkan pengajuan induksi ulang.'),
+          : dto.status === StatusRekomendasi.UNFIT
+            ? ' Karyawan dinyatakan tidak layak bekerja dan otomatis masuk daftar Tidak Boleh Bekerja. ' +
+              'Mohon tindak lanjut HC.'
+            : ' Silakan lanjutkan pengajuan induksi ulang.'),
     };
 
     const target = [
@@ -486,18 +516,14 @@ export class McuRekomendasiService {
     );
 
     // Karyawan bersangkutan langsung menerima hasilnya (in-app + WA Fonnte).
-    const fit = dto.status === StatusRekomendasi.FIT;
     if (hasil.jadwalMcu.karyawan.akunId) {
       await this.notifikasi.kirimBanyak(
         this.notifikasi.duaKanal({
           tipe: TipeNotifikasiMcu.REKOMENDASI_FIT_FU,
           refTabel: 'rekomendasi_mcu',
           refId: rekomendasi.id,
-          judul: `Hasil MCU Anda: ${fit ? 'FIT' : 'Follow Up'}`,
-          pesan: fit
-            ? 'Anda dinyatakan FIT. Proses dilanjutkan ke pendaftaran induksi ulang K3.'
-            : 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia. ' +
-              `Follow Up dilaksanakan ${teksRentang}; jadwal & klinik akan diajukan Admin Dept Anda.`,
+          judul: `Hasil MCU Anda: ${label}`,
+          pesan: pesanKaryawan(dto.status, teksRentang),
           penerimaId: hasil.jadwalMcu.karyawan.akunId,
           penerimaEmail: null,
         }),
@@ -543,6 +569,9 @@ export class McuRekomendasiService {
   async ubah(id: number, dto: UbahRekomendasiDto, aktor: AktorMcu) {
     const rekomendasi = await this.rekomendasiBolehDiubah(id, aktor);
     const fu = rekomendasi.status === StatusRekomendasi.FOLLOW_UP;
+    const fit = rekomendasi.status === StatusRekomendasi.FIT;
+    // Penyakit / diagnosis wajib untuk Follow Up maupun UNFIT.
+    const wajibPenyakit = !fit;
 
     if (dto.filePdfRekomendasi !== undefined && !dto.filePdfRekomendasi) {
       throw new BadRequestException('PDF rekomendasi Dokter tidak boleh dikosongkan');
@@ -551,8 +580,10 @@ export class McuRekomendasiService {
       throw new BadRequestException('Surat rujukan FU tidak boleh dikosongkan');
     }
     const penyakit = dto.penyakit !== undefined ? rapikanPenyakit(dto.penyakit) : undefined;
-    if (fu && penyakit !== undefined && !penyakit) {
-      throw new BadRequestException('Nama penyakit wajib diisi untuk rekomendasi Follow Up');
+    if (wajibPenyakit && penyakit !== undefined && !penyakit) {
+      throw new BadRequestException(
+        fu ? 'Nama penyakit wajib diisi untuk rekomendasi Follow Up' : 'Diagnosis / alasan UNFIT wajib diisi',
+      );
     }
 
     // Koreksi rentang FU oleh Dokter/HC selama hasil FU belum masuk.
@@ -580,11 +611,11 @@ export class McuRekomendasiService {
       where: { id },
       data: {
         ...(dto.catatanMedisTerbatas !== undefined ? { catatanMedisTerbatas: dto.catatanMedisTerbatas.trim() || null } : {}),
-        ...(fu && penyakit !== undefined ? { penyakit } : {}),
+        ...(wajibPenyakit && penyakit !== undefined ? { penyakit } : {}),
         ...(dto.filePdfRekomendasi ? { filePdfRekomendasi: dto.filePdfRekomendasi } : {}),
         ...(fu && dto.suratRujukanFu ? { suratRujukanFu: dto.suratRujukanFu } : {}),
-        ...(!fu && dto.fileCof ? { fileCof: dto.fileCof } : {}),
-        ...(!fu && dto.fileSuk ? { fileSuk: dto.fileSuk } : {}),
+        ...(fit && dto.fileCof ? { fileCof: dto.fileCof } : {}),
+        ...(fit && dto.fileSuk ? { fileSuk: dto.fileSuk } : {}),
       },
       include: REKOMENDASI_INCLUDE,
     });
@@ -596,10 +627,10 @@ export class McuRekomendasiService {
     if (fu && dto.suratRujukanFu && dto.suratRujukanFu !== rekomendasi.suratRujukanFu) {
       this.berkas.hapus(rekomendasi.suratRujukanFu);
     }
-    if (!fu && dto.fileCof && dto.fileCof !== rekomendasi.fileCof) {
+    if (fit && dto.fileCof && dto.fileCof !== rekomendasi.fileCof) {
       this.berkas.hapus(rekomendasi.fileCof);
     }
-    if (!fu && dto.fileSuk && dto.fileSuk !== rekomendasi.fileSuk) {
+    if (fit && dto.fileSuk && dto.fileSuk !== rekomendasi.fileSuk) {
       this.berkas.hapus(rekomendasi.fileSuk);
     }
     return this.saringPenyakit(diperbarui, aktor);
@@ -639,7 +670,7 @@ export class McuRekomendasiService {
           data: { statusReview: StatusReview.MENUNGGU },
           select: { followUpId: true },
         });
-        if (rekomendasi.status === StatusRekomendasi.FIT) {
+        if (rekomendasi.status !== StatusRekomendasi.FOLLOW_UP) {
           await tx.followUp.update({
             where: { id: hasilFu.followUpId },
             data: { status: StatusFollowUp.TERLAKSANA, ditutupAt: null },
@@ -690,18 +721,13 @@ export class McuRekomendasiService {
       include: REKOMENDASI_INCLUDE,
     });
 
-    const fit = diperbarui.status === StatusRekomendasi.FIT;
-
     await this.notifikasi.kirimBanyak(
       this.notifikasi.duaKanal({
         tipe: TipeNotifikasiMcu.REKOMENDASI_FIT_FU,
         refTabel: 'rekomendasi_mcu',
         refId: diperbarui.id,
-        judul: `Hasil MCU Anda: ${fit ? 'FIT' : 'Follow Up'}`,
-        pesan: fit
-          ? 'Anda dinyatakan FIT. Proses dilanjutkan ke pendaftaran induksi ulang K3.'
-          : 'Anda perlu menjalani Follow Up. Surat rujukan dari Dokter sudah tersedia, ' +
-            'jadwal & klinik Follow Up akan diajukan Admin Dept Anda sesuai rentang dari Dokter.',
+        judul: `Hasil MCU Anda: ${labelRekomendasi(diperbarui.status)}`,
+        pesan: pesanKaryawan(diperbarui.status, ''),
         penerimaId: karyawan.akunId,
         penerimaEmail: karyawan.email,
       }),

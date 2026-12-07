@@ -1,4 +1,4 @@
-import { StatusFollowUp, UserRole } from '@prisma/client';
+import { StatusFollowUp, StatusRekomendasi, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
 import { McuLogAksesService } from '../common/mcu-log-akses.service';
@@ -33,9 +33,13 @@ describe('McuDashboardService.prosesMacet', () => {
 });
 
 describe('McuDashboardService.tidakBolehBekerja', () => {
-  function prismaDengan(rows: unknown[]) {
+  function prismaDengan(rows: unknown[], rekom: unknown[] = []) {
     const findMany = jest.fn().mockResolvedValue(rows);
-    return { prisma: { karyawan: { findMany } } as unknown as PrismaService, findMany };
+    const rekomFindMany = jest.fn().mockResolvedValue(rekom);
+    return {
+      prisma: { karyawan: { findMany }, rekomendasiMcu: { findMany: rekomFindMany } } as unknown as PrismaService,
+      findMany,
+    };
   }
 
   it('memberi alasan MCU_EXPIRED dan/atau FOLLOW_UP', async () => {
@@ -60,6 +64,35 @@ describe('McuDashboardService.tidakBolehBekerja', () => {
     expect(hasil[0].alasan).toEqual(['MCU_EXPIRED']);
     expect(hasil[0].hariExpired).toBe(10);
     expect(hasil[1].alasan).toEqual(['FOLLOW_UP']);
+  });
+
+  it('UNFIT hanya berlaku bila rekomendasi terakhir UNFIT; FIT yang lebih baru mencabutnya', async () => {
+    const dasar = {
+      jabatan: null,
+      tanggalMcuExpired: tambahBulan(hariIni(), 6),
+      departemen: { id: 3, namaDepartemen: 'GA' },
+      followUp: [],
+      jadwalMcu: [],
+    };
+    const { prisma } = prismaDengan(
+      [
+        { ...dasar, id: 1, nik: '1', nama: 'Unfit' },
+        { ...dasar, id: 2, nik: '2', nama: 'Sudah FIT lagi' },
+      ],
+      [
+        // urut tanggalSubmit desc (sesuai query)
+        { status: StatusRekomendasi.FIT, tanggalSubmit: new Date('2026-12-05'), hasilMcu: { jadwalMcu: { karyawanId: 2 } } },
+        { status: StatusRekomendasi.UNFIT, tanggalSubmit: new Date('2026-12-01'), hasilMcu: { jadwalMcu: { karyawanId: 1 } } },
+        { status: StatusRekomendasi.UNFIT, tanggalSubmit: new Date('2026-06-01'), hasilMcu: { jadwalMcu: { karyawanId: 2 } } },
+      ],
+    );
+
+    const hasil = await new McuDashboardService(prisma).tidakBolehBekerja();
+
+    expect(hasil).toHaveLength(1);
+    expect(hasil[0].karyawan.id).toBe(1);
+    expect(hasil[0].alasan).toEqual(['UNFIT']);
+    expect(hasil[0].unfitSejak).toEqual(new Date('2026-12-01'));
   });
 
   it('Admin Dept dibatasi departemennya', async () => {

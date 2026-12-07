@@ -33,6 +33,7 @@ import {
 import {
   formatTanggal,
   formatWaktu,
+  labelStatus,
   mcuApi,
   unduhBerkas,
   type HasilHalaman,
@@ -461,7 +462,7 @@ function RekomendasiAdminPage() {
     try {
       await mcuApi.ubah(`/rekomendasi/${item.id}`, {
         catatanMedisTerbatas: catatan.trim(),
-        ...(item.status === 'FOLLOW_UP' ? { penyakit: penyakit.trim() } : {}),
+        ...(item.status !== 'FIT' ? { penyakit: penyakit.trim() } : {}),
         ...(item.status === 'FOLLOW_UP' && fuMulai ? { fuMulai } : {}),
         ...(item.status === 'FOLLOW_UP' && fuSampai ? { fuSampai } : {}),
         ...(filePdfRekomendasi ? { filePdfRekomendasi } : {}),
@@ -483,7 +484,7 @@ function RekomendasiAdminPage() {
   async function hapusRekomendasi(item: Rekomendasi) {
     if (
       !confirm(
-        `Hapus rekomendasi ${item.status === 'FIT' ? 'FIT' : 'Follow Up'} untuk ` +
+        `Hapus rekomendasi ${labelStatus(item.status)} untuk ` +
           `${item.hasilMcu.jadwalMcu.karyawan.nama}? Hasilnya akan kembali ke antrean review Dokter ` +
           'sehingga bisa direkomendasikan ulang.',
       )
@@ -519,11 +520,11 @@ function RekomendasiAdminPage() {
       await mcuApi.kirim(`/rekomendasi/hasil/${hasilMcuId}/submit`, {
         status,
         catatanMedisTerbatas: catatan.trim() || undefined,
-        penyakit: status === 'FOLLOW_UP' ? penyakit.trim() : undefined,
+        penyakit: status !== 'FIT' ? penyakit.trim() : undefined,
         fuMulai: status === 'FOLLOW_UP' ? fuMulai : undefined,
         fuSampai: status === 'FOLLOW_UP' ? fuSampai : undefined,
         filePdfRekomendasi: filePdfRekomendasi ?? undefined,
-        suratRujukanFu: suratRujukanFu ?? undefined,
+        suratRujukanFu: status === 'FOLLOW_UP' ? (suratRujukanFu ?? undefined) : undefined,
         fileCof: status === 'FIT' ? (fileCof ?? undefined) : undefined,
         fileSuk: status === 'FIT' ? (fileSuk ?? undefined) : undefined,
         hasilFollowUpAsalId: hasilFuAsalId ?? undefined,
@@ -532,7 +533,9 @@ function RekomendasiAdminPage() {
       setSukses(
         status === 'FIT'
           ? `Rekomendasi FIT untuk ${namaPasien} tersimpan. HC & Admin Dept sudah dinotifikasi.`
-          : `Rekomendasi Follow Up untuk ${namaPasien} tersimpan beserta surat rujukan.`,
+          : status === 'UNFIT'
+            ? `${namaPasien} dinyatakan UNFIT dan otomatis masuk daftar Tidak Boleh Bekerja. HC & Admin Dept sudah dinotifikasi.`
+            : `Rekomendasi Follow Up untuk ${namaPasien} tersimpan beserta surat rujukan.`,
       );
 
       setReviewTerbuka(false);
@@ -819,6 +822,7 @@ function RekomendasiAdminPage() {
             <option value="">Semua Status</option>
             <option value="FIT">FIT</option>
             <option value="FOLLOW_UP">Follow Up</option>
+            <option value="UNFIT">UNFIT</option>
           </select>
 
           <select
@@ -898,7 +902,7 @@ function RekomendasiAdminPage() {
                     </td>
 
                     {bolehLihatPenyakit ? (
-                      <td>{item.status === 'FOLLOW_UP' ? item.penyakit || '-' : '-'}</td>
+                      <td>{item.status !== 'FIT' ? item.penyakit || '-' : '-'}</td>
                     ) : null}
 
                     <td>{item.dokter.name}</td>
@@ -1043,7 +1047,7 @@ function RekomendasiAdminPage() {
                 disabled={
                   proses ||
                   (!rekomEdit && status === 'FOLLOW_UP' && !suratRujukanFu) ||
-                  (status === 'FOLLOW_UP' && !penyakit.trim()) ||
+                  (status !== 'FIT' && !penyakit.trim()) ||
                   (!rekomEdit && status === 'FOLLOW_UP' && (!fuMulai || !fuSampai)) ||
                   (status === 'FOLLOW_UP' && rentangFuSalah) ||
                   mengunggah !== null
@@ -1074,7 +1078,7 @@ function RekomendasiAdminPage() {
                 className={styles.select}
                 value={status}
                 disabled={Boolean(rekomEdit)}
-                title={rekomEdit ? 'Keputusan FIT/Follow Up tidak bisa diubah. Hapus rekomendasi lalu review ulang bila salah pilih.' : undefined}
+                title={rekomEdit ? 'Keputusan FIT/Follow Up/UNFIT tidak bisa diubah. Hapus rekomendasi lalu review ulang bila salah pilih.' : undefined}
                 onChange={(event) =>
                   setStatus(event.target.value as StatusRekomendasi)
                 }
@@ -1083,6 +1087,7 @@ function RekomendasiAdminPage() {
                 <option value="FOLLOW_UP">
                   Follow Up - perlu pemeriksaan lanjutan
                 </option>
+                <option value="UNFIT">UNFIT - tidak layak bekerja</option>
               </select>
             </Field>
 
@@ -1163,8 +1168,8 @@ function RekomendasiAdminPage() {
                 })
               : null}
 
-            {status === 'FOLLOW_UP' ? (
-              <Field label="Nama Penyakit / Diagnosis (wajib)" lebar>
+            {status !== 'FIT' ? (
+              <Field label={status === 'UNFIT' ? 'Diagnosis / Alasan UNFIT (wajib)' : 'Nama Penyakit / Diagnosis (wajib)'} lebar>
                 <input
                   className={styles.input}
                   value={penyakit}
@@ -1232,6 +1237,17 @@ function RekomendasiAdminPage() {
               </Field>
             ) : null}
           </div>
+
+          {status === 'UNFIT' ? (
+            <div style={{ marginTop: 12 }}>
+              <Pesan jenis="error">
+                UNFIT berarti karyawan tidak layak bekerja: tidak ada Follow Up
+                maupun induksi ulang. Karyawan otomatis masuk daftar Tidak Boleh
+                Bekerja, dan HC &amp; Admin Dept mendapat notifikasi untuk tindak
+                lanjut (mis. proses kepegawaian).
+              </Pesan>
+            </div>
+          ) : null}
 
           {status === 'FOLLOW_UP' ? (
             <div style={{ marginTop: 12 }}>

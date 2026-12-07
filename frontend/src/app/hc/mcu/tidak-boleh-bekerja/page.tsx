@@ -48,6 +48,7 @@ export default function TidakBolehBekerjaPage() {
 
   const jumlahExpired = data.filter((item) => item.alasan.includes('MCU_EXPIRED')).length;
   const jumlahFu = data.filter((item) => item.alasan.includes('FOLLOW_UP')).length;
+  const jumlahUnfit = data.filter((item) => item.alasan.includes('UNFIT')).length;
 
   return (
     <>
@@ -65,9 +66,10 @@ export default function TidakBolehBekerjaPage() {
           <div>
             <h1>Karyawan Tidak Boleh Bekerja</h1>
             <p>
-              Karyawan aktif yang MCU-nya sudah expired atau masih Follow Up
-              (belum FIT). Jangan ditugaskan ke lapangan sampai MCU berlaku /
-              dinyatakan FIT.
+              Karyawan aktif yang dinyatakan UNFIT oleh Dokter, MCU-nya sudah
+              expired, atau masih Follow Up (belum FIT). Jangan ditugaskan ke
+              lapangan sampai MCU berlaku / dinyatakan FIT. UNFIT perlu tindak
+              lanjut HC.
             </p>
           </div>
         </div>
@@ -77,7 +79,7 @@ export default function TidakBolehBekerjaPage() {
 
       <Panel
         judul={`${data.length} karyawan`}
-        keterangan={`MCU expired: ${jumlahExpired} · Masih Follow Up: ${jumlahFu}`}
+        keterangan={`UNFIT: ${jumlahUnfit} · MCU expired: ${jumlahExpired} · Masih Follow Up: ${jumlahFu}`}
       >
         <div className={styles.filterBar}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
@@ -97,6 +99,7 @@ export default function TidakBolehBekerjaPage() {
             onChange={(event) => setFilterAlasan(event.target.value)}
           >
             <option value="">Semua alasan</option>
+            <option value="UNFIT">UNFIT (tidak layak bekerja)</option>
             <option value="MCU_EXPIRED">MCU expired</option>
             <option value="FOLLOW_UP">Masih Follow Up</option>
           </select>
@@ -107,7 +110,7 @@ export default function TidakBolehBekerjaPage() {
         ) : tampil.length === 0 ? (
           <Kosong
             judul={data.length ? 'Tidak ada yang cocok' : 'Semua karyawan boleh bekerja'}
-            keterangan={data.length ? 'Ubah kata kunci atau filter.' : 'Tidak ada karyawan dengan MCU expired atau Follow Up berjalan.'}
+            keterangan={data.length ? 'Ubah kata kunci atau filter.' : 'Tidak ada karyawan UNFIT, MCU expired, atau Follow Up berjalan.'}
           />
         ) : (
           <div className={styles.tableWrap}>
@@ -134,7 +137,10 @@ export default function TidakBolehBekerjaPage() {
                     </td>
                     <td>{item.departemen.namaDepartemen}</td>
                     <td>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        {item.alasan.includes('UNFIT') ? (
+                          <span className={`${styles.badge} ${styles.bahaya}`}>UNFIT</span>
+                        ) : null}
                         {item.alasan.includes('MCU_EXPIRED') ? (
                           <span className={`${styles.badge} ${styles.bahaya}`}>MCU Expired</span>
                         ) : null}
@@ -144,6 +150,11 @@ export default function TidakBolehBekerjaPage() {
                       </div>
                     </td>
                     <td style={{ fontSize: 12, lineHeight: 1.6 }}>
+                      {item.alasan.includes('UNFIT') ? (
+                        <div>
+                          Dinyatakan UNFIT oleh Dokter {formatTanggal(item.unfitSejak)} · menunggu tindak lanjut HC
+                        </div>
+                      ) : null}
                       {item.alasan.includes('MCU_EXPIRED') ? (
                         <div>
                           Expired {formatTanggal(item.tanggalMcuExpired)} ({item.hariExpired} hari lalu)

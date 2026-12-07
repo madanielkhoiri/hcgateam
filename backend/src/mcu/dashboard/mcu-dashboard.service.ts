@@ -212,8 +212,9 @@ export class McuDashboardService {
   }
 
   /**
-   * Karyawan aktif yang TIDAK BOLEH BEKERJA: MCU sudah expired, atau
-   * masih Follow Up dan belum FIT. `departemenIds` = batas departemen
+   * Karyawan aktif yang TIDAK BOLEH BEKERJA: MCU sudah expired, masih
+   * Follow Up dan belum FIT, atau rekomendasi Dokter terakhirnya UNFIT
+   * (tidak layak bekerja - tindak lanjut HC). `departemenIds` = batas departemen
    * (Admin Dept); undefined = semua departemen (HC/SHE/Admin).
    */
   async tidakBolehBekerja(departemenIds?: number[]) {
@@ -226,6 +227,7 @@ export class McuDashboardService {
         OR: [
           { tanggalMcuExpired: { lt: hari } },
           { followUp: { some: { status: FU_BELUM_FIT } } },
+          { jadwalMcu: { some: { hasilMcu: { rekomendasi: { some: { status: StatusRekomendasi.UNFIT } } } } } },
         ],
       },
       select: {
@@ -251,12 +253,35 @@ export class McuDashboardService {
       orderBy: [{ departemen: { namaDepartemen: 'asc' } }, { nama: 'asc' }],
     });
 
-    return karyawan.map((item) => {
+    // UNFIT hanya berlaku bila itu keputusan Dokter TERAKHIR karyawan tsb;
+    // rekomendasi FIT/FU yang lebih baru mencabutnya.
+    const rekomTerakhir = new Map<number, { status: StatusRekomendasi; tanggalSubmit: Date }>();
+    if (karyawan.length) {
+      const daftarRekom = await this.prisma.rekomendasiMcu.findMany({
+        where: { hasilMcu: { jadwalMcu: { karyawanId: { in: karyawan.map((item) => item.id) } } } },
+        select: {
+          status: true,
+          tanggalSubmit: true,
+          hasilMcu: { select: { jadwalMcu: { select: { karyawanId: true } } } },
+        },
+        orderBy: { tanggalSubmit: 'desc' },
+      });
+      for (const rekom of daftarRekom) {
+        const id = rekom.hasilMcu.jadwalMcu.karyawanId;
+        if (!rekomTerakhir.has(id)) rekomTerakhir.set(id, { status: rekom.status, tanggalSubmit: rekom.tanggalSubmit });
+      }
+    }
+
+    return karyawan.flatMap((item) => {
       const expired = item.tanggalMcuExpired !== null && item.tanggalMcuExpired < hari;
       const fu = item.followUp[0] ?? null;
+      const terakhir = rekomTerakhir.get(item.id);
+      const unfit = terakhir?.status === StatusRekomendasi.UNFIT ? terakhir : null;
       const alasan: string[] = [];
+      if (unfit) alasan.push('UNFIT');
       if (expired) alasan.push('MCU_EXPIRED');
       if (fu) alasan.push('FOLLOW_UP');
+      if (!alasan.length) return [];
 
       return {
         karyawan: { id: item.id, nik: item.nik, nama: item.nama, jabatan: item.jabatan },
@@ -267,6 +292,7 @@ export class McuDashboardService {
         followUp: fu
           ? { status: fu.status, batasWaktuFu: fu.batasWaktuFu, tanggalPilihanKaryawan: fu.tanggalPilihanKaryawan, sejak: fu.createdAt }
           : null,
+        unfitSejak: unfit?.tanggalSubmit ?? null,
         jadwalMcuBerikutnya: item.jadwalMcu[0]?.tanggalMcu ?? null,
       };
     });
@@ -481,7 +507,7 @@ export class McuDashboardService {
     const awal = new Date(Date.UTC(tahun, 0, 1));
     const akhir = new Date(Date.UTC(tahun + 1, 0, 1));
 
-    const [jadwal, fit, followUp] = await Promise.all([
+    const [jadwal, fit, followUp, unfit] = await Promise.all([
       this.prisma.jadwalMcu.findMany({
         where: { tanggalMcu: { gte: awal, lt: akhir } },
         select: { tanggalMcu: true },
@@ -495,6 +521,12 @@ export class McuDashboardService {
       this.prisma.rekomendasiMcu.count({
         where: {
           status: StatusRekomendasi.FOLLOW_UP,
+          tanggalSubmit: { gte: awal, lt: akhir },
+        },
+      }),
+      this.prisma.rekomendasiMcu.count({
+        where: {
+          status: StatusRekomendasi.UNFIT,
           tanggalSubmit: { gte: awal, lt: akhir },
         },
       }),
@@ -512,7 +544,7 @@ export class McuDashboardService {
         bulan: index + 1,
         total,
       })),
-      statusRekomendasi: { fit, followUp },
+      statusRekomendasi: { fit, followUp, unfit },
     };
   }
 
@@ -637,7 +669,7 @@ export class McuDashboardService {
     const [baris, rentangData] = await Promise.all([
       this.prisma.rekomendasiMcu.findMany({
         where: {
-          status: StatusRekomendasi.FOLLOW_UP,
+          status: { in: [StatusRekomendasi.FOLLOW_UP, StatusRekomendasi.UNFIT] },
           penyakit: { not: null },
           tanggalSubmit: { gte: awal, lt: akhir },
         },
@@ -649,7 +681,7 @@ export class McuDashboardService {
         orderBy: { tanggalSubmit: 'asc' },
       }),
       this.prisma.rekomendasiMcu.aggregate({
-        where: { status: StatusRekomendasi.FOLLOW_UP, penyakit: { not: null } },
+        where: { status: { in: [StatusRekomendasi.FOLLOW_UP, StatusRekomendasi.UNFIT] }, penyakit: { not: null } },
         _min: { tanggalSubmit: true },
         _max: { tanggalSubmit: true },
       }),
@@ -803,6 +835,9 @@ export class McuDashboardService {
         ).length,
         totalFit: seluruhRekomendasi.filter(
           (rekom) => rekom.status === StatusRekomendasi.FIT,
+        ).length,
+        totalUnfit: seluruhRekomendasi.filter(
+          (rekom) => rekom.status === StatusRekomendasi.UNFIT,
         ).length,
       },
       riwayat,
