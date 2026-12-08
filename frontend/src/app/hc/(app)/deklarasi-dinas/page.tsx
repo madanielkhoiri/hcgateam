@@ -1,6 +1,7 @@
 "use client";
 import {
  ArrowRight,
+ Camera,
  CheckCircle2,
  ChevronRight,
  FileText,
@@ -19,6 +20,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { compressImage } from "@/lib/compress-image";
 import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
+import { PemilihFotoNota } from "@/components/deklarasi-ui/pemilih-foto-nota";
 import { urlFileApi } from "@/lib/uploads-url";
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
 import { Badge, KartuKpi, Panel, WARNA_NADA, rentangPendek, tanggalPendek, type Nada } from "@/components/deklarasi-ui/admin-ui";
@@ -337,6 +339,12 @@ function headerAuth(): Record<string, string> {
  const [rincianSaldoTerbuka, setRincianSaldoTerbuka] = useState(false);
  const [kategoriDipilih, setKategoriDipilih] = useState<KategoriNota | "">("");
 const [fileNota, setFileNota] = useState<File | null>(null);
+ // Langkah "Periksa nota" setelah upload: nominal hasil OCR bisa dikoreksi,
+ // lalu lanjut foto nota berikutnya tanpa menutup jendela.
+ const [hasilUploadNota, setHasilUploadNota] = useState<{ id: number; nominal: number } | null>(null);
+ const [nominalKoreksiUpload, setNominalKoreksiUpload] = useState("");
+ const [sedangKoreksiUpload, setSedangKoreksiUpload] = useState(false);
+ const [kunciPemilihFoto, setKunciPemilihFoto] = useState(0);
  const [barangJasaNota, setBarangJasaNota] = useState("");
  const [jumlahItemSettlementNota, setJumlahItemSettlementNota] = useState("1");
  const [picSettlementNota, setPicSettlementNota] = useState("");
@@ -1049,6 +1057,8 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  return;
  }
  setSaldoDipilih(saldo);
+ setHasilUploadNota(null);
+ setKunciPemilihFoto((n) => n + 1);
  setKategoriDipilih("");
  setBarangJasaNota("");
  setPicSettlementNota("");
@@ -1065,6 +1075,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  };
  const tutupModalUploadNota = () => {
  if (sedangUpload) return;
+ setHasilUploadNota(null);
  setSaldoDipilih(null);
  setKategoriDipilih("");
  setFileNota(null);
@@ -1463,6 +1474,16 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  saldoDipilih.status_deklarasi_aktif === "DITOLAK"
  ? "Nota revisi berhasil diupload. Setelah semua selesai, klik Ajukan Ulang Deklarasi."
  : "Nota berhasil diupload dan OCR otomatis diproses.";
+ if (saldoDipilih.status_deklarasi_aktif !== "DITOLAK" && hasil?.id) {
+ const nominalTerbaca = Math.round(normalisasiAngka(hasil?.nominal_final ?? hasil?.nominal_ocr));
+ setHasilUploadNota({ id: Number(hasil.id), nominal: nominalTerbaca });
+ setNominalKoreksiUpload(nominalTerbaca > 0 ? String(nominalTerbaca) : "");
+ setFileNota(null);
+ if (idPengguna) {
+ await ambilDataDashboard(idPengguna, false);
+ }
+ return;
+ }
  setSaldoDipilih(null);
  setKategoriDipilih("");
  setFileNota(null);
@@ -1484,6 +1505,41 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  );
  } finally {
  setSedangUpload(false);
+ }
+ };
+ const simpanKoreksiUploadNota = async (lanjutFoto: boolean) => {
+ if (!hasilUploadNota) return;
+ const nominal = Number(nominalKoreksiUpload || 0);
+ try {
+ setSedangKoreksiUpload(true);
+ setPesanError("");
+ if (nominal > 0 && nominal !== hasilUploadNota.nominal) {
+ const response = await fetch(`${apiUrl}/nota/ocr-sementara/${hasilUploadNota.id}`, {
+ method: "POST",
+ headers: { "Content-Type": "application/json", ...headerAuth() },
+ body: JSON.stringify({ nominal }),
+ });
+ if (!response.ok) {
+ const hasil = await response.json().catch(() => null);
+ throw new Error(hasil?.message || "Gagal menyimpan koreksi nominal.");
+ }
+ if (pengguna?.id) await ambilDataDashboard(pengguna.id, false);
+ }
+ setHasilUploadNota(null);
+ if (lanjutFoto) {
+ setFileNota(null);
+ setKunciPemilihFoto((n) => n + 1);
+ setPesanSukses("Nota tersimpan. Silakan foto nota berikutnya.");
+ } else {
+ setSaldoDipilih(null);
+ setKategoriDipilih("");
+ setFileNota(null);
+ setPesanSukses("Nota berhasil disimpan.");
+ }
+ } catch (error) {
+ setPesanError(error instanceof Error ? error.message : "Gagal menyimpan koreksi nominal.");
+ } finally {
+ setSedangKoreksiUpload(false);
  }
  };
  const bukaModalBuktiPengembalian = (saldo: DataSaldo) => {
@@ -1967,15 +2023,13 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   </div>
  </div>
  )}
- <div className={`${halamanUploadNota ? "" : "hidden"} mt-6 rounded-[32px] border border-[#d8e4f2] bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.08)] md:p-6`}>
- <div className="mb-5">
- <div className="text-2xl font-black text-slate-900">
- Upload Nota dari Saldo Aktif
+ <div className={`${halamanUploadNota ? "" : "hidden"} mt-6`}>
+ <div className="mb-4">
+ <div className="text-xl font-black text-slate-900">
+ Upload Nota
  </div>
  <div className="mt-1 text-sm font-semibold text-slate-500">
- Upload nota bisa untuk Perjalanan Dinas dan Uang Operasional.
- Jika status saldo MENUNGGU_PENGEMBALIAN, upload bukti
- pengembalian saldo sisa.
+ Foto nota langsung dari kamera atau pilih dari galeri. Nominal dibaca otomatis.
  </div>
  </div>
  {daftarSaldoAktif.length === 0 ? (
@@ -2029,7 +2083,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  return (
  <div
  key={saldo.id}
- className="rounded-2xl border border-slate-100 bg-slate-50 p-4"
+ className="overflow-hidden rounded-3xl bg-white p-4 shadow-[0_1px_0_#d6dfea,0_10px_30px_rgba(29,52,86,0.06)] sm:p-5"
  >
  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
  <div className="min-w-0 flex-1 overflow-x-auto">
@@ -2085,44 +2139,30 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  {teksAmanSettlement(saldo.lokasi || "-")}{" • "}
  {formatTanggal(saldo.tanggal_transfer)}
  </p>
- <div className="mt-4 grid gap-3 md:grid-cols-3">
- <div className="rounded-2xl bg-white p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- Transfer
- </p>
- <p className="mt-1 text-sm font-black text-slate-900">
- {formatRupiah(saldo.nominal_transfer)}
- </p>
+ <div className="mt-4 rounded-2xl bg-[#1d3456] p-4 text-[#eef3fa] sm:p-5">
+ <div className="flex items-baseline justify-between gap-3">
+ <span className="text-xs font-bold text-[#a9bad3]">{sisaSaldo < 0 ? "Minus saldo" : "Sisa saldo"}</span>
+ <span className="text-xs font-bold text-[#a9bad3]">dari {formatRupiah(saldo.nominal_transfer)}</span>
+ </div>
+ <div className={`mt-1 text-3xl font-black leading-none ${sisaSaldo < 0 ? "text-[#ffb4ab]" : ""}`}>
+ {formatRupiah(sisaSaldo)}
+ </div>
+ <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#2a4a72]">
+ <div
+ className="h-full rounded-full bg-[#7fa8ea]"
+ style={{ width: `${Math.min(100, Math.max(0, normalisasiAngka(saldo.nominal_transfer) > 0 ? Math.round((normalisasiAngka(saldo.total_penggunaan) / normalisasiAngka(saldo.nominal_transfer)) * 100) : 0))}%` }}
+ />
+ </div>
+ <div className="mt-2 text-xs font-bold text-[#c4d1e4]">
+ Terpakai {formatRupiah(saldo.total_penggunaan)}
+ </div>
  {saldo.jenis_saldo === "PERJALANAN_DINAS" && (
- <p className="mt-2 text-xs font-semibold leading-5 text-slate-600">
+ <p className="mt-2 text-xs font-semibold leading-5 text-[#a9bad3]">
  {saldo.tanggal_mulai && saldo.tanggal_selesai ? (
  <>Perjalanan {formatTanggal(saldo.tanggal_mulai)} – {formatTanggal(saldo.tanggal_selesai)} ({durasiPerjalanan(saldo) ?? "-"} hari). Uang mencakup Makan, Transport{(durasiPerjalanan(saldo) ?? 0) >= 3 ? " & Laundry" : ""}.</>
  ) : "Uang perjalanan mencakup Makan dan Transport. Tanggal perjalanan belum tercatat."}
  </p>
  )}
- </div>
- <div className="rounded-2xl bg-white p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- Terpakai
- </p>
- <p className="mt-1 text-sm font-black text-slate-900">
- {formatRupiah(saldo.total_penggunaan)}
- </p>
- </div>
- <div className="rounded-2xl bg-white p-4">
- <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
- {sisaSaldo < 0 ? "Minus" : "Sisa"}
- </p>
- <p
- className={`mt-1 text-sm font-black ${
- sisaSaldo < 0
- ? "text-red-700"
- : "text-[#2457a8]"
- }`}
- >
- {formatRupiah(sisaSaldo)}
- </p>
- </div>
  </div>
  {dianggapMenungguPengembalian && (
  <div className="mt-4 rounded-2xl border border-purple-100 bg-purple-50 p-4">
@@ -2182,15 +2222,16 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  </div>
  )}
  <div className="mt-4">
- <div className="mb-2 text-sm font-black text-slate-900">
- Daftar Nota
+ <div className="mb-1 flex items-baseline justify-between gap-3">
+ <span className="text-xs font-black uppercase tracking-[0.12em] text-[#4b5b72]">Nota terupload</span>
+ <span className="text-xs font-bold text-slate-500">{daftarNota.length} nota</span>
  </div>
  {daftarNota.length === 0 ? (
- <div className="rounded-2xl bg-white px-4 py-4 text-sm font-bold text-slate-500">
- Belum ada nota yang diupload.
+ <div className="py-4 text-sm font-bold text-slate-500">
+ Belum ada nota. Tekan Tambah Nota untuk memfoto nota pertama.
  </div>
  ) : (
- <div className="grid gap-2">
+ <div className="grid">
  {daftarNota.map((nota, index) => {
  const nomorNota = index + 1;
  return (
@@ -2199,10 +2240,10 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  role="button"
  tabIndex={0}
  onClick={() => bukaFile(nota.path_file)}
- className={`cursor-pointer flex flex-col gap-2 rounded-2xl px-4 py-3 text-left transition sm:flex-row sm:items-center sm:justify-between ${
+ className={`cursor-pointer flex flex-col gap-2 border-b border-[#e1e8f1] px-1 py-3 text-left transition last:border-b-0 sm:flex-row sm:items-center sm:justify-between ${
  nota.status_verifikasi === "DITOLAK"
- ? "border border-red-100 bg-red-50 hover:bg-red-100"
- : "bg-white hover:bg-[#dbe6f5]"
+ ? "bg-red-50/70 hover:bg-red-50"
+ : "hover:bg-[#f5f8fc]"
  }`}
  >
  <div className="min-w-0 sm:flex-1">
@@ -2390,11 +2431,11 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  onClick={() => bukaModalUploadNota(saldo)}
  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2457a8] px-4 py-3 !text-sm !font-black !text-white !text-white transition hover:bg-[#1d4a91] disabled:cursor-not-allowed disabled:opacity-50"
  >
- <UploadCloud className="h-4 w-4" />
+ <Camera className="h-4 w-4" />
  {saldo.status_deklarasi_aktif === "DITOLAK" ||
  saldoDipilih?.status_deklarasi_aktif === "DITOLAK"
  ? "Upload Nota Revisi"
- : "Upload Nota"}
+ : "Tambah Nota"}
  </button>
  )}
  <button
@@ -2453,7 +2494,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   </div>
  )}
  {saldoDipilih && (
- <div className="fixed inset-0 z-[80] flex items-start md:items-start sm:items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm overflow-y-auto overscroll-contain px-3 py-4">
+ <div className="fixed inset-0 z-[210] flex items-start md:items-start sm:items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm overflow-y-auto overscroll-contain px-3 py-4">
  <div className="w-full max-w-3xl rounded-[32px] bg-white p-5 shadow-2xl sm:p-6">
  <div className="flex items-start justify-between gap-4">
  <div>
@@ -2464,7 +2505,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  : "Upload Nota"}
  </div>
  <h2 className="text-xl font-black text-slate-950">
- Pilih Kategori Nota
+ {hasilUploadNota ? "Periksa Nota" : "Pilih Kategori Nota"}
  </h2>
  <p className="mt-1 text-sm font-semibold text-slate-500">
  {teksAmanSettlement(saldoDipilih.kode_deklarasi_aktif || "Deklarasi Aktif")}{" • "}
@@ -2513,6 +2554,58 @@ const indexNotaRevisiDipilih =
  indexNotaRevisiDipilih >= 0
  ? indexNotaRevisiDipilih + 1
  : 0;
+
+ if (hasilUploadNota) {
+ return (
+ <div className="mt-5 grid gap-4">
+ {pesanError && (
+ <div className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{pesanError}</div>
+ )}
+ <div className="rounded-2xl bg-[#1d3456] p-5 text-[#eef3fa]">
+ <span className={`rounded-full px-3 py-1 text-[11px] font-black ${hasilUploadNota.nominal > 0 ? "bg-[#d3e6da] text-[#1d5e3a]" : "bg-[#ecdfbf] text-[#6e4a00]"}`}>
+ {hasilUploadNota.nominal > 0 ? "Nominal terbaca otomatis" : "Nominal belum terbaca, isi manual"}
+ </span>
+ <div className="mt-3 text-xs font-bold text-[#a9bad3]">Nominal nota</div>
+ <div className="text-3xl font-black">{formatRupiah(hasilUploadNota.nominal)}</div>
+ <div className="mt-1 text-xs font-semibold text-[#c4d1e4]">
+ {formatKategori(kategoriDipilih || null)} · tersimpan di {teksAmanSettlement(saldoDipilih.kode_deklarasi_aktif || "deklarasi aktif")}
+ </div>
+ </div>
+ <div>
+ <label htmlFor="nominal_koreksi_upload" className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
+ Nominal (ubah bila salah baca)
+ </label>
+ <input
+ id="nominal_koreksi_upload"
+ inputMode="numeric"
+ value={nominalKoreksiUpload}
+ onChange={(event) => setNominalKoreksiUpload(event.target.value.replace(/[^\d]/g, ""))}
+ placeholder="Contoh: 85000"
+ className="h-12 w-full rounded-2xl border border-[#c5d5ec] bg-white px-4 text-base font-black text-slate-900 outline-none focus:border-[#2457a8]"
+ />
+ </div>
+ <div className="grid gap-3 sm:grid-cols-2">
+ <button
+ type="button"
+ disabled={sedangKoreksiUpload}
+ onClick={() => void simpanKoreksiUploadNota(true)}
+ className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-[#c5d5ec] bg-white text-sm font-black text-[#2457a8] disabled:opacity-60"
+ >
+ Simpan &amp; foto nota berikutnya
+ </button>
+ <button
+ type="button"
+ disabled={sedangKoreksiUpload}
+ onClick={() => void simpanKoreksiUploadNota(false)}
+ className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#2457a8] text-sm font-black !text-white disabled:opacity-60"
+ >
+ {sedangKoreksiUpload ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
+ Selesai
+ </button>
+ </div>
+ </div>
+ );
+ }
 
  return (
 
@@ -2838,18 +2931,9 @@ const indexNotaRevisiDipilih =
 
 
  <label className="mb-2 block text-xs font-black uppercase tracking-[0.15em] text-slate-500">
- File Nota
+ Foto Nota
  </label>
- <input
- id="file_nota_dashboard"
- type="file"
- accept=".jpg,.jpeg,.png,.webp"
- onChange={ubahFileNota}
- className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 outline-none file:mr-4 file:border-0 file:bg-[#0868f6] file:px-4 file:py-3 file:text-sm file:font-black file:text-white hover:file:bg-[#0757d1]"
- />
- <p className="mt-2 text-xs font-semibold text-slate-500">
- {fileNota ? fileNota.name : "Belum ada file nota."}
- </p>
+ <PemilihFotoNota key={kunciPemilihFoto} onChange={setFileNota} disabled={sedangUpload} />
 
  {saldoDipilih?.status_deklarasi_aktif === "DITOLAK" && (
  <p className="mt-2 rounded-xl bg-[#eaf2ff] px-3 py-2 text-xs font-bold text-[#0868f6]">
