@@ -84,15 +84,32 @@ type Props = {
   /** File yang akan diupload (asli atau hasil rapikan). */
   onChange: (file: File | null) => void;
   disabled?: boolean;
+  /** Foto yang sudah dipilih dari halaman (kamera/galeri/tarik-lepas). */
+  fileAwal?: File | null;
 };
 
-export function PemilihFotoNota({ onChange, disabled }: Props) {
+export function PemilihFotoNota({ onChange, disabled, fileAwal }: Props) {
   const inputKamera = useRef<HTMLInputElement>(null);
   const inputGaleri = useRef<HTMLInputElement>(null);
-  const [asli, setAsli] = useState<File | null>(null);
+  const [asli, setAsli] = useState<File | null>(fileAwal ?? null);
   const [rapi, setRapi] = useState<File | null>(null);
   const [pakaiRapi, setPakaiRapi] = useState(true);
-  const [memproses, setMemproses] = useState(false);
+  const [memproses, setMemproses] = useState(!!fileAwal);
+
+  // Foto dari halaman langsung dirapikan saat jendela upload terbuka.
+  useEffect(() => {
+    if (!fileAwal) return;
+    let batal = false;
+    void rapikanFotoNota(fileAwal).then((hasil) => {
+      if (batal) return;
+      setRapi(hasil);
+      setMemproses(false);
+      onChange(hasil);
+    });
+    return () => {
+      batal = true;
+    };
+  }, [fileAwal, onChange]);
   const [diatas, setDiatas] = useState(false);
   const [webcamTerbuka, setWebcamTerbuka] = useState(false);
 
@@ -274,7 +291,7 @@ export function PemilihFotoNota({ onChange, disabled }: Props) {
   );
 }
 
-function JendelaWebcam({ onTutup, onFoto }: { onTutup: () => void; onFoto: (file: File) => void }) {
+export function JendelaWebcam({ onTutup, onFoto }: { onTutup: () => void; onFoto: (file: File) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [galat, setGalat] = useState("");
 
