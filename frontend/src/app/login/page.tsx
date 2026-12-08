@@ -72,6 +72,15 @@ export default function LoginPage() {
 
       const storage = rememberMe ? localStorage : sessionStorage;
 
+      // Hapus sesi akun sebelumnya di KEDUA penyimpanan. Tanpa ini, token lama
+      // di localStorage ("ingat saya") menang atas login baru di sessionStorage,
+      // sehingga aksi tercatat atas nama akun lain (mis. surat dibuat Admin HC
+      // tapi tercatat PJO, atau Section Head tidak bisa approve).
+      ['hcga_access_token', 'hcga_user'].forEach((kunci) => {
+        localStorage.removeItem(kunci);
+        sessionStorage.removeItem(kunci);
+      });
+
       storage.setItem('hcga_access_token', result.accessToken);
       storage.setItem('hcga_user', JSON.stringify(result.user));
 
