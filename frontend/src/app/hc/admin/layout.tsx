@@ -9,7 +9,7 @@ import {
  LayoutDashboard,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ModuleShell, type ModuleShellMenuItem } from "@/components/module-shell/module-shell";
 import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
 import { ambilJson, apiDeklarasi, notifikasiAdmin, tokenDanPengguna } from "@/lib/deklarasi-notifikasi";
@@ -31,7 +31,12 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
  const [jumlah, setJumlah] = useState({ deklarasi: 0, pengajuan: 0 });
  const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
  const [kunciNotif, setKunciNotif] = useState("hcga_notif_deklarasi_admin");
- const [loginFa, setLoginFa] = useState(false);
+ // Role dibaca langsung dari sesi agar menu Dashboard FA tidak sempat tampil.
+ const roleLogin = useSyncExternalStore(
+  () => () => {},
+  () => tokenDanPengguna().pengguna?.role ?? "",
+  () => null,
+ );
 
  useEffect(() => {
   const { token, pengguna } = tokenDanPengguna();
@@ -46,7 +51,6 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
     ambilJson<DaftarPengajuan>(`${apiUrl}/pengajuan`, token),
    ]);
    if (batal) return;
-   setLoginFa(apakahFa);
    const daftarPengajuan = Array.isArray(pengajuan) ? pengajuan : [];
    setKunciNotif(`hcga_notif_deklarasi_admin_${pengguna?.id ?? "x"}`);
    setJumlah({
@@ -88,7 +92,7 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
     subtitle="Panel Admin"
     deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
     // FA cukup memakai Beranda; menu Dashboard disembunyikan.
-    menuItems={loginFa ? menu.filter((item) => item.href !== "/hc/admin/dashboard") : menu}
+    menuItems={roleLogin === null || roleLogin === "FA" ? menu.filter((item) => item.href !== "/hc/admin/dashboard") : menu}
     backHref="/hc"
     backLabel="Kembali ke HC"
     tone="navy"
