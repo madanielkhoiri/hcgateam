@@ -30,7 +30,7 @@ type DataPenggunaTersimpan = {
  nama: string;
  email: string | null;
  nomor_telepon: string | null;
- role: "SUPER_ADMIN" | "ADMIN" | "SECTION_HEAD" | "GRUP_LEADER_RND" | "FA" | "HC" | "KARYAWAN";
+ role: "SUPER_ADMIN" | "ADMIN" | "SECTION_HEAD" | "GRUP_LEADER_RND" | "PJO" | "FA" | "HC" | "KARYAWAN";
  kode_tiket?: string | null;
 };
 
@@ -48,7 +48,7 @@ type DataDeklarasi = {
  nomor_std?: string | null;
  departemen?: string | null;
  total_nominal: string | number;
- status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
+ status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_PJO" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
  alasan_ditolak?: string | null;
  tanggal_disetujui?: string | null;
  tanggal_diajukan?: string | null;
@@ -64,6 +64,9 @@ type DataDeklarasi = {
  sh_nama?: string | null;
  sh_jabatan?: string | null;
  tanggal_sh?: string | null;
+ pjo_nama?: string | null;
+ pjo_jabatan?: string | null;
+ tanggal_pjo?: string | null;
  dibuat_pada: string;
  diperbarui_pada: string;
 };
@@ -174,13 +177,15 @@ export default function HalamanDetailDeklarasi() {
 
  const tahapGl = penggunaLogin?.role === "GRUP_LEADER_RND";
  const tahapSh = penggunaLogin?.role === "SECTION_HEAD";
- // Penyetuju deklarasi: Admin HC -> GL R&D -> Section Head -> FA.
+ const tahapPjo = penggunaLogin?.role === "PJO";
+ // Penyetuju deklarasi: Admin HC -> GL R&D -> Section Head -> PJO -> FA.
  const apakahAdminFa =
    penggunaLogin?.role === "SUPER_ADMIN" ||
    penggunaLogin?.role === "ADMIN" ||
    penggunaLogin?.role === "FA" ||
    tahapGl ||
-   tahapSh;
+   tahapSh ||
+   tahapPjo;
  const tahapHc = ["SUPER_ADMIN", "ADMIN"].includes(penggunaLogin?.role || "");
  const tahapFa = penggunaLogin?.role === "FA";
 
@@ -188,7 +193,7 @@ export default function HalamanDetailDeklarasi() {
  const bolehEditDeklarasi =
  !!deklarasi && ["DRAFT", "DITOLAK"].includes(deklarasi.status);
 
- const keAdminPanel = apakahAdminFa && !tahapGl;
+ const keAdminPanel = apakahAdminFa && !tahapGl && !tahapPjo;
  const halamanKembali = keAdminPanel ? "/hc/admin" : "/hc";
  const teksKembali = keAdminPanel
  ? "Kembali ke Dashboard Admin"
@@ -200,24 +205,28 @@ export default function HalamanDetailDeklarasi() {
  !!deklarasi &&
  ((tahapFa && ["MENUNGGU_FA", "DIVERIFIKASI"].includes(deklarasi.status)) ||
  (tahapGl && deklarasi.status === "MENUNGGU_GL") ||
- (tahapSh && deklarasi.status === "MENUNGGU_SH"));
+ (tahapSh && deklarasi.status === "MENUNGGU_SH") ||
+ (tahapPjo && deklarasi.status === "MENUNGGU_PJO"));
  const teksTombolSetujui = tahapGl
  ? "Approve (GL R&D)"
  : tahapSh
  ? "Approve (Section Head)"
+ : tahapPjo
+ ? "Approve (Project Manager)"
  : "Setujui deklarasi";
 
  const bolehTolak =
  !!deklarasi &&
  (((tahapHc || tahapFa) &&
- ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA"].includes(deklarasi.status)) ||
+ ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA"].includes(deklarasi.status)) ||
  (tahapGl && deklarasi.status === "MENUNGGU_GL") ||
- (tahapSh && deklarasi.status === "MENUNGGU_SH"));
+ (tahapSh && deklarasi.status === "MENUNGGU_SH") ||
+ (tahapPjo && deklarasi.status === "MENUNGGU_PJO"));
 
  const bolehKoreksiNota =
  (tahapHc || tahapFa) &&
  deklarasi &&
- ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA", "DITOLAK"].includes(deklarasi?.status);
+ ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA", "DITOLAK"].includes(deklarasi?.status);
 
  const daftarNotaUrut = useMemo(() => {
  return [...daftarNota].sort((a, b) => {
@@ -655,7 +664,7 @@ export default function HalamanDetailDeklarasi() {
  // ===== Cap "APPROVED" pada kotak tanda tangan PDF =====
  const statusDeklarasi = deklarasi?.status;
  const sudahDiajukan = !!statusDeklarasi && statusDeklarasi !== "DRAFT" && statusDeklarasi !== "DITOLAK";
- const sudahDiverifikasi = ["MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA", "DIVERIFIKASI", "DISETUJUI"].includes(statusDeklarasi || "");
+ const sudahDiverifikasi = ["MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA", "DIVERIFIKASI", "DISETUJUI"].includes(statusDeklarasi || "");
  const sudahDisetujuiFa = statusDeklarasi === "DISETUJUI";
  // Verifikator tahap HC ditaruh di kotak Section Head bila jabatannya SH, selain itu di kotak Group Leader.
  const verifikatorSectionHead =
@@ -708,6 +717,9 @@ export default function HalamanDetailDeklarasi() {
  : verifikatorSectionHead
  ? ttdVerifikator
  : null;
+ const ttdPjo = deklarasi?.tanggal_pjo
+ ? { tanggal: deklarasi.tanggal_pjo, nama: deklarasi.pjo_nama }
+ : null;
  const ttdFa = sudahDisetujuiFa
  ? { tanggal: deklarasi?.tanggal_disetujui, nama: deklarasi?.disetujui_nama }
  : null;
@@ -742,8 +754,8 @@ export default function HalamanDetailDeklarasi() {
  const urlFile = (pathFile: string | null | undefined) =>
  urlFileApi(apiUrl, pathFile);
 
- const NADA_STATUS: Record<string, Nada> = { DRAFT: "abu", DIAJUKAN: "kuning", DIVERIFIKASI: "biru", MENUNGGU_GL: "biru", MENUNGGU_SH: "biru", MENUNGGU_FA: "ungu", DISETUJUI: "hijau", DITOLAK: "merah" };
- const LABEL_STATUS: Record<string, string> = { DRAFT: "Draft", DIAJUKAN: "Diajukan", DIVERIFIKASI: "Diverifikasi", MENUNGGU_GL: "Menunggu GL R&D", MENUNGGU_SH: "Menunggu Section Head", MENUNGGU_FA: "Menunggu FA", DISETUJUI: "Disetujui", DITOLAK: "Ditolak" };
+ const NADA_STATUS: Record<string, Nada> = { DRAFT: "abu", DIAJUKAN: "kuning", DIVERIFIKASI: "biru", MENUNGGU_GL: "biru", MENUNGGU_SH: "biru", MENUNGGU_PJO: "biru", MENUNGGU_FA: "ungu", DISETUJUI: "hijau", DITOLAK: "merah" };
+ const LABEL_STATUS: Record<string, string> = { DRAFT: "Draft", DIAJUKAN: "Diajukan", DIVERIFIKASI: "Diverifikasi", MENUNGGU_GL: "Menunggu GL R&D", MENUNGGU_SH: "Menunggu Section Head", MENUNGGU_PJO: "Menunggu Project Manager", MENUNGGU_FA: "Menunggu FA", DISETUJUI: "Disetujui", DITOLAK: "Ditolak" };
  const warnaStatusNota = (status: string) => {
  if (status === "BELUM_OCR") return "bg-[#ecdfbf] text-[#6e4a00]";
  if (status === "OCR_SELESAI") return "bg-[#d3e6da] text-[#1d5e3a]";
@@ -792,6 +804,7 @@ export default function HalamanDetailDeklarasi() {
  penggunaTersimpan.role === "ADMIN" ||
  penggunaTersimpan.role === "SECTION_HEAD" ||
  penggunaTersimpan.role === "GRUP_LEADER_RND" ||
+ penggunaTersimpan.role === "PJO" ||
  penggunaTersimpan.role === "FA";
 
  const pemilikDeklarasi =
@@ -2220,26 +2233,32 @@ export default function HalamanDetailDeklarasi() {
    <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
    <div>
     <div className="text-sm font-black">Menunggu persetujuan Admin HC</div>
-    <div className="text-xs font-semibold leading-5">Admin HC memeriksa deklarasi dan nota terlebih dahulu. Setelah itu deklarasi di-approve berurutan oleh Group Leader R&amp;D, Section Head, lalu FA sebagai persetujuan akhir.</div>
+    <div className="text-xs font-semibold leading-5">Admin HC memeriksa deklarasi dan nota terlebih dahulu. Setelah itu deklarasi di-approve berurutan oleh Group Leader R&amp;D, Section Head, Project Manager, lalu FA sebagai persetujuan akhir.</div>
    </div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_GL" && (
   <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
    <div className="text-sm font-black">Menunggu approval Group Leader R&amp;D</div>
-   <div className="text-xs font-semibold">Diverifikasi Admin HC{deklarasi.diverifikasi_nama ? ` (${deklarasi.diverifikasi_nama})` : ""}. Berikutnya: Section Head, lalu FA.</div>
+   <div className="text-xs font-semibold">Diverifikasi Admin HC{deklarasi.diverifikasi_nama ? ` (${deklarasi.diverifikasi_nama})` : ""}. Berikutnya: Section Head, Project Manager, lalu FA.</div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_SH" && (
   <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
    <div className="text-sm font-black">Menunggu approval Section Head</div>
-   <div className="text-xs font-semibold">Sudah di-approve GL R&amp;D{deklarasi.gl_nama ? ` (${deklarasi.gl_nama})` : ""}. Berikutnya: FA.</div>
+   <div className="text-xs font-semibold">Sudah di-approve GL R&amp;D{deklarasi.gl_nama ? ` (${deklarasi.gl_nama})` : ""}. Berikutnya: Project Manager, lalu FA.</div>
+  </div>
+ )}
+ {deklarasi?.status === "MENUNGGU_PJO" && (
+  <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
+   <div className="text-sm font-black">Menunggu approval Project Manager</div>
+   <div className="text-xs font-semibold">Sudah di-approve Section Head{deklarasi.sh_nama ? ` (${deklarasi.sh_nama})` : ""}. Berikutnya: FA.</div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_FA" && (
   <div className="mt-4 rounded-xl border border-[#d3c8e8] bg-[#e3dcf1] px-4 py-3 text-[#4b2a86]">
    <div className="text-sm font-black">Menunggu persetujuan FA</div>
-   <div className="text-xs font-semibold">{deklarasi.sh_nama ? `Sudah di-approve Section Head (${deklarasi.sh_nama}).` : "Admin HC telah menyetujui deklarasi ini."}</div>
+   <div className="text-xs font-semibold">{deklarasi.pjo_nama ? `Sudah di-approve Project Manager (${deklarasi.pjo_nama}).` : deklarasi.sh_nama ? `Sudah di-approve Section Head (${deklarasi.sh_nama}).` : "Admin HC telah menyetujui deklarasi ini."}</div>
   </div>
  )}
  {deklarasi?.status === "DITOLAK" && deklarasi.alasan_ditolak && (
@@ -2932,7 +2951,7 @@ export default function HalamanDetailDeklarasi() {
  {kotakTtd("Diperiksa Oleh,", "Group Leader R&D", ttdGl)}
  {kotakTtd("Diketahui Oleh,", "Section Head", ttdSh)}
  {kotakTtd("Diperiksa Oleh,", "FAT", ttdFa)}
- {kotakTtd("Disetujui Oleh,", "Project Manager", null)}
+ {kotakTtd("Disetujui Oleh,", "Project Manager", ttdPjo)}
  </div>
  </div>
  ) : (

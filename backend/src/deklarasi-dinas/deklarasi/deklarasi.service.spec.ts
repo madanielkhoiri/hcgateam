@@ -134,8 +134,25 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
       role: UserRole.SECTION_HEAD,
     });
     expect(sh.update.mock.calls[0][0].data).toEqual(
-      expect.objectContaining({ status: 'MENUNGGU_FA', shOlehId: 12, tanggalSh: expect.any(Date) }),
+      expect.objectContaining({ status: 'MENUNGGU_PJO', shOlehId: 12, tanggalSh: expect.any(Date) }),
     );
+
+    const pjo = buat('MENUNGGU_PJO');
+    await pjo.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, {
+      id: 13,
+      role: UserRole.PJO,
+    });
+    expect(pjo.update.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ status: 'MENUNGGU_FA', pjoOlehId: 13, pjoNama: 'Rina GL', tanggalPjo: expect.any(Date) }),
+    );
+  });
+
+  it('FA tidak bisa melompati PJO', async () => {
+    const a = buat('MENUNGGU_PJO');
+    await expect(
+      a.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, { id: 9, role: UserRole.FA }),
+    ).rejects.toThrow('Project Manager');
+    expect(a.update).not.toHaveBeenCalled();
   });
 
   it('tahap yang bukan gilirannya ditolak (SH tidak bisa approve saat menunggu GL, FA tidak bisa lompati SH)', async () => {
@@ -176,6 +193,7 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
         disetujuiNama: null,
         glNama: null,
         shNama: null,
+        pjoNama: null,
       }),
     );
   });

@@ -17,6 +17,7 @@ export const ROLE_PENYETUJU_DEKLARASI: UserRole[] = [
   UserRole.SUPER_ADMIN,
   UserRole.GRUP_LEADER_RND,
   UserRole.SECTION_HEAD,
+  UserRole.PJO,
   UserRole.FA,
 ];
 
@@ -24,7 +25,7 @@ export const ROLE_PENYETUJU_DEKLARASI: UserRole[] = [
 export function wajibPenyetujuDeklarasi(role: UserRole): void {
   if (!ROLE_PENYETUJU_DEKLARASI.includes(role)) {
     throw new ForbiddenException(
-      'Aksi ini hanya dapat dilakukan oleh Admin/Admin HC/Section Head/FA',
+      'Aksi ini hanya dapat dilakukan oleh Admin/Admin HC/GL R&D/Section Head/PJO/FA',
     );
   }
 }

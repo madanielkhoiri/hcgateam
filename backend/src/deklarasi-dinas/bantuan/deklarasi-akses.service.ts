@@ -33,7 +33,7 @@ export class DeklarasiAksesService {
   wajibPenyetuju(aktor: AktorDeklarasi) {
     if (!apakahPenyetujuDeklarasi(aktor)) {
       throw new ForbiddenException(
-        'Aksi ini hanya dapat dilakukan oleh Admin/Admin HC/Section Head/FA',
+        'Aksi ini hanya dapat dilakukan oleh Admin/Admin HC/GL R&D/Section Head/PJO/FA',
       );
     }
   }

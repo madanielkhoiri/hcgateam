@@ -78,7 +78,7 @@ export class NotaService {
 
   // <--- memastikan deklarasi bisa dikoreksi admin / FA --->
   private pastikanDeklarasiBisaDikoreksi(deklarasi: Deklarasi) {
-    if (!['DIAJUKAN', 'DIVERIFIKASI', 'MENUNGGU_GL', 'MENUNGGU_SH', 'MENUNGGU_FA', 'DITOLAK'].includes(deklarasi.status)) {
+    if (!['DIAJUKAN', 'DIVERIFIKASI', 'MENUNGGU_GL', 'MENUNGGU_SH', 'MENUNGGU_PJO', 'MENUNGGU_FA', 'DITOLAK'].includes(deklarasi.status)) {
       throw new BadRequestException(
         'Nota hanya dapat dikoreksi ketika deklarasi sudah diajukan.',
       );

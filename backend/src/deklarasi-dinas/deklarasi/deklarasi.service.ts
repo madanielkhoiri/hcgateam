@@ -34,6 +34,10 @@ const JEJAK_PERSETUJUAN_KOSONG = {
   shNama: null,
   shJabatan: null,
   tanggalSh: null,
+  pjoOlehId: null,
+  pjoNama: null,
+  pjoJabatan: null,
+  tanggalPjo: null,
 };
 
 /** Status deklarasi yang masih berjalan di rantai persetujuan. */
@@ -42,6 +46,7 @@ const STATUS_DALAM_PROSES = [
   'DIVERIFIKASI',
   'MENUNGGU_GL',
   'MENUNGGU_SH',
+  'MENUNGGU_PJO',
   'MENUNGGU_FA',
 ];
 
@@ -510,7 +515,7 @@ export class DeklarasiService {
   /** Snapshot nama & jabatan akun yang menyetujui, untuk cap di PDF. */
   private async jejakPenyetuju(
     aktor: { id?: number; role: UserRole },
-    tahap: 'diverifikasi' | 'gl' | 'sh' | 'disetujui',
+    tahap: 'diverifikasi' | 'gl' | 'sh' | 'pjo' | 'disetujui',
   ) {
     const user = aktor.id
       ? await this.prisma.user.findUnique({
@@ -533,6 +538,14 @@ export class DeklarasiService {
         glNama: user?.name ?? null,
         glJabatan: user?.jabatan ?? null,
         tanggalGl: new Date(),
+      };
+    }
+    if (tahap === 'pjo') {
+      return {
+        pjoOlehId: aktor.id ?? null,
+        pjoNama: user?.name ?? null,
+        pjoJabatan: user?.jabatan ?? null,
+        tanggalPjo: new Date(),
       };
     }
     if (tahap === 'sh') {
@@ -576,6 +589,7 @@ export class DeklarasiService {
     const bolehTahapFa = role === UserRole.FA;
     const bolehTahapGl = role === UserRole.GRUP_LEADER_RND;
     const bolehTahapSh = role === UserRole.SECTION_HEAD;
+    const bolehTahapPjo = role === UserRole.PJO;
 
     if (data.status === 'DIVERIFIKASI') {
       if (!bolehTahapHc) {
@@ -623,9 +637,25 @@ export class DeklarasiService {
       return this.prisma.deklarasi.update({
         where: { id: idDeklarasi },
         data: {
-          status: 'MENUNGGU_FA',
+          status: 'MENUNGGU_PJO',
           alasanDitolak: null,
           ...(await this.jejakPenyetuju(aktor, 'sh')),
+        },
+      });
+    }
+
+    if (data.status === 'DISETUJUI' && deklarasi.status === 'MENUNGGU_PJO') {
+      if (!bolehTahapPjo) {
+        throw new BadRequestException(
+          'Tahap ini menunggu approval Project Manager (PJO).',
+        );
+      }
+      return this.prisma.deklarasi.update({
+        where: { id: idDeklarasi },
+        data: {
+          status: 'MENUNGGU_FA',
+          alasanDitolak: null,
+          ...(await this.jejakPenyetuju(aktor, 'pjo')),
         },
       });
     }
@@ -636,7 +666,7 @@ export class DeklarasiService {
       }
       if (deklarasi.status !== 'MENUNGGU_FA' && deklarasi.status !== 'DIVERIFIKASI') {
         throw new BadRequestException(
-          'Deklarasi harus melewati Admin HC, GL R&D, dan Section Head sebelum diproses FA.',
+          'Deklarasi harus melewati Admin HC, GL R&D, Section Head, dan PJO sebelum diproses FA.',
         );
       }
 
@@ -664,7 +694,8 @@ export class DeklarasiService {
         ((bolehTahapHc || bolehTahapFa) &&
           STATUS_DALAM_PROSES.includes(deklarasi.status)) ||
         (bolehTahapGl && deklarasi.status === 'MENUNGGU_GL') ||
-        (bolehTahapSh && deklarasi.status === 'MENUNGGU_SH');
+        (bolehTahapSh && deklarasi.status === 'MENUNGGU_SH') ||
+        (bolehTahapPjo && deklarasi.status === 'MENUNGGU_PJO');
       if (!bolehTolak) {
         throw new BadRequestException(
           'Deklarasi tidak dapat ditolak pada tahap ini.',
@@ -724,6 +755,10 @@ export class DeklarasiService {
       (deklarasi) => deklarasi.status === 'MENUNGGU_SH',
     ).length;
 
+    const totalMenungguPjo = daftarDeklarasi.filter(
+      (deklarasi) => deklarasi.status === 'MENUNGGU_PJO',
+    ).length;
+
     const totalMenungguFa = daftarDeklarasi.filter(
       (deklarasi) => deklarasi.status === 'MENUNGGU_FA',
     ).length;
@@ -752,6 +787,8 @@ export class DeklarasiService {
       total_menunggu_gl: totalMenungguGl,
 
       total_menunggu_sh: totalMenungguSh,
+
+      total_menunggu_pjo: totalMenungguPjo,
 
       total_menunggu_fa: totalMenungguFa,
 

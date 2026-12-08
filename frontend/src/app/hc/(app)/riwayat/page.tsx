@@ -51,7 +51,7 @@ type DataDeklarasi = {
  lokasi: string;
  keterangan: string;
  total_nominal: string | number;
- status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
+ status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_PJO" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
  dibuat_pada: string;
  diperbarui_pada: string;
 };
@@ -210,6 +210,7 @@ function KontenRiwayatDeklarasi() {
   { value: "DIVERIFIKASI", label: "Diverifikasi" },
   { value: "MENUNGGU_GL", label: "Menunggu GL R&D" },
   { value: "MENUNGGU_SH", label: "Menunggu Section Head" },
+  { value: "MENUNGGU_PJO", label: "Menunggu Project Manager" },
   { value: "MENUNGGU_FA", label: "Menunggu FA" },
   { value: "DISETUJUI", label: "Disetujui" },
   { value: "DITOLAK", label: "Ditolak" },
@@ -220,6 +221,7 @@ function KontenRiwayatDeklarasi() {
   DIVERIFIKASI: "biru",
   MENUNGGU_GL: "biru",
   MENUNGGU_SH: "biru",
+  MENUNGGU_PJO: "biru",
   MENUNGGU_FA: "ungu",
   DISETUJUI: "hijau",
   DITOLAK: "merah",
@@ -228,7 +230,7 @@ function KontenRiwayatDeklarasi() {
  const hitungStatus = (status: string) =>
   status === "SEMUA" ? daftarDeklarasi.length : daftarDeklarasi.filter((d) => d.status === status).length;
  const jumlahNominal = (daftar: DataDeklarasi[]) => daftar.reduce((total, d) => total + Number(d.total_nominal || 0), 0);
- const dalamProses = daftarDeklarasi.filter((d) => ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA"].includes(d.status));
+ const dalamProses = daftarDeklarasi.filter((d) => ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA"].includes(d.status));
  const disetujui = daftarDeklarasi.filter((d) => d.status === "DISETUJUI");
  const ubahStatus = (status: string) => {
   setFilterStatus(status);

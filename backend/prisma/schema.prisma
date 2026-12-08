@@ -1168,6 +1168,8 @@ enum StatusDeklarasi {
   MENUNGGU_GL
   /// Sudah di-approve GL R&D, menunggu approval Section Head.
   MENUNGGU_SH
+  /// Sudah di-approve Section Head, menunggu approval Project Manager (PJO).
+  MENUNGGU_PJO
 }
 
 model Deklarasi {
@@ -1204,6 +1206,10 @@ model Deklarasi {
   shNama              String?   @map("sh_nama") @db.VarChar(120)
   shJabatan           String?   @map("sh_jabatan") @db.VarChar(150)
   tanggalSh           DateTime? @map("tanggal_sh") @db.Timestamp(3)
+  pjoOlehId           Int?      @map("pjo_oleh_id")
+  pjoNama             String?   @map("pjo_nama") @db.VarChar(120)
+  pjoJabatan          String?   @map("pjo_jabatan") @db.VarChar(150)
+  tanggalPjo          DateTime? @map("tanggal_pjo") @db.Timestamp(3)
   createdAt        DateTime        @default(now()) @map("dibuat_pada")
   updatedAt        DateTime        @updatedAt @map("diperbarui_pada")
 

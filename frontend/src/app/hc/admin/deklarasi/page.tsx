@@ -49,6 +49,7 @@ type StatusDeklarasi =
  | "DIVERIFIKASI"
  | "MENUNGGU_GL"
  | "MENUNGGU_SH"
+ | "MENUNGGU_PJO"
  | "MENUNGGU_FA"
  | "DISETUJUI"
  | "DITOLAK";
@@ -96,6 +97,7 @@ function HalamanAdminDeklarasiKonten() {
  "DIVERIFIKASI",
  "MENUNGGU_GL",
  "MENUNGGU_SH",
+ "MENUNGGU_PJO",
  "MENUNGGU_FA",
  "DISETUJUI",
  "DITOLAK",
@@ -432,6 +434,7 @@ function HalamanAdminDeklarasiKonten() {
  { value: "DIVERIFIKASI", label: "Diverifikasi" },
  { value: "MENUNGGU_GL", label: "Menunggu GL R&D" },
  { value: "MENUNGGU_SH", label: "Menunggu SH" },
+ { value: "MENUNGGU_PJO", label: "Menunggu PM" },
  { value: "MENUNGGU_FA", label: "Menunggu FA" },
  { value: "DISETUJUI", label: "Disetujui" },
  { value: "DITOLAK", label: "Ditolak" },
@@ -443,6 +446,7 @@ function HalamanAdminDeklarasiKonten() {
   DIVERIFIKASI: "biru",
   MENUNGGU_GL: "biru",
   MENUNGGU_SH: "biru",
+  MENUNGGU_PJO: "biru",
   MENUNGGU_FA: "ungu",
   DISETUJUI: "hijau",
   DITOLAK: "merah",
