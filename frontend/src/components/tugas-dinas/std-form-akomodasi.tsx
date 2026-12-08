@@ -453,7 +453,7 @@ export function StdFormAkomodasi() {
                           <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "uangPerMakan", "w-[78px]", "Makan per kali")}</td>
                           <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "frekuensiMakan", "w-12", "Kali makan", false)}</td>
                           <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "transport", "w-[84px]", "Transport")}</td>
-                          <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "ruteLokal", "w-[104px]", "Rute lokal", false)}</td>
+                          <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "ruteLokal", "w-[150px]", "Rute lokal", false)}</td>
                           {laundryBerlaku ? <td className="border-b border-[#eef2f7] px-1 py-[9px]">{isian(i, "laundry", "w-[78px]", "Laundry")}</td> : null}
                           <td className="whitespace-nowrap border-b border-[#eef2f7] px-1 py-[9px] font-black">{formatRupiah(totalBaris(b))}</td>
                         </tr>

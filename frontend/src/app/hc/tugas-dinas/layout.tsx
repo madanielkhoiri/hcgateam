@@ -41,12 +41,12 @@ function menuTugasDinas(penyetuju: boolean, jumlahMenunggu: number): ModuleShell
   const menu: ModuleShellMenuItem[] = [
     { label: 'Dashboard', href: '/hc/tugas-dinas/dashboard', initial: 'DB', icon: <LayoutDashboard />, group: 'Pembuatan Surat' },
     { label: 'STD', href: '/hc/tugas-dinas/buat', initial: 'ST', icon: <FileText />, group: 'Pembuatan Surat' },
-    { label: 'STD Akomodasi', href: '/hc/tugas-dinas/buat-akomodasi', initial: 'SA', icon: <Plane />, group: 'Pembuatan Surat' },
+    { label: 'STD Akomodasi', mobileLabel: 'Akomodasi', href: '/hc/tugas-dinas/buat-akomodasi', initial: 'SA', icon: <Plane />, group: 'Pembuatan Surat' },
   ];
   if (penyetuju) {
     menu.push(
-      { label: 'Perlu Persetujuan', href: '/hc/tugas-dinas/approval', initial: 'PP', exact: true, icon: <CheckSquare />, group: 'Approval', count: jumlahMenunggu },
-      { label: 'Riwayat Approval', href: '/hc/tugas-dinas/approval/riwayat', initial: 'RA', icon: <History />, group: 'Approval' },
+      { label: 'Perlu Persetujuan', mobileLabel: 'Approval', href: '/hc/tugas-dinas/approval', initial: 'PP', exact: true, icon: <CheckSquare />, group: 'Approval', count: jumlahMenunggu },
+      { label: 'Riwayat Approval', mobileLabel: 'Riwayat', href: '/hc/tugas-dinas/approval/riwayat', initial: 'RA', icon: <History />, group: 'Approval' },
     );
   }
   return menu;

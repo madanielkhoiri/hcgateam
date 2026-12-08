@@ -46,6 +46,8 @@ export type ModuleShellMenuItem = {
   group?: string;
   /** Angka tugas/pending yang ditampilkan di samping label menu. */
   count?: number;
+  /** Label pendek untuk bottom nav HP (bila label asli terlalu panjang). */
+  mobileLabel?: string;
 };
 
 export type ModuleShellDeptBadge = {
@@ -310,7 +312,7 @@ export function ModuleShell({
                   className={styles.mobileBottomNavLabel}
                   style={active && !bertema ? { color: deptBadge.color } : undefined}
                 >
-                  {item.label}
+                  {item.mobileLabel ?? item.label}
                 </span>
               </Link>
             );
