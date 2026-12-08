@@ -27,7 +27,7 @@ import {
   Panel,
   Pesan,
 } from "@/components/tugas-dinas/tugas-dinas-ui";
-import { getStoredUser } from "@/lib/access-control";
+import { getStoredUser, refreshStoredUser, type PortalUser } from "@/lib/access-control";
 import {
   durasiHariTugas,
   formatRupiah,
@@ -41,7 +41,9 @@ import styles from "../tugas-dinas.module.css";
 export default function DetailTugasDinasPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const currentUser = getStoredUser();
+  // Role diambil ulang dari server: data login di browser bisa basi (role baru
+  // diubah di Manajemen Akun) sehingga tombol approve SH/PJO tidak muncul.
+  const [currentUser, setCurrentUser] = useState<PortalUser | null>(null);
 
   const [surat, setSurat] = useState<SuratTugasDinas | null>(null);
   const [pdfVersi, setPdfVersi] = useState(0);
@@ -75,6 +77,16 @@ export default function DetailTugasDinasPage() {
   useEffect(() => {
     void muat();
   }, [muat]);
+
+  useEffect(() => {
+    let batal = false;
+    void refreshStoredUser().then((terbaru) => {
+      if (!batal) setCurrentUser(terbaru ?? getStoredUser());
+    });
+    return () => {
+      batal = true;
+    };
+  }, []);
 
   const isAdmin =
     currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
