@@ -76,11 +76,14 @@ export type SuratTugasDinas = {
   disetujuiShPada: string | null;
   disetujuiPjoPada: string | null;
   alasanTolak: string | null;
+  ditolakPada?: string | null;
   createdAt: string;
+  updatedAt?: string;
   karyawan: KaryawanTugas[];
   dibuatOleh: AkunRingkas;
   disetujuiShOleh: AkunRingkas | null;
   disetujuiPjoOleh: AkunRingkas | null;
+  ditolakOleh?: AkunRingkas | null;
   suratTugasAsal: {
     id: number;
     nomor: string;
@@ -226,3 +229,59 @@ export function nadaStatusSuratTugas(nilai: StatusSuratTugas): string {
       return "peringatan";
   }
 }
+
+/** Label kolom "Alur approval": "Menunggu SH", "SH ✓ · Menunggu PJO", "SH ✓ · PJO ✓", "Ditolak SH". */
+export function alurApprovalSurat(surat: Pick<SuratTugasDinas, "status" | "disetujuiShOleh"> & { ditolakOleh?: AkunRingkas | null }): {
+  teks: string;
+  nada: "hijau" | "kuning" | "merah";
+} {
+  if (surat.status === "DISETUJUI") return { teks: "SH ✓ · PJO ✓", nada: "hijau" };
+  if (surat.status === "MENUNGGU_PJO") return { teks: "SH ✓ · Menunggu PJO", nada: "kuning" };
+  if (surat.status === "MENUNGGU_SH") return { teks: "Menunggu SH", nada: "kuning" };
+  const olehPjo = surat.ditolakOleh ? surat.ditolakOleh.role === "PJO" : !!surat.disetujuiShOleh;
+  return { teks: olehPjo ? "Ditolak PJO" : "Ditolak SH", nada: "merah" };
+}
+
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "10 – 14 Des", "22 Nov – 27 Des" (tambah tahun bila denganTahun). Tanggal STD disimpan UTC. */
+export function rentangTanggalStd(mulai: string | null | undefined, selesai: string | null | undefined, denganTahun = false): string {
+  if (!mulai || !selesai) return "-";
+  const a = new Date(mulai);
+  const b = new Date(selesai);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "-";
+  const tahun = denganTahun ? ` ${b.getUTCFullYear()}` : "";
+  const sama = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear();
+  const awal = sama ? `${a.getUTCDate()}` : `${a.getUTCDate()} ${BULAN_PENDEK[a.getUTCMonth()]}${a.getUTCFullYear() !== b.getUTCFullYear() ? ` ${a.getUTCFullYear()}` : ""}`;
+  return `${awal} – ${b.getUTCDate()} ${BULAN_PENDEK[b.getUTCMonth()]}${tahun}`;
+}
+
+/** "Baru saja", "2 jam lalu", "Kemarin", "3 hari lalu". */
+export function waktuRelatif(nilai: string | null | undefined, sekarang = Date.now()): string {
+  if (!nilai) return "";
+  const t = new Date(nilai).getTime();
+  if (Number.isNaN(t)) return "";
+  const menit = Math.max(0, Math.round((sekarang - t) / 60_000));
+  if (menit < 1) return "Baru saja";
+  if (menit < 60) return `${menit} menit lalu`;
+  const jam = Math.round(menit / 60);
+  if (jam < 24) return `${jam} jam lalu`;
+  const hari = Math.round(jam / 24);
+  if (hari === 1) return "Kemarin";
+  return `${hari} hari lalu`;
+}
+
+/** Inisial nama untuk avatar: "Muhammad Daniel" → "MD". */
+export function inisialNama(nama: string): string {
+  return nama.trim().split(/\s+/).slice(0, 2).map((kata) => kata[0]?.toUpperCase() ?? "").join("") || "?";
+}
+
+/** Angka rupiah tanpa "Rp" untuk isian: 75000 → "75.000". */
+export function formatAngkaIsian(nilai: string): string {
+  const digit = nilai.replace(/\D/g, "");
+  return digit ? new Intl.NumberFormat("id-ID").format(Number(digit)) : "";
+}
+
+/** Event agar angka "Perlu Persetujuan" di sidebar dimuat ulang setelah approve/tolak. */
+export const EVENT_APPROVAL_STD_BERUBAH = "std-approval-berubah";
+

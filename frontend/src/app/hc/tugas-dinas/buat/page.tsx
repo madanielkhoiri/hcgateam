@@ -2,11 +2,11 @@
 
 // ==================================================
 // FILE: frontend/src/app/hc/tugas-dinas/buat/page.tsx
-// FUNGSI: Menu "STD" - tabel STD biasa (tanpa akomodasi) + popup tambah.
+// FUNGSI: Menu "STD" - daftar STD biasa (tanpa akomodasi).
 // ==================================================
 
-import { TugasDinasDaftar } from '@/components/tugas-dinas/tugas-dinas-daftar';
+import { StdDaftar } from '@/components/tugas-dinas/std-daftar';
 
-export default function BuatTugasDinasPage() {
-  return <TugasDinasDaftar withAkomodasi={false} />;
+export default function DaftarStdPage() {
+  return <StdDaftar akomodasi={false} />;
 }

@@ -48,6 +48,7 @@ export class SuratTugasDinasController {
     @Query('tahun') tahun?: string,
     @Query('cari') cari?: string,
     @Query('denganAkomodasi') denganAkomodasi?: string,
+    @Query('kotak') kotak?: string,
   ) {
     return this.service.daftar(
       request.user,
@@ -62,6 +63,7 @@ export class SuratTugasDinasController {
         : denganAkomodasi === 'false'
           ? false
           : undefined,
+      kotak?.trim() || undefined,
     );
   }
 

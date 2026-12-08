@@ -22,14 +22,35 @@ import {
   saveStoredUser,
   type PortalUser,
 } from '@/lib/access-control';
+import { CheckSquare, FileText, History, LayoutDashboard, Plane } from 'lucide-react';
 import { ModuleShell, type ModuleShellMenuItem } from '@/components/module-shell/module-shell';
+import {
+  EVENT_APPROVAL_STD_BERUBAH,
+  suratTugasApi,
+  type HasilHalaman,
+  type SuratTugasDinas,
+} from '@/lib/surat-tugas-dinas-api';
 import styles from './tugas-dinas.module.css';
+// Tailwind + gaya dasar HC (sama dengan modul Deklarasi Dinas) untuk halaman STD baru.
+import '../(app)/hc-globals.css';
 
-const MENU_TUGAS_DINAS: ModuleShellMenuItem[] = [
-  { label: 'Dashboard', href: '/hc/tugas-dinas/dashboard', initial: 'DB' },
-  { label: 'STD', href: '/hc/tugas-dinas/buat', initial: 'ST' },
-  { label: 'STD Akomodasi', href: '/hc/tugas-dinas/buat-akomodasi', initial: 'SA' },
-];
+/** Role yang menyetujui STD: grup "Approval" hanya tampil untuk mereka. */
+const ROLE_PENYETUJU_STD = ['SECTION_HEAD', 'PJO'];
+
+function menuTugasDinas(penyetuju: boolean, jumlahMenunggu: number): ModuleShellMenuItem[] {
+  const menu: ModuleShellMenuItem[] = [
+    { label: 'Dashboard', href: '/hc/tugas-dinas/dashboard', initial: 'DB', icon: <LayoutDashboard />, group: 'Pembuatan Surat' },
+    { label: 'STD', href: '/hc/tugas-dinas/buat', initial: 'ST', icon: <FileText />, group: 'Pembuatan Surat' },
+    { label: 'STD Akomodasi', href: '/hc/tugas-dinas/buat-akomodasi', initial: 'SA', icon: <Plane />, group: 'Pembuatan Surat' },
+  ];
+  if (penyetuju) {
+    menu.push(
+      { label: 'Perlu Persetujuan', href: '/hc/tugas-dinas/approval', initial: 'PP', exact: true, icon: <CheckSquare />, group: 'Approval', count: jumlahMenunggu },
+      { label: 'Riwayat Approval', href: '/hc/tugas-dinas/approval/riwayat', initial: 'RA', icon: <History />, group: 'Approval' },
+    );
+  }
+  return menu;
+}
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -57,6 +78,28 @@ export default function LayoutTugasDinas({
 }) {
   const router = useRouter();
   const [user, setUser] = useState<PortalUser | null>(null);
+  const [jumlahMenunggu, setJumlahMenunggu] = useState(0);
+  const penyetuju = !!user && ROLE_PENYETUJU_STD.includes(user.role);
+
+  // Angka "Perlu Persetujuan" di sidebar; dimuat ulang setelah approve/tolak.
+  useEffect(() => {
+    if (!penyetuju) return;
+    let aktif = true;
+    const muatJumlah = async () => {
+      try {
+        const hasil = await suratTugasApi.ambil<HasilHalaman<SuratTugasDinas>>('?kotak=menunggu-saya&ukuranHalaman=1');
+        if (aktif) setJumlahMenunggu(hasil.total);
+      } catch {
+        // Angka sidebar tidak wajib; abaikan bila gagal.
+      }
+    };
+    void muatJumlah();
+    window.addEventListener(EVENT_APPROVAL_STD_BERUBAH, muatJumlah);
+    return () => {
+      aktif = false;
+      window.removeEventListener(EVENT_APPROVAL_STD_BERUBAH, muatJumlah);
+    };
+  }, [penyetuju]);
 
   useEffect(() => {
     let aktif = true;
@@ -121,12 +164,13 @@ export default function LayoutTugasDinas({
       <ModuleShell
         title="Surat Tugas Dinas"
         subtitle="Human Capital"
-        deptBadge={{ text: 'HC', color: '#0868f6', soft: '#eaf2ff' }}
-        menuItems={MENU_TUGAS_DINAS}
+        deptBadge={{ text: 'HC', color: '#2f6fd6', soft: '#2a3f60' }}
+        menuItems={menuTugasDinas(penyetuju, jumlahMenunggu)}
+        tone="navy"
         backHref="/hc"
         backLabel="Kembali ke HC"
       >
-        <main className={styles.body}>{children}</main>
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-6">{children}</main>
       </ModuleShell>
     </TugasDinasContext.Provider>
   );

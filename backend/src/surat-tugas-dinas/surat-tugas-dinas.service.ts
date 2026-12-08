@@ -34,6 +34,7 @@ const SURAT_INCLUDE = {
   dibuatOleh: { select: { id: true, name: true, role: true } },
   disetujuiShOleh: { select: { id: true, name: true, role: true } },
   disetujuiPjoOleh: { select: { id: true, name: true, role: true } },
+  ditolakOleh: { select: { id: true, name: true, role: true } },
   suratTugasAsal: {
     select: { id: true, nomor: true, keteranganTugas: true },
   },
@@ -91,6 +92,7 @@ export class SuratTugasDinasService {
     tahun?: number,
     cari?: string,
     denganAkomodasi?: boolean,
+    kotak?: string,
   ) {
     const statusValid = (Object.values(StatusSuratTugas) as string[]).includes(
       status ?? '',
@@ -112,8 +114,29 @@ export class SuratTugasDinasService {
         }
       : undefined;
 
+    // "MENUNGGU" = masih di tahap SH atau PJO (tab Menunggu di daftar STD).
+    const filterStatus: Prisma.SuratTugasDinasWhereInput = statusValid
+      ? { status: statusValid }
+      : status === 'MENUNGGU'
+        ? { status: { in: [StatusSuratTugas.MENUNGGU_SH, StatusSuratTugas.MENUNGGU_PJO] } }
+        : {};
+
     const where: Prisma.SuratTugasDinasWhereInput = {
-      ...(statusValid ? { status: statusValid } : {}),
+      ...(kotak === 'menunggu-saya'
+        ? this.filterMenungguSaya(aktor)
+        : kotak === 'riwayat-saya'
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { disetujuiShOlehId: aktor.id },
+                    { disetujuiPjoOlehId: aktor.id },
+                    { ditolakOlehId: aktor.id },
+                  ],
+                },
+              ],
+            }
+          : filterStatus),
       ...(denganAkomodasi === undefined ? {} : { denganAkomodasi }),
       ...(this.bolehLihatSemua(aktor) ? {} : { dibuatOlehId: aktor.id }),
       ...(rentangTanggalMulai ? { tanggalMulai: rentangTanggalMulai } : {}),
@@ -142,7 +165,7 @@ export class SuratTugasDinasService {
       this.prisma.suratTugasDinas.findMany({
         where,
         include: SURAT_INCLUDE,
-        orderBy: { createdAt: 'desc' },
+        orderBy: kotak === 'riwayat-saya' ? { updatedAt: 'desc' } : { createdAt: 'desc' },
         skip: param.skip,
         take: param.take,
       }),
@@ -150,6 +173,16 @@ export class SuratTugasDinasService {
     ]);
 
     return hasilHalaman(data, total, param);
+  }
+
+  /** Surat yang sedang menunggu keputusan aktor ini (menu Perlu Persetujuan). */
+  private filterMenungguSaya(aktor: AktorSurat): Prisma.SuratTugasDinasWhereInput {
+    if (this.isAdmin(aktor)) {
+      return { status: { in: [StatusSuratTugas.MENUNGGU_SH, StatusSuratTugas.MENUNGGU_PJO] } };
+    }
+    if (aktor.role === UserRole.SECTION_HEAD) return { status: StatusSuratTugas.MENUNGGU_SH };
+    if (aktor.role === UserRole.PJO) return { status: StatusSuratTugas.MENUNGGU_PJO };
+    return { id: -1 };
   }
 
   async detail(id: number, aktor: AktorSurat) {
@@ -581,6 +614,8 @@ export class SuratTugasDinasService {
       data: {
         status: StatusSuratTugas.DITOLAK,
         alasanTolak: dto.alasan.trim(),
+        ditolakOlehId: aktor.id,
+        ditolakPada: new Date(),
       },
     });
 
