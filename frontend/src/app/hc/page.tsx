@@ -266,8 +266,15 @@ export default function HcPage() {
 
   useEffect(() => {
     void ambilRingkasanApproval().then(setApproval);
-    mcuApi.ambil<RingkasanMcu>('/ringkasan').then(setMcuRingkasan).catch(() => setMcuRingkasan(null));
   }, []);
+
+  // Ringkasan MCU hanya untuk akun yang punya akses MCU - tanpa akses,
+  // server menolak (403) dan memunculkan error merah di console.
+  const bolehMcu = hasAccess(user, ACCESS_KEYS.HC_MCU);
+  useEffect(() => {
+    if (!bolehMcu) return;
+    mcuApi.ambil<RingkasanMcu>('/ringkasan').then(setMcuRingkasan).catch(() => setMcuRingkasan(null));
+  }, [bolehMcu]);
 
   useEffect(() => {
     let active = true;
