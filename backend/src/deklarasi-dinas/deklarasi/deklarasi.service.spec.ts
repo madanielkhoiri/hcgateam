@@ -79,3 +79,59 @@ describe('DeklarasiService.hapusDeklarasi', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 });
+
+describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
+  const buat = (statusAwal: string) => {
+    const update = jest.fn(async ({ data }: any) => ({ id: 1, idSaldo: 3, ...data }));
+    const prisma = {
+      deklarasi: {
+        findUnique: jest.fn().mockResolvedValue({ id: 1, idSaldo: 3, status: statusAwal }),
+        update,
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ name: 'Rina GL', jabatan: 'Group Leader HCGA' }),
+      },
+      saldo: {
+        findUnique: jest.fn().mockResolvedValue({ id: 3, nominalTransfer: 0 }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    } as any;
+    const settlement = { sinkronkanDariDeklarasi: jest.fn() } as any;
+    return { service: new DeklarasiService(prisma, settlement), update };
+  };
+
+  it('verifikasi HC menyimpan nama, jabatan, peran & tanggal verifikator', async () => {
+    const { service, update } = buat('DIAJUKAN');
+    await service.ubahStatusDeklarasi(1, { status: 'DIVERIFIKASI' } as any, {
+      id: 7,
+      role: UserRole.ADMIN,
+    });
+    expect(update.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({
+        status: 'MENUNGGU_FA',
+        diverifikasiOlehId: 7,
+        diverifikasiNama: 'Rina GL',
+        diverifikasiJabatan: 'Group Leader HCGA',
+        diverifikasiPeran: UserRole.ADMIN,
+        tanggalDiverifikasi: expect.any(Date),
+      }),
+    );
+  });
+
+  it('penolakan mengosongkan jejak persetujuan lama', async () => {
+    const { service, update } = buat('MENUNGGU_FA');
+    (service as any).updateStatusSaldoSaatDeklarasiDitolak = jest.fn();
+    await service.ubahStatusDeklarasi(
+      1,
+      { status: 'DITOLAK', alasan_ditolak: 'Nota kurang' } as any,
+      { id: 9, role: UserRole.FA },
+    );
+    expect(update.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({
+        status: 'DITOLAK',
+        diverifikasiNama: null,
+        disetujuiNama: null,
+      }),
+    );
+  });
+});

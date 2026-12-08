@@ -16,6 +16,18 @@ import { UbahStatusDeklarasiDto } from './dto/ubah-status-deklarasi.dto';
 import { Prisma, UserRole } from '@prisma/client';
 
 // <--- fitur service deklarasi perjalanan dinas --->
+/** Dikosongkan saat ditolak / diajukan ulang agar cap lama tidak terbawa. */
+const JEJAK_PERSETUJUAN_KOSONG = {
+  diverifikasiOlehId: null,
+  diverifikasiNama: null,
+  diverifikasiJabatan: null,
+  diverifikasiPeran: null,
+  tanggalDiverifikasi: null,
+  disetujuiOlehId: null,
+  disetujuiNama: null,
+  disetujuiJabatan: null,
+};
+
 @Injectable()
 export class DeklarasiService {
   constructor(
@@ -369,6 +381,8 @@ export class DeklarasiService {
         status: 'DIAJUKAN',
         alasanDitolak: null,
         tanggalDisetujui: null,
+        ...JEJAK_PERSETUJUAN_KOSONG,
+        tanggalDiajukan: new Date(),
       }
     });
   }
@@ -476,11 +490,38 @@ export class DeklarasiService {
   }
   // <--- end --->
 
+  /** Snapshot nama & jabatan akun yang menyetujui, untuk cap di PDF. */
+  private async jejakPenyetuju(
+    aktor: { id?: number; role: UserRole },
+    tahap: 'diverifikasi' | 'disetujui',
+  ) {
+    const user = aktor.id
+      ? await this.prisma.user.findUnique({
+          where: { id: aktor.id },
+          select: { name: true, jabatan: true },
+        })
+      : null;
+    if (tahap === 'diverifikasi') {
+      return {
+        diverifikasiOlehId: aktor.id ?? null,
+        diverifikasiNama: user?.name ?? null,
+        diverifikasiJabatan: user?.jabatan ?? null,
+        diverifikasiPeran: aktor.role,
+        tanggalDiverifikasi: new Date(),
+      };
+    }
+    return {
+      disetujuiOlehId: aktor.id ?? null,
+      disetujuiNama: user?.name ?? null,
+      disetujuiJabatan: user?.jabatan ?? null,
+    };
+  }
+
   // <--- mengubah status deklarasi: khusus Admin/Admin HC/Section Head --->
   async ubahStatusDeklarasi(
     idDeklarasi: number,
     data: UbahStatusDeklarasiDto,
-    aktor: { role: UserRole },
+    aktor: { id?: number; role: UserRole },
   ) {
     wajibPenyetujuDeklarasi(aktor.role);
 
@@ -513,7 +554,11 @@ export class DeklarasiService {
 
       deklarasi = await this.prisma.deklarasi.update({
         where: { id: idDeklarasi },
-        data: { status: 'MENUNGGU_FA', alasanDitolak: null }
+        data: {
+          status: 'MENUNGGU_FA',
+          alasanDitolak: null,
+          ...(await this.jejakPenyetuju(aktor, 'diverifikasi')),
+        }
       });
     }
 
@@ -533,6 +578,7 @@ export class DeklarasiService {
           status: 'DISETUJUI',
           alasanDitolak: null,
           tanggalDisetujui: new Date(),
+          ...(await this.jejakPenyetuju(aktor, 'disetujui')),
         }
       });
 
@@ -565,6 +611,7 @@ export class DeklarasiService {
           status: 'DITOLAK',
           alasanDitolak: alasan,
           tanggalDisetujui: null,
+          ...JEJAK_PERSETUJUAN_KOSONG,
         }
       });
 

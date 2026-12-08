@@ -1182,6 +1182,16 @@ model Deklarasi {
   status           StatusDeklarasi @default(DRAFT)
   alasanDitolak    String?         @map("alasan_ditolak") @db.Text
   tanggalDisetujui DateTime?       @map("tanggal_disetujui") @db.Timestamp(3)
+  /// Jejak persetujuan untuk tanda tangan "APPROVED" di PDF.
+  tanggalDiajukan     DateTime? @map("tanggal_diajukan") @db.Timestamp(3)
+  diverifikasiOlehId  Int?      @map("diverifikasi_oleh_id")
+  diverifikasiNama    String?   @map("diverifikasi_nama") @db.VarChar(120)
+  diverifikasiJabatan String?   @map("diverifikasi_jabatan") @db.VarChar(150)
+  diverifikasiPeran   String?   @map("diverifikasi_peran") @db.VarChar(40)
+  tanggalDiverifikasi DateTime? @map("tanggal_diverifikasi") @db.Timestamp(3)
+  disetujuiOlehId     Int?      @map("disetujui_oleh_id")
+  disetujuiNama       String?   @map("disetujui_nama") @db.VarChar(120)
+  disetujuiJabatan    String?   @map("disetujui_jabatan") @db.VarChar(150)
   createdAt        DateTime        @default(now()) @map("dibuat_pada")
   updatedAt        DateTime        @updatedAt @map("diperbarui_pada")
 

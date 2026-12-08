@@ -12,6 +12,10 @@ export type DataBeritaAcaraAdvance = {
   pembuatNama: string;
   shNama: string;
   shJabatan: string;
+  /** Tanggal karyawan menyetujui (konfirmasi) berita acara. */
+  pembuatTanggal?: Date | null;
+  /** Tanggal Section Head menyetujui Surat Tugas Dinas. */
+  shTanggal?: Date | null;
 };
 
 const LOGO_PATH = join(process.cwd(), 'uploads', 'signatures', 'PPA_cut.png');
@@ -31,7 +35,7 @@ export class SuratTugasDinasAdvancePdfService {
   async buatFile(data: DataBeritaAcaraAdvance): Promise<string> {
     const dir = join(process.cwd(), 'uploads', 'surat-tugas-dinas', 'advance');
     mkdirSync(dir, { recursive: true });
-    const namaFile = `berita-acara-advance-${data.karyawanTugasId}.pdf`;
+    const namaFile = `berita-acara-advance-${data.karyawanTugasId}-v2.pdf`;
     const buffer = await this.render(data);
     writeFileSync(join(dir, namaFile), buffer);
     return `surat-tugas-dinas/advance/${namaFile}`;
@@ -171,6 +175,28 @@ export class SuratTugasDinasAdvancePdfService {
         width: kolom,
         align: 'center',
       });
+      if (data.pembuatTanggal) {
+        this.gambarCapApproved(
+          document,
+          left,
+          tandaTanganTop + 22,
+          kolom,
+          data.pembuatTanggal,
+          bold,
+          normal,
+        );
+      }
+      if (data.shTanggal) {
+        this.gambarCapApproved(
+          document,
+          left + kolom,
+          tandaTanganTop + 22,
+          kolom,
+          data.shTanggal,
+          bold,
+          normal,
+        );
+      }
       document
         .font(bold)
         .fontSize(10.5)
@@ -199,6 +225,54 @@ export class SuratTugasDinasAdvancePdfService {
 
       document.end();
     });
+  }
+
+  /** Cap "APPROVED" hijau berisi tanggal persetujuan, di tengah kolom. */
+  private gambarCapApproved(
+    document: PDFKit.PDFDocument,
+    x: number,
+    y: number,
+    lebarKolom: number,
+    tanggal: Date,
+    bold: string,
+    normal: string,
+  ): void {
+    const lebar = 132;
+    const tinggi = 44;
+    const kiri = x + (lebarKolom - lebar) / 2;
+    document.save();
+    document
+      .lineWidth(1.4)
+      .strokeColor('#1f8a4c')
+      .roundedRect(kiri, y, lebar, tinggi, 6)
+      .stroke();
+    document
+      .font(bold)
+      .fontSize(12)
+      .fillColor('#1f8a4c')
+      .text('APPROVED', kiri, y + 8, { width: lebar, align: 'center' });
+    document
+      .font(normal)
+      .fontSize(8.5)
+      .text(this.formatTanggalJam(tanggal), kiri, y + 26, {
+        width: lebar,
+        align: 'center',
+      });
+    document.restore();
+    document.fillColor('#222222');
+  }
+
+  private formatTanggalJam(tanggal: Date): string {
+    const bagian = new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Makassar',
+    }).format(tanggal);
+    return `${bagian} WITA`;
   }
 
   private formatRupiah(nilai: number): string {

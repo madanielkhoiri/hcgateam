@@ -51,6 +51,13 @@ type DataDeklarasi = {
  status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
  alasan_ditolak?: string | null;
  tanggal_disetujui?: string | null;
+ tanggal_diajukan?: string | null;
+ diverifikasi_nama?: string | null;
+ diverifikasi_jabatan?: string | null;
+ diverifikasi_peran?: string | null;
+ tanggal_diverifikasi?: string | null;
+ disetujui_nama?: string | null;
+ disetujui_jabatan?: string | null;
  dibuat_pada: string;
  diperbarui_pada: string;
 };
@@ -624,6 +631,49 @@ export default function HalamanDetailDeklarasi() {
 
  return formatTanggalStandar(hasilTanggal, { waktu: true });
  };
+
+ // ===== Cap "APPROVED" pada kotak tanda tangan PDF =====
+ const statusDeklarasi = deklarasi?.status;
+ const sudahDiajukan = !!statusDeklarasi && statusDeklarasi !== "DRAFT" && statusDeklarasi !== "DITOLAK";
+ const sudahDiverifikasi = statusDeklarasi === "MENUNGGU_FA" || statusDeklarasi === "DIVERIFIKASI" || statusDeklarasi === "DISETUJUI";
+ const sudahDisetujuiFa = statusDeklarasi === "DISETUJUI";
+ // Verifikator tahap HC ditaruh di kotak Section Head bila jabatannya SH, selain itu di kotak Group Leader.
+ const verifikatorSectionHead =
+ deklarasi?.diverifikasi_peran === "SECTION_HEAD" ||
+ /section\s*head|\bsh\b/i.test(deklarasi?.diverifikasi_jabatan || "");
+ const titikTtd = "............................";
+
+ const capApproved = (tanggal?: string | null) => (
+ <div className="pdf-approved">
+ <b>&#10003; APPROVED</b>
+ {tanggal ? <small>{formatTanggalJam(tanggal)}</small> : null}
+ </div>
+ );
+
+ const kotakTtd = (
+ judul: string,
+ keterangan: string | null,
+ approve: { tanggal?: string | null; nama?: string | null } | null,
+ ) => (
+ <div>
+ <p>{judul}</p>
+ {approve ? capApproved(approve.tanggal) : null}
+ <strong className={approve ? "pdf-sign-nama-approved" : undefined}>
+ {approve?.nama || titikTtd}
+ </strong>
+ {keterangan ? <span>{keterangan}</span> : null}
+ </div>
+ );
+
+ const ttdKaryawan = sudahDiajukan
+ ? { tanggal: deklarasi?.tanggal_diajukan, nama: deklarasi?.nama_pengguna }
+ : null;
+ const ttdVerifikator = sudahDiverifikasi
+ ? { tanggal: deklarasi?.tanggal_diverifikasi, nama: deklarasi?.diverifikasi_nama }
+ : null;
+ const ttdFa = sudahDisetujuiFa
+ ? { tanggal: deklarasi?.tanggal_disetujui, nama: deklarasi?.disetujui_nama }
+ : null;
 
  const formatJenisDeklarasi = (jenis: string) => {
  if (jenis === "PERJALANAN_DINAS") return "Perjalanan Dinas";
@@ -2820,31 +2870,19 @@ export default function HalamanDetailDeklarasi() {
  <div className="pdf-sign-date">Tabalong, {tanggalCetakPdf}</div>
 
  <div className="pdf-sign-row pdf-sign-row-deklarasi">
+ {ttdKaryawan
+ ? kotakTtd("Dibuat Oleh,", "Karyawan", ttdKaryawan)
+ : (
  <div>
  <p>Dibuat Oleh,</p>
  <strong>{deklarasi?.nama_pengguna}</strong>
  <span>Karyawan</span>
  </div>
- <div>
- <p>Diperiksa Oleh,</p>
- <strong>............................</strong>
- <span>Group Leader HCGA</span>
- </div>
- <div>
- <p>Diketahui Oleh,</p>
- <strong>............................</strong>
- <span>Section Head HCGA</span>
- </div>
- <div>
- <p>Diperiksa Oleh,</p>
- <strong>............................</strong>
- <span>FAT</span>
- </div>
- <div>
- <p>Disetujui Oleh,</p>
- <strong>............................</strong>
- <span>Project Manager</span>
- </div>
+ )}
+ {kotakTtd("Diperiksa Oleh,", "Group Leader HCGA", verifikatorSectionHead ? null : ttdVerifikator)}
+ {kotakTtd("Diketahui Oleh,", "Section Head HCGA", verifikatorSectionHead ? ttdVerifikator : null)}
+ {kotakTtd("Diperiksa Oleh,", "FAT", ttdFa)}
+ {kotakTtd("Disetujui Oleh,", "Project Manager", null)}
  </div>
  </div>
  ) : (
@@ -2990,22 +3028,17 @@ export default function HalamanDetailDeklarasi() {
  <div className="pdf-sign-date">Tabalong, {tanggalCetakPdf}</div>
 
  <div className="pdf-sign-row pdf-sign-row-settlement">
+ {ttdKaryawan
+ ? kotakTtd("Dibuat Oleh,", null, ttdKaryawan)
+ : (
  <div>
  <p>Dibuat Oleh,</p>
  <strong>{deklarasi?.nama_pengguna}</strong>
  </div>
- <div>
- <p>Diperiksa Oleh,</p>
- <strong>............................</strong>
- </div>
- <div>
- <p>Diperiksa Oleh,</p>
- <strong>............................</strong>
- </div>
- <div>
- <p>Disetujui Oleh,</p>
- <strong>............................</strong>
- </div>
+ )}
+ {kotakTtd("Diperiksa Oleh,", null, ttdVerifikator)}
+ {kotakTtd("Diperiksa Oleh,", null, ttdFa)}
+ {kotakTtd("Disetujui Oleh,", null, null)}
  </div>
  
  {modePdfUangOperasional === "DATABASE_SETTLEMENT" && (
@@ -3854,6 +3887,34 @@ export default function HalamanDetailDeklarasi() {
  margin-top: 2mm !important;
  }
 
+ .pdf-approved {
+ display: inline-flex !important;
+ flex-direction: column !important;
+ align-items: center !important;
+ justify-content: center !important;
+ height: 10mm !important;
+ margin-top: 2mm !important;
+ padding: 0 2mm !important;
+ border: 1px solid #1f8a4c !important;
+ border-radius: 3px !important;
+ color: #1f8a4c !important;
+ line-height: 1.25 !important;
+ }
+
+ .pdf-approved b {
+ font-size: 7.5px !important;
+ font-weight: 700 !important;
+ letter-spacing: 0.4px !important;
+ }
+
+ .pdf-approved small {
+ font-size: 6px !important;
+ }
+
+ .pdf-sign-row strong.pdf-sign-nama-approved {
+ margin-top: 2mm !important;
+ }
+
 
  /* ===== FIX KETERANGAN PERJALANAN & STATUS PENGEMBALIAN ===== */
 
@@ -4236,6 +4297,34 @@ export default function HalamanDetailDeklarasi() {
 
  .pdf-sign-row-settlement {
  grid-template-columns: repeat(4, 1fr);
+ margin-top: 2mm;
+ }
+
+ .pdf-approved {
+ display: inline-flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ height: 10mm;
+ margin-top: 2mm;
+ padding: 0 2mm;
+ border: 1px solid #1f8a4c;
+ border-radius: 3px;
+ color: #1f8a4c;
+ line-height: 1.25;
+ }
+
+ .pdf-approved b {
+ font-size: 7.5px;
+ font-weight: 700;
+ letter-spacing: 0.4px;
+ }
+
+ .pdf-approved small {
+ font-size: 6px;
+ }
+
+ .pdf-sign-row strong.pdf-sign-nama-approved {
  margin-top: 2mm;
  }
 

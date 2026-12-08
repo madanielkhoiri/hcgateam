@@ -27,9 +27,13 @@ const INCLUDE_DATA_KARYAWAN = {
       suratTugasAsal: {
         select: { id: true, nomor: true, filePdf: true },
       },
+      disetujuiShOleh: { select: { name: true } },
     },
   },
 } as const;
+
+/** Penanda versi file BA Advance yang sudah memuat cap APPROVED. */
+const VERSI_PDF_ADVANCE = '-v2.pdf';
 
 @Injectable()
 export class SuratTugasDinasKaryawanService {
@@ -70,7 +74,10 @@ export class SuratTugasDinasKaryawanService {
       orderBy: { suratTugas: { disetujuiPjoPada: 'desc' } },
     });
 
-    return daftar.map((item) => this.bentukRespons(item));
+    const hasil = await Promise.all(
+      daftar.map((item) => this.perbaruiPdfAdvanceLama(item)),
+    );
+    return hasil.map((item) => this.bentukRespons(item));
   }
 
   async konfirmasiAdvance(id: number, aktor: AktorKaryawan) {
@@ -120,7 +127,10 @@ export class SuratTugasDinasKaryawanService {
       (item.akomodasiNominal ?? 0) +
       (item.laundryNominal ?? 0);
     const pembuatNama = identitas.nama;
+    // Nama SH mengikuti akun yang benar-benar menyetujui STD.
+    const shNama = item.suratTugas.disetujuiShOleh?.name ?? sectionHead.name;
     const shJabatan = `SH ${master.departemen.namaDepartemen}`;
+    const dikonfirmasiPada = new Date();
     const advanceFilePdf = await this.advancePdf.buatFile({
       karyawanTugasId: item.id,
       nomorSurat: item.suratTugas.nomor,
@@ -128,17 +138,19 @@ export class SuratTugasDinasKaryawanService {
       nominalAdvance,
       tanggalBerakhir: item.suratTugas.tanggalSelesai,
       pembuatNama,
-      shNama: sectionHead.name,
+      shNama,
       shJabatan,
+      pembuatTanggal: dikonfirmasiPada,
+      shTanggal: item.suratTugas.disetujuiShPada ?? null,
     });
 
     const diperbarui = await this.prisma.suratTugasKaryawan.update({
       where: { id: item.id },
       data: {
-        advanceDikonfirmasiPada: new Date(),
+        advanceDikonfirmasiPada: dikonfirmasiPada,
         advanceDikonfirmasiOlehId: aktor.id,
         advancePembuatNama: pembuatNama,
-        advanceShNama: sectionHead.name,
+        advanceShNama: shNama,
         advanceShJabatan: shJabatan,
         advanceFilePdf,
       },
@@ -146,6 +158,44 @@ export class SuratTugasDinasKaryawanService {
     });
 
     return this.bentukRespons(diperbarui);
+  }
+
+  /**
+   * BA Advance yang dibuat sebelum ada cap APPROVED dibuat ulang sekali
+   * memakai data persetujuan yang sudah tersimpan.
+   */
+  private async perbaruiPdfAdvanceLama(item: any) {
+    if (
+      !item.advanceDikonfirmasiPada ||
+      !item.advanceFilePdf ||
+      String(item.advanceFilePdf).endsWith(VERSI_PDF_ADVANCE)
+    ) {
+      return item;
+    }
+    try {
+      const advanceFilePdf = await this.advancePdf.buatFile({
+        karyawanTugasId: item.id,
+        nomorSurat: item.suratTugas.nomor,
+        jenisKegiatan: item.suratTugas.keteranganTugas,
+        nominalAdvance:
+          (item.uangPerjalananNominal ?? 0) +
+          (item.akomodasiNominal ?? 0) +
+          (item.laundryNominal ?? 0),
+        tanggalBerakhir: item.suratTugas.tanggalSelesai,
+        pembuatNama: item.advancePembuatNama ?? item.nama,
+        shNama: item.advanceShNama ?? SECTION_HEAD_DEFAULT.name,
+        shJabatan: item.advanceShJabatan ?? 'Section Head',
+        pembuatTanggal: item.advanceDikonfirmasiPada,
+        shTanggal: item.suratTugas.disetujuiShPada ?? null,
+      });
+      return await this.prisma.suratTugasKaryawan.update({
+        where: { id: item.id },
+        data: { advanceFilePdf },
+        include: INCLUDE_DATA_KARYAWAN,
+      });
+    } catch {
+      return item;
+    }
   }
 
   private async identitasAktor(aktor: AktorKaryawan) {
