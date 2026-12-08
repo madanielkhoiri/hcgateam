@@ -1,7 +1,6 @@
 "use client";
 import "./hc-globals.css";
 
-import { FileText, History, ShieldCheck, UploadCloud, Wallet } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { adminStyles } from "@/components/deklarasi-ui/admin-ui";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -12,18 +11,9 @@ import {
   notifikasiKaryawan,
   tokenDanPengguna,
 } from "@/lib/deklarasi-notifikasi";
-import {
-  ModuleShell,
-  type ModuleShellMenuItem,
-} from "@/components/module-shell/module-shell";
+import { ModuleShell } from "@/components/module-shell/module-shell";
+import { menuGabunganSectionHead, menuKaryawanDeklarasi } from "@/components/deklarasi-ui/menu-deklarasi";
 
-const MENU_DEKLARASI_DINAS: ModuleShellMenuItem[] = [
-  // Halaman utama karyawan = Saldo Aktif (dulu ada "Beranda" terpisah yang isinya sama).
-  { label: "Saldo Aktif", href: "/hc/deklarasi-dinas", initial: "SA", exact: true, icon: <Wallet />, group: "Utama" },
-  { label: "Upload Nota", href: "/hc/upload-nota", initial: "UN", icon: <UploadCloud />, group: "Transaksi" },
-  { label: "Surat Tugas Dinas", href: "/hc/surat-tugas-dinas-saya", initial: "ST", icon: <FileText />, group: "Transaksi" },
-  { label: "Riwayat & Status", href: "/hc/riwayat", initial: "RS", icon: <History />, group: "Riwayat" },
-];
 
 /* <--- layout karyawan dengan bottom navigation mobile seperti livin ---> */
 
@@ -36,8 +26,7 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
   const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
   const [idPengguna, setIdPengguna] = useState<number | null>(null);
   const [jumlahRevisi, setJumlahRevisi] = useState(0);
-  // Section Head memakai menu karyawan (upload nota & deklarasi sendiri) plus
-  // pintasan ke Panel Admin untuk approval & data deklarasi.
+  // Section Head: satu sidebar gabungan (deklarasi sendiri + approval/admin).
   const roleLogin = useSyncExternalStore(
     () => () => {},
     () => tokenDanPengguna().pengguna?.role ?? "",
@@ -76,15 +65,11 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
         title="Deklarasi Dinas"
         subtitle="Human Capital"
         deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
-        menuItems={[
-          ...MENU_DEKLARASI_DINAS,
-          ...(roleLogin === "SECTION_HEAD"
-            ? [{ label: "Panel Admin", href: "/hc/admin", initial: "PA", icon: <ShieldCheck />, group: "Approval" }]
-            : []),
-        ].map((item) =>
-          // Jumlah deklarasi ditolak (perlu revisi) tampil di menu Riwayat & Status.
-          item.label === "Riwayat & Status" ? { ...item, count: jumlahRevisi } : item,
-        )}
+        menuItems={
+          roleLogin === "SECTION_HEAD"
+            ? menuGabunganSectionHead(jumlahRevisi)
+            : menuKaryawanDeklarasi(jumlahRevisi)
+        }
         tone="navy"
         backHref="/hc"
         backLabel="Kembali ke HC"

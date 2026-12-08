@@ -1,19 +1,13 @@
 "use client";
 import "../(app)/hc-globals.css";
 
-import {
- BarChart3,
- ClipboardList,
- FileText,
- Home,
- LayoutDashboard,
-} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ModuleShell, type ModuleShellMenuItem } from "@/components/module-shell/module-shell";
 import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
 import { ambilJson, apiDeklarasi, notifikasiAdmin, tokenDanPengguna } from "@/lib/deklarasi-notifikasi";
 import { adminStyles } from "@/components/deklarasi-ui/admin-ui";
+import { menuAdminDeklarasi, menuGabunganSectionHead } from "@/components/deklarasi-ui/menu-deklarasi";
 
 /* <--- layout admin deklarasi dinas: tema navy, menu berkelompok, dan
  angka tugas di menu (deklarasi menunggu verifikasi & pengajuan yang
@@ -77,13 +71,9 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
   };
  }, [pathname]);
 
- const menu: ModuleShellMenuItem[] = [
-  { label: "Dashboard", href: "/hc/admin/dashboard", initial: "DB", icon: <LayoutDashboard />, group: "Utama" },
-  { label: "Beranda", href: "/hc/admin", initial: "BR", exact: true, icon: <Home />, group: "Utama" },
-  { label: "Pengajuan", href: "/hc/admin/pengajuan", initial: "PJ", icon: <FileText />, group: "Transaksi", count: jumlah.pengajuan },
-  { label: "Data Deklarasi", href: "/hc/admin/deklarasi", initial: "DD", icon: <ClipboardList />, group: "Transaksi", count: jumlah.deklarasi },
-  { label: "Laporan", href: "/hc/admin/laporan", initial: "LP", icon: <BarChart3 />, group: "Laporan" },
- ];
+ // Section Head: satu sidebar gabungan (deklarasi sendiri + approval/admin).
+ const menu: ModuleShellMenuItem[] =
+  roleLogin === "SECTION_HEAD" ? menuGabunganSectionHead(0, jumlah) : menuAdminDeklarasi(jumlah);
 
  return (
   <>
