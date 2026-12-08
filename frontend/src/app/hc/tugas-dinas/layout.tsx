@@ -10,6 +10,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -78,6 +79,7 @@ export default function LayoutTugasDinas({
 }) {
   const router = useRouter();
   const [user, setUser] = useState<PortalUser | null>(null);
+  const idTampil = useRef<number | null>(null);
   const [jumlahMenunggu, setJumlahMenunggu] = useState(0);
   const penyetuju = !!user && ROLE_PENYETUJU_STD.includes(user.role);
 
@@ -141,15 +143,31 @@ export default function LayoutTugasDinas({
         return;
       }
 
-      if (aktif) {
-        setUser(sekarang);
+      if (!aktif) return;
+      // Akun di browser berganti (mis. login akun lain di tab lain):
+      // muat ulang halaman agar nama, menu, dan isian form tidak
+      // tertinggal dari akun sebelumnya.
+      if (idTampil.current !== null && idTampil.current !== sekarang.id) {
+        window.location.reload();
+        return;
       }
+      idTampil.current = sekarang.id;
+      setUser(sekarang);
     }
 
     void muat();
 
+    const cekUlang = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'hcga_access_token' || e.key === 'hcga_user') void muat();
+    };
+    const saatFokus = () => void muat();
+    window.addEventListener('storage', cekUlang);
+    window.addEventListener('focus', saatFokus);
+
     return () => {
       aktif = false;
+      window.removeEventListener('storage', cekUlang);
+      window.removeEventListener('focus', saatFokus);
     };
   }, [router]);
 
