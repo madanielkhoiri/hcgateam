@@ -21,6 +21,7 @@ import {
  XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
@@ -55,7 +56,7 @@ type DataPenggunaTersimpan = {
  kode_tiket?: string;
 };
 
-type StatusDeklarasi = "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "DISETUJUI" | "DITOLAK";
+type StatusDeklarasi = "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
 
 type DataDeklarasi = {
  id: number;
@@ -114,6 +115,9 @@ const STATUS_DEKLARASI: Record<StatusDeklarasi, { label: string; nada: Nada }> =
  DRAFT: { label: "Draft", nada: "abu" },
  DIAJUKAN: { label: "Diajukan", nada: "kuning" },
  DIVERIFIKASI: { label: "Diverifikasi", nada: "biru" },
+ MENUNGGU_GL: { label: "Menunggu GL R&D", nada: "biru" },
+ MENUNGGU_SH: { label: "Menunggu SH", nada: "biru" },
+ MENUNGGU_FA: { label: "Menunggu FA", nada: "ungu" },
  DISETUJUI: { label: "Disetujui", nada: "hijau" },
  DITOLAK: { label: "Ditolak", nada: "merah" },
 };
@@ -126,7 +130,7 @@ const STATUS_PENGAJUAN: Record<StatusPengajuan, { label: string; nada: Nada }> =
  SELESAI: { label: "Transfer selesai, saldo masuk", nada: "hijau" },
 };
 
-const URUTAN_STATUS: Record<StatusDeklarasi, number> = { DIAJUKAN: 0, DITOLAK: 1, DIVERIFIKASI: 2, DRAFT: 3, DISETUJUI: 4 };
+const URUTAN_STATUS: Record<StatusDeklarasi, number> = { DIAJUKAN: 0, MENUNGGU_GL: 1, MENUNGGU_SH: 1, MENUNGGU_FA: 1, DITOLAK: 2, DIVERIFIKASI: 3, DRAFT: 4, DISETUJUI: 5 };
 
 const normalisasiAngka = (nilai: unknown) => {
  if (typeof nilai === "number") return Number.isFinite(nilai) ? nilai : 0;
@@ -388,7 +392,7 @@ export default function HalamanAdmin() {
 
  /* ---------- antrian ---------- */
  const jumlahPerStatus = useMemo(() => {
-  const hasil: Record<FilterStatus, number> = { SEMUA: daftarDeklarasi.length, DRAFT: 0, DIAJUKAN: 0, DIVERIFIKASI: 0, DISETUJUI: 0, DITOLAK: 0 };
+  const hasil: Record<FilterStatus, number> = { SEMUA: daftarDeklarasi.length, DRAFT: 0, DIAJUKAN: 0, DIVERIFIKASI: 0, MENUNGGU_GL: 0, MENUNGGU_SH: 0, MENUNGGU_FA: 0, DISETUJUI: 0, DITOLAK: 0 };
   daftarDeklarasi.forEach((d) => {
    hasil[d.status] = (hasil[d.status] || 0) + 1;
   });
@@ -567,6 +571,8 @@ export default function HalamanAdmin() {
     </Pesan>
    )}
 
+   <AntreanPersetujuanDeklarasi role={pengguna?.role} />
+
    <div className={s.barisKpi}>
     <div className={s.kartuUtama}>
      <span className={s.kartuUtamaLabel}>Penggunaan dana · {labelPeriode}</span>
@@ -632,7 +638,7 @@ export default function HalamanAdmin() {
     sub="Klik baris atau Koreksi untuk memeriksa nota per gambar."
     aksi={
      <div className={s.chips} role="group" aria-label="Filter status">
-      {(["SEMUA", "DIAJUKAN", "DIVERIFIKASI", "DITOLAK", "DISETUJUI", "DRAFT"] as FilterStatus[]).map((status) => (
+      {(["SEMUA", "DIAJUKAN", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA", "DITOLAK", "DISETUJUI", "DRAFT"] as FilterStatus[]).map((status) => (
        <button
         key={status}
         type="button"

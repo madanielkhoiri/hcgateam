@@ -23,7 +23,7 @@ type LayoutAdminProps = {
  children: ReactNode;
 };
 
-type DataRingkasan = { total_diajukan?: number; daftar_deklarasi?: Parameters<typeof notifikasiAdmin>[0] };
+type DataRingkasan = { total_diajukan?: number; total_menunggu_sh?: number; total_menunggu_fa?: number; daftar_deklarasi?: Parameters<typeof notifikasiAdmin>[0] };
 type DaftarPengajuan = Parameters<typeof notifikasiAdmin>[1];
 
 export default function LayoutAdmin({ children }: LayoutAdminProps) {
@@ -31,6 +31,7 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
  const [jumlah, setJumlah] = useState({ deklarasi: 0, pengajuan: 0 });
  const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
  const [kunciNotif, setKunciNotif] = useState("hcga_notif_deklarasi_admin");
+ const [loginFa, setLoginFa] = useState(false);
 
  useEffect(() => {
   const { token, pengguna } = tokenDanPengguna();
@@ -45,10 +46,19 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
     ambilJson<DaftarPengajuan>(`${apiUrl}/pengajuan`, token),
    ]);
    if (batal) return;
+   setLoginFa(apakahFa);
    const daftarPengajuan = Array.isArray(pengajuan) ? pengajuan : [];
    setKunciNotif(`hcga_notif_deklarasi_admin_${pengguna?.id ?? "x"}`);
    setJumlah({
-    deklarasi: Number(ringkasan?.total_diajukan) || 0,
+    // Angka tugas mengikuti tahap approval role yang login.
+    deklarasi:
+     Number(
+      pengguna?.role === "SECTION_HEAD"
+       ? ringkasan?.total_menunggu_sh
+       : apakahFa
+         ? ringkasan?.total_menunggu_fa
+         : ringkasan?.total_diajukan,
+     ) || 0,
     pengajuan: apakahFa
      ? daftarPengajuan.filter(
         (p) => p.status_pengajuan === "DIAJUKAN" || p.status_pengajuan === "MENUNGGU_TRANSFER",
@@ -77,7 +87,8 @@ export default function LayoutAdmin({ children }: LayoutAdminProps) {
     title="Deklarasi Dinas"
     subtitle="Panel Admin"
     deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
-    menuItems={menu}
+    // FA cukup memakai Beranda; menu Dashboard disembunyikan.
+    menuItems={loginFa ? menu.filter((item) => item.href !== "/hc/admin/dashboard") : menu}
     backHref="/hc"
     backLabel="Kembali ke HC"
     tone="navy"

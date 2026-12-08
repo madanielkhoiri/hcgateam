@@ -18,6 +18,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { compressImage } from "@/lib/compress-image";
+import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
 import { urlFileApi } from "@/lib/uploads-url";
 import { formatTanggal as formatTanggalStandar } from "@/lib/format-tanggal";
 import { Badge, KartuKpi, Panel, WARNA_NADA, rentangPendek, tanggalPendek, type Nada } from "@/components/deklarasi-ui/admin-ui";
@@ -45,7 +46,7 @@ type DataDeklarasi = {
  lokasi: string;
  keterangan: string;
  total_nominal: string | number;
- status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "DISETUJUI" | "DITOLAK";
+ status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "MENUNGGU_GL" | "MENUNGGU_SH" | "MENUNGGU_FA" | "DISETUJUI" | "DITOLAK";
  dibuat_pada: string;
  diperbarui_pada: string;
 };
@@ -99,6 +100,9 @@ type DataSaldo = {
  | "DRAFT"
  | "DIAJUKAN"
  | "DIVERIFIKASI"
+ | "MENUNGGU_GL"
+ | "MENUNGGU_SH"
+ | "MENUNGGU_FA"
  | "DISETUJUI"
  | "DITOLAK";
  rincian_saldo?: {
@@ -475,6 +479,8 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  if (status === "DRAFT") return "bg-[#d6dfea] text-[#2a3a52]";
  if (status === "DIAJUKAN") return "bg-[#dbe6f5] text-[#2457a8]";
  if (status === "DIVERIFIKASI") return "bg-[#ecdfbf] text-[#6e4a00]";
+ if (status === "MENUNGGU_GL" || status === "MENUNGGU_SH") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "MENUNGGU_FA") return "bg-[#e3dcf1] text-[#4b2a86]";
  if (status === "DISETUJUI") return "bg-[#d3e6da] text-[#1d5e3a]";
  if (status === "DITOLAK") return "bg-[#f1dcd9] text-[#7a1d16]";
  return "bg-[#d6dfea] text-[#2a3a52]";
@@ -664,6 +670,8 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  saldo.status_deklarasi_aktif === "DRAFT" ||
  saldo.status_deklarasi_aktif === "DIAJUKAN" ||
  saldo.status_deklarasi_aktif === "DIVERIFIKASI" ||
+ saldo.status_deklarasi_aktif === "MENUNGGU_GL" ||
+ saldo.status_deklarasi_aktif === "MENUNGGU_SH" ||
  saldo.status_deklarasi_aktif === "DITOLAK";
  if (!statusDihitung || !belumDisetujui) {
  return total;
@@ -1723,6 +1731,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   </div>
  </div>
  <div className="mt-5">
+ <AntreanPersetujuanDeklarasi role={pengguna?.role} />
  {pesanError && (
   <div className="mb-4 rounded-2xl border border-[#e3c3bf] bg-[#f1dcd9] px-4 py-3 text-sm font-bold text-[#7a1d16]">
    {pesanError}

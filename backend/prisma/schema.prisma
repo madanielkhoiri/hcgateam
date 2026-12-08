@@ -1164,6 +1164,10 @@ enum StatusDeklarasi {
   MENUNGGU_FA
   DISETUJUI
   DITOLAK
+  /// Sudah diverifikasi Admin HC, menunggu approval Group Leader R&D.
+  MENUNGGU_GL
+  /// Sudah di-approve GL R&D, menunggu approval Section Head.
+  MENUNGGU_SH
 }
 
 model Deklarasi {
@@ -1192,6 +1196,14 @@ model Deklarasi {
   disetujuiOlehId     Int?      @map("disetujui_oleh_id")
   disetujuiNama       String?   @map("disetujui_nama") @db.VarChar(120)
   disetujuiJabatan    String?   @map("disetujui_jabatan") @db.VarChar(150)
+  glOlehId            Int?      @map("gl_oleh_id")
+  glNama              String?   @map("gl_nama") @db.VarChar(120)
+  glJabatan           String?   @map("gl_jabatan") @db.VarChar(150)
+  tanggalGl           DateTime? @map("tanggal_gl") @db.Timestamp(3)
+  shOlehId            Int?      @map("sh_oleh_id")
+  shNama              String?   @map("sh_nama") @db.VarChar(120)
+  shJabatan           String?   @map("sh_jabatan") @db.VarChar(150)
+  tanggalSh           DateTime? @map("tanggal_sh") @db.Timestamp(3)
   createdAt        DateTime        @default(now()) @map("dibuat_pada")
   updatedAt        DateTime        @updatedAt @map("diperbarui_pada")
 

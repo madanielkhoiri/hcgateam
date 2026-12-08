@@ -47,6 +47,8 @@ type StatusDeklarasi =
  | "DRAFT"
  | "DIAJUKAN"
  | "DIVERIFIKASI"
+ | "MENUNGGU_GL"
+ | "MENUNGGU_SH"
  | "MENUNGGU_FA"
  | "DISETUJUI"
  | "DITOLAK";
@@ -92,6 +94,8 @@ function HalamanAdminDeklarasiKonten() {
  "DRAFT",
  "DIAJUKAN",
  "DIVERIFIKASI",
+ "MENUNGGU_GL",
+ "MENUNGGU_SH",
  "MENUNGGU_FA",
  "DISETUJUI",
  "DITOLAK",
@@ -123,6 +127,7 @@ function HalamanAdminDeklarasiKonten() {
  return (
  role === "SUPER_ADMIN" ||
  role === "ADMIN" ||
+ role === "SECTION_HEAD" ||
  role === "FA"
  );
  };
@@ -425,6 +430,8 @@ function HalamanAdminDeklarasiKonten() {
  { value: "DIAJUKAN", label: "Diajukan" },
  { value: "DRAFT", label: "Draft" },
  { value: "DIVERIFIKASI", label: "Diverifikasi" },
+ { value: "MENUNGGU_GL", label: "Menunggu GL R&D" },
+ { value: "MENUNGGU_SH", label: "Menunggu SH" },
  { value: "MENUNGGU_FA", label: "Menunggu FA" },
  { value: "DISETUJUI", label: "Disetujui" },
  { value: "DITOLAK", label: "Ditolak" },
@@ -434,6 +441,8 @@ function HalamanAdminDeklarasiKonten() {
   DRAFT: "abu",
   DIAJUKAN: "kuning",
   DIVERIFIKASI: "biru",
+  MENUNGGU_GL: "biru",
+  MENUNGGU_SH: "biru",
   MENUNGGU_FA: "ungu",
   DISETUJUI: "hijau",
   DITOLAK: "merah",

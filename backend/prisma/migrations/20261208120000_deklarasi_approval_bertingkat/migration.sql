@@ -1,0 +1,13 @@
+-- Approval bertingkat Deklarasi Dinas: Admin HC -> GL R&D -> Section Head -> FA.
+ALTER TYPE "StatusDeklarasi" ADD VALUE IF NOT EXISTS 'MENUNGGU_GL';
+ALTER TYPE "StatusDeklarasi" ADD VALUE IF NOT EXISTS 'MENUNGGU_SH';
+
+ALTER TABLE "deklarasi"
+  ADD COLUMN IF NOT EXISTS "gl_oleh_id" INTEGER,
+  ADD COLUMN IF NOT EXISTS "gl_nama" VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS "gl_jabatan" VARCHAR(150),
+  ADD COLUMN IF NOT EXISTS "tanggal_gl" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "sh_oleh_id" INTEGER,
+  ADD COLUMN IF NOT EXISTS "sh_nama" VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS "sh_jabatan" VARCHAR(150),
+  ADD COLUMN IF NOT EXISTS "tanggal_sh" TIMESTAMP(3);

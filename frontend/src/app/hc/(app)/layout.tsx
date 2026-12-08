@@ -1,7 +1,7 @@
 "use client";
 import "./hc-globals.css";
 
-import { FileText, History, Home, RotateCcw, UploadCloud, Wallet } from "lucide-react";
+import { FileText, History, UploadCloud, Wallet } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { adminStyles } from "@/components/deklarasi-ui/admin-ui";
 import { useEffect, useState, type ReactNode } from "react";
@@ -18,12 +18,11 @@ import {
 } from "@/components/module-shell/module-shell";
 
 const MENU_DEKLARASI_DINAS: ModuleShellMenuItem[] = [
-  { label: "Beranda", href: "/hc/deklarasi-dinas", initial: "BR", exact: true, icon: <Home />, group: "Utama" },
-  { label: "Saldo Aktif", href: "/hc/deklarasi-dinas#saldo-aktif-dashboard", initial: "SA", icon: <Wallet />, group: "Utama" },
+  // Halaman utama karyawan = Saldo Aktif (dulu ada "Beranda" terpisah yang isinya sama).
+  { label: "Saldo Aktif", href: "/hc/deklarasi-dinas", initial: "SA", exact: true, icon: <Wallet />, group: "Utama" },
   { label: "Upload Nota", href: "/hc/upload-nota", initial: "UN", icon: <UploadCloud />, group: "Transaksi" },
   { label: "Surat Tugas Dinas", href: "/hc/surat-tugas-dinas-saya", initial: "ST", icon: <FileText />, group: "Transaksi" },
   { label: "Riwayat & Status", href: "/hc/riwayat", initial: "RS", icon: <History />, group: "Riwayat" },
-  { label: "Perlu Revisi", href: "/hc/riwayat?status=DITOLAK", initial: "PR", icon: <RotateCcw />, group: "Riwayat" },
 ];
 
 /* <--- layout karyawan dengan bottom navigation mobile seperti livin ---> */
@@ -71,7 +70,8 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
         subtitle="Human Capital"
         deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
         menuItems={MENU_DEKLARASI_DINAS.map((item) =>
-          item.label === "Perlu Revisi" ? { ...item, count: jumlahRevisi } : item,
+          // Jumlah deklarasi ditolak (perlu revisi) tampil di menu Riwayat & Status.
+          item.label === "Riwayat & Status" ? { ...item, count: jumlahRevisi } : item,
         )}
         tone="navy"
         backHref="/hc"

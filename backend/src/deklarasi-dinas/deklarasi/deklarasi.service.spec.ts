@@ -108,7 +108,7 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
     });
     expect(update.mock.calls[0][0].data).toEqual(
       expect.objectContaining({
-        status: 'MENUNGGU_FA',
+        status: 'MENUNGGU_GL',
         diverifikasiOlehId: 7,
         diverifikasiNama: 'Rina GL',
         diverifikasiJabatan: 'Group Leader HCGA',
@@ -116,6 +116,49 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
         tanggalDiverifikasi: expect.any(Date),
       }),
     );
+  });
+
+  it('GL R&D meneruskan ke Section Head, lalu Section Head ke FA', async () => {
+    const gl = buat('MENUNGGU_GL');
+    await gl.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, {
+      id: 11,
+      role: UserRole.GRUP_LEADER_RND,
+    });
+    expect(gl.update.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ status: 'MENUNGGU_SH', glOlehId: 11, glNama: 'Rina GL', tanggalGl: expect.any(Date) }),
+    );
+
+    const sh = buat('MENUNGGU_SH');
+    await sh.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, {
+      id: 12,
+      role: UserRole.SECTION_HEAD,
+    });
+    expect(sh.update.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ status: 'MENUNGGU_FA', shOlehId: 12, tanggalSh: expect.any(Date) }),
+    );
+  });
+
+  it('tahap yang bukan gilirannya ditolak (SH tidak bisa approve saat menunggu GL, FA tidak bisa lompati SH)', async () => {
+    const a = buat('MENUNGGU_GL');
+    await expect(
+      a.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, { id: 12, role: UserRole.SECTION_HEAD }),
+    ).rejects.toThrow('Group Leader R&D');
+    const b = buat('MENUNGGU_SH');
+    await expect(
+      b.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, { id: 9, role: UserRole.FA }),
+    ).rejects.toThrow('Section Head');
+    expect(a.update).not.toHaveBeenCalled();
+    expect(b.update).not.toHaveBeenCalled();
+  });
+
+  it('GL R&D boleh menolak di tahapnya saja', async () => {
+    const a = buat('MENUNGGU_SH');
+    await expect(
+      a.service.ubahStatusDeklarasi(1, { status: 'DITOLAK', alasan_ditolak: 'x' } as any, {
+        id: 11,
+        role: UserRole.GRUP_LEADER_RND,
+      }),
+    ).rejects.toThrow('tidak dapat ditolak');
   });
 
   it('penolakan mengosongkan jejak persetujuan lama', async () => {
@@ -131,6 +174,8 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
         status: 'DITOLAK',
         diverifikasiNama: null,
         disetujuiNama: null,
+        glNama: null,
+        shNama: null,
       }),
     );
   });

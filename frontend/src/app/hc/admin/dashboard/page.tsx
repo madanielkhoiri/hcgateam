@@ -168,6 +168,12 @@ export default function DashboardAdminPage() {
  return;
  }
 
+ // FA tidak memakai Dashboard, cukup Beranda.
+ if (penggunaTersimpan.role === "FA") {
+ router.replace("/hc/admin");
+ return;
+ }
+
  ambilRingkasanAdmin();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [apiUrl, router]);
