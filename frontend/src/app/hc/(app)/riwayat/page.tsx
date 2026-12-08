@@ -121,7 +121,6 @@ function KontenRiwayatDeklarasi() {
  if (
  penggunaTersimpan.role === "SUPER_ADMIN" ||
  penggunaTersimpan.role === "ADMIN" ||
- penggunaTersimpan.role === "SECTION_HEAD" ||
  penggunaTersimpan.role === "FA"
  ) {
  router.replace("/hc/admin");

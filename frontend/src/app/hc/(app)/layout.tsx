@@ -1,10 +1,10 @@
 "use client";
 import "./hc-globals.css";
 
-import { FileText, History, UploadCloud, Wallet } from "lucide-react";
+import { FileText, History, ShieldCheck, UploadCloud, Wallet } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { adminStyles } from "@/components/deklarasi-ui/admin-ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NotificationBell, type ItemNotifikasi } from "@/components/module-shell/notification-bell";
 import {
   ambilJson,
@@ -36,6 +36,13 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
   const [notifikasi, setNotifikasi] = useState<ItemNotifikasi[]>([]);
   const [idPengguna, setIdPengguna] = useState<number | null>(null);
   const [jumlahRevisi, setJumlahRevisi] = useState(0);
+  // Section Head memakai menu karyawan (upload nota & deklarasi sendiri) plus
+  // pintasan ke Panel Admin untuk approval & data deklarasi.
+  const roleLogin = useSyncExternalStore(
+    () => () => {},
+    () => tokenDanPengguna().pengguna?.role ?? "",
+    () => "",
+  );
 
   // Lonceng: deklarasi ditolak/diverifikasi/disetujui, saldo masuk, dan
   // bukti pengembalian ditolak milik karyawan yang login.
@@ -69,7 +76,12 @@ export default function LayoutKaryawan({ children }: LayoutKaryawanProps) {
         title="Deklarasi Dinas"
         subtitle="Human Capital"
         deptBadge={{ text: "HC", color: "#2f6fd6", soft: "#2a3f60" }}
-        menuItems={MENU_DEKLARASI_DINAS.map((item) =>
+        menuItems={[
+          ...MENU_DEKLARASI_DINAS,
+          ...(roleLogin === "SECTION_HEAD"
+            ? [{ label: "Panel Admin", href: "/hc/admin", initial: "PA", icon: <ShieldCheck />, group: "Approval" }]
+            : []),
+        ].map((item) =>
           // Jumlah deklarasi ditolak (perlu revisi) tampil di menu Riwayat & Status.
           item.label === "Riwayat & Status" ? { ...item, count: jumlahRevisi } : item,
         )}

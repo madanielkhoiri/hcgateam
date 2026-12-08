@@ -368,7 +368,6 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  return (
  role === "SUPER_ADMIN" ||
  role === "ADMIN" ||
- role === "SECTION_HEAD" ||
  role === "FA"
  );
  };
