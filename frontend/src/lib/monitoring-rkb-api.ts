@@ -8,6 +8,13 @@ export const SATUAN_INVENTORY = ['BATANG','BOTOL','BUAH','CM','DERIJEN','DUS','K
 export type BarangRkb = { id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; fotoUrl?: string | null; status?: StatusRkb };
 export type ProjectRkb = { id:number; namaProject:string; kategori:KategoriRkb; rkb:MonitoringRkb[]; createdAt:string; updatedAt:string };
 export type MonitoringRkb = { id: number; projectId:number; tanggal: string; nomorRkb: string; kategori: KategoriRkb; status: StatusRkb; barang: BarangRkb[]; project?:ProjectRkb; createdAt: string; updatedAt: string };
+/** Hasil baca gambar/PDF RKB (belum disimpan). */
+export type HasilImporRkb = {
+  nomorRkb: string | null;
+  tanggal: string | null;
+  catatan: string | null;
+  barang: Array<{ namaBarang: string; qty: number; satuan: string; satuanAsli: string; keteranganDokumen: string; qtyTerbaca: boolean; satuanDikenali: boolean }>;
+};
 export type MonitoringRkbInput = { projectId:number; tanggal:string; nomorRkb:string; status:StatusRkb; barang?:BarangRkb[] };
 
 async function request<T>(path = '', init: RequestInit = {}): Promise<T> {
@@ -52,6 +59,19 @@ export const monitoringRkbApi = {
       throw new Error(Array.isArray(body?.message) ? body.message[0] : body?.message || `Permintaan gagal (${response.status})`);
     }
     return response.json() as Promise<BarangRkb>;
+  },
+  imporGambar: async (file: Blob, namaFile: string) => {
+    const token = getAccessToken();
+    const form = new FormData();
+    form.append('file', file, namaFile);
+    const response = await fetch(`${API_URL}/monitoring-rkb/impor-gambar`, {
+      method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(Array.isArray(body?.message) ? body.message[0] : body?.message || `Permintaan gagal (${response.status})`);
+    }
+    return response.json() as Promise<HasilImporRkb>;
   },
   ubahStatusBarang: (id: number, barangId: number, status: StatusRkb) => request<MonitoringRkb>(`/${id}/barang/${barangId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   ubahKeteranganBarang: (id: number, barangId: number, keterangan: KeteranganRkb | null) => request<MonitoringRkb>(`/${id}/barang/${barangId}/keterangan`, { method: 'PATCH', body: JSON.stringify({ keterangan }) }),

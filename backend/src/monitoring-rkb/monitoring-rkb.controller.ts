@@ -6,12 +6,17 @@ import { RequireAccessKey } from '../auth/require-access-key.decorator';
 import { Aktor, type AktorPostingan } from '../postingan/postingan-aktor';
 import { BarangRkbDto, SimpanMonitoringRkbDto, SimpanProjectRkbDto, TambahBarangRkbDto, UbahKeteranganRkbDto, UbahStatusRkbDto } from './dto/monitoring-rkb.dto';
 import { MonitoringRkbService } from './monitoring-rkb.service';
+import { RkbImporService } from './rkb-impor.service';
 
 @Controller('monitoring-rkb')
 @UseGuards(JwtAuthGuard)
 @RequireAccessKey('GA_MONITORING_RKB')
 export class MonitoringRkbController {
-  constructor(private readonly service: MonitoringRkbService) {}
+  constructor(private readonly service: MonitoringRkbService, private readonly impor: RkbImporService) {}
+  /** Baca gambar/PDF RKB lalu kembalikan isian form (tidak disimpan). */
+  @Post('impor-gambar')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }))
+  imporGambar(@UploadedFile() file?: Express.Multer.File) { return this.impor.bacaFile(file); }
   @Get() daftar(@Query('kategori') kategori?: string, @Query('status') status?: string, @Query('cari') cari?: string, @Query('projectId') projectId?: string) { return this.service.daftar(kategori, status, cari, projectId ? Number(projectId) : undefined); }
   @Get('projects') daftarProject() { return this.service.daftarProject(); }
   @Get('projects/:id') detailProject(@Param('id', ParseIntPipe) id: number) { return this.service.detailProject(id); }
