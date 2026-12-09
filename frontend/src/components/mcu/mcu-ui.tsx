@@ -83,14 +83,14 @@ export function BadgeStatus({
 }
 
 // ==================================================
-// KODE MCU (NRP-YY, unik per tahun)
+// KODE MCU (INISIAL-NRP-YY, unik per tahun)
 // ==================================================
 
 export function KodeMcu({ kode }: { kode: string | null | undefined }) {
   if (!kode) return <span style={{ color: '#94a3b8' }}>-</span>;
   return (
     <span
-      title="Kode MCU: NRP-tahun"
+      title="Kode MCU: inisial nama - NRP - tahun"
       style={{
         display: 'inline-block',
         padding: '2px 8px',

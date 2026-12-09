@@ -128,7 +128,7 @@ export type JadwalMcu = {
   karyawanId: number;
   departemenId: number;
   tanggalMcu: string;
-  /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+  /** Kode unik MCU per tahun: INISIAL-NRP-YY (mis. MMK-260207-27). */
   kodeMcu?: string | null;
   jenisMcu: JenisMcu;
   jenisPemeriksaan: string | null;
@@ -163,7 +163,7 @@ export type SuratPengantar = {
   jadwalMcu: Array<{
     id: number;
     tanggalMcu: string;
-    /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+    /** Kode unik MCU per tahun: INISIAL-NRP-YY (mis. MMK-260207-27). */
     kodeMcu?: string | null;
     jenisMcu: JenisMcu;
     jenisPemeriksaan: string | null;
@@ -185,7 +185,7 @@ export type HasilMcu = {
   jadwalMcu: {
     id: number;
     tanggalMcu: string;
-    /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+    /** Kode unik MCU per tahun: INISIAL-NRP-YY (mis. MMK-260207-27). */
     kodeMcu?: string | null;
     jenisMcu: JenisMcu;
     karyawan: { id: number; nik: string; nama: string };
@@ -222,7 +222,7 @@ export type Rekomendasi = {
     jadwalMcu: {
       id: number;
       tanggalMcu: string;
-      /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+      /** Kode unik MCU per tahun: INISIAL-NRP-YY (mis. MMK-260207-27). */
       kodeMcu?: string | null;
       karyawan: { id: number; nik: string; nama: string };
       departemen: { id: number; namaDepartemen: string };

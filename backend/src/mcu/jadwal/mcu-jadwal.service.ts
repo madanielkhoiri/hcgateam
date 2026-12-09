@@ -315,7 +315,7 @@ export class McuJadwalService {
       await this.pastikanKlinikAktif(dto.klinikId);
     }
 
-    const kodeMcu = await kodeMcuTersedia(this.prisma, karyawan.nik, tanggalMcu);
+    const kodeMcu = await kodeMcuTersedia(this.prisma, karyawan, tanggalMcu);
 
     const jadwal = await this.prisma.jadwalMcu.create({
       data: {
@@ -372,7 +372,7 @@ export class McuJadwalService {
   async ubah(id: number, dto: UbahJadwalMcuDto, aktor: AktorMcu) {
     const jadwal = await this.prisma.jadwalMcu.findUnique({
       where: { id },
-      include: { karyawan: { select: { nik: true } } },
+      include: { karyawan: { select: { nik: true, nama: true } } },
     });
 
     if (!jadwal) {
@@ -428,7 +428,7 @@ export class McuJadwalService {
     // Kode MCU ikut tahun MCU: bila tahunnya berganti, kode diperbarui.
     const kodeMcu =
       !jadwal.kodeMcu || tanggalMcu.getUTCFullYear() !== jadwal.tanggalMcu.getUTCFullYear()
-        ? await kodeMcuTersedia(this.prisma, jadwal.karyawan.nik, tanggalMcu, id)
+        ? await kodeMcuTersedia(this.prisma, jadwal.karyawan, tanggalMcu, id)
         : jadwal.kodeMcu;
 
     const diperbarui = await this.prisma.jadwalMcu.update({
