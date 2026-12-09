@@ -28,6 +28,7 @@ import {
   Panel,
   Pesan,
   PilihCari,
+  KodeMcu,
   NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
@@ -496,7 +497,7 @@ export default function JadwalMcuPage() {
           <input
             className={styles.input}
             style={{ maxWidth: 220 }}
-            placeholder="Cari nama atau NIK karyawan..."
+            placeholder="Cari nama, NIK, atau kode MCU..."
             value={cari}
             onChange={(event) => setCari(event.target.value)}
           />
@@ -574,6 +575,7 @@ export default function JadwalMcuPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
+                  <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Kunci H-3</th>
                   <th>Klinik</th>
@@ -599,6 +601,8 @@ export default function JadwalMcuPage() {
                           <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
                         </div>
                       </td>
+
+                      <td><KodeMcu kode={item.kodeMcu} /></td>
 
                       <td>
                         <div className={styles.tableNama}>

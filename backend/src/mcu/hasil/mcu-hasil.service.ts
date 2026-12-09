@@ -113,12 +113,17 @@ export class McuHasilService {
               ...(filter.karyawanId ? { karyawanId: filter.karyawanId } : {}),
               ...(filter.cari
                 ? {
-                    karyawan: {
-                      OR: [
-                        { nama: { contains: filter.cari, mode: 'insensitive' as const } },
-                        { nik: { contains: filter.cari, mode: 'insensitive' as const } },
-                      ],
-                    },
+                    OR: [
+                      {
+                        karyawan: {
+                          OR: [
+                            { nama: { contains: filter.cari, mode: 'insensitive' as const } },
+                            { nik: { contains: filter.cari, mode: 'insensitive' as const } },
+                          ],
+                        },
+                      },
+                      { kodeMcu: { contains: filter.cari, mode: 'insensitive' as const } },
+                    ],
                   }
                 : {}),
             },
@@ -237,7 +242,7 @@ export class McuHasilService {
         statusReview: true,
         namaFileAsli: true,
         fileDihapusAt: true,
-        jadwalMcu: { select: { tanggalMcu: true, jenisMcu: true } },
+        jadwalMcu: { select: { tanggalMcu: true, kodeMcu: true, jenisMcu: true } },
       },
       orderBy: { tanggalUpload: 'desc' },
     });

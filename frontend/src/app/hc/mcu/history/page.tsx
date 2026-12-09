@@ -12,6 +12,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   BadgeStatus,
+  KodeMcu,
   Kosong,
   Memuat,
   Panel,
@@ -44,6 +45,7 @@ type HistoryKaryawan = {
   riwayat: Array<{
     id: number;
     tanggalMcu: string;
+    kodeMcu?: string | null;
     jenisMcu: string;
     statusPendaftaran: string;
     klinik: { id: number; namaKlinik: string } | null;
@@ -316,6 +318,7 @@ function HistoryMcuContent() {
                 <table className={styles.table}>
                   <thead>
                     <tr>
+                      <th>Kode MCU</th>
                       <th>Tanggal MCU</th>
                       <th>Jenis</th>
                       <th>Klinik</th>
@@ -328,6 +331,7 @@ function HistoryMcuContent() {
                   <tbody>
                     {history.riwayat.map((jadwal) => (
                       <tr key={jadwal.id}>
+                        <td><KodeMcu kode={jadwal.kodeMcu} /></td>
                         <td>{formatTanggal(jadwal.tanggalMcu)}</td>
 
                         <td>

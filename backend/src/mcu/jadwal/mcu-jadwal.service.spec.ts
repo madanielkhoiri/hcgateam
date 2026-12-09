@@ -262,6 +262,7 @@ describe('McuJadwalService.buatBatch', () => {
       },
       jadwalMcu: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(({ data }) => Promise.resolve({ id: 2, ...data, karyawan: karyawanFixture(), klinik: null })),
       },
       klinik: { findUnique: jest.fn() },
@@ -546,12 +547,17 @@ describe('McuJadwalService.daftar — pencarian nama/NIK karyawan', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          karyawan: {
-            OR: [
-              { nama: { contains: 'budi', mode: 'insensitive' } },
-              { nik: { contains: 'budi', mode: 'insensitive' } },
-            ],
-          },
+          OR: [
+            {
+              karyawan: {
+                OR: [
+                  { nama: { contains: 'budi', mode: 'insensitive' } },
+                  { nik: { contains: 'budi', mode: 'insensitive' } },
+                ],
+              },
+            },
+            { kodeMcu: { contains: 'budi', mode: 'insensitive' } },
+          ],
         }),
       }),
     );
@@ -566,7 +572,7 @@ describe('McuJadwalService.daftar — pencarian nama/NIK karyawan', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           statusPendaftaran: StatusPendaftaran.DRAFT,
-          karyawan: expect.any(Object),
+          OR: expect.any(Array),
         }),
       }),
     );

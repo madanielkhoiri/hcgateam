@@ -83,6 +83,32 @@ export function BadgeStatus({
 }
 
 // ==================================================
+// KODE MCU (NRP-YY, unik per tahun)
+// ==================================================
+
+export function KodeMcu({ kode }: { kode: string | null | undefined }) {
+  if (!kode) return <span style={{ color: '#94a3b8' }}>-</span>;
+  return (
+    <span
+      title="Kode MCU: NRP-tahun"
+      style={{
+        display: 'inline-block',
+        padding: '2px 8px',
+        borderRadius: 6,
+        background: '#eef3fb',
+        color: '#1e3a8a',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        fontSize: 12,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {kode}
+    </span>
+  );
+}
+
+// ==================================================
 // PESAN
 // ==================================================
 

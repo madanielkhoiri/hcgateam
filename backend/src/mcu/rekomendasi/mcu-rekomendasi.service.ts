@@ -771,7 +771,7 @@ export class McuRekomendasiService {
         },
         hasilMcu: {
           select: {
-            jadwalMcu: { select: { tanggalMcu: true, jenisMcu: true } },
+            jadwalMcu: { select: { tanggalMcu: true, kodeMcu: true, jenisMcu: true } },
           },
         },
       },

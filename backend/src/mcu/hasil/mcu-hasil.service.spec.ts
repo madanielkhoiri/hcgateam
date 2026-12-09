@@ -284,12 +284,17 @@ describe('McuHasilService.daftar — pencarian nama/NIK karyawan', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           jadwalMcu: {
-            karyawan: {
-              OR: [
-                { nama: { contains: 'budi', mode: 'insensitive' } },
-                { nik: { contains: 'budi', mode: 'insensitive' } },
-              ],
-            },
+            OR: [
+              {
+                karyawan: {
+                  OR: [
+                    { nama: { contains: 'budi', mode: 'insensitive' } },
+                    { nik: { contains: 'budi', mode: 'insensitive' } },
+                  ],
+                },
+              },
+              { kodeMcu: { contains: 'budi', mode: 'insensitive' } },
+            ],
           },
         }),
       }),

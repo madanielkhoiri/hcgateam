@@ -18,6 +18,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  KodeMcu,
   NamaRiwayat,
   UmurAntrean,
 } from '@/components/mcu/mcu-ui';
@@ -42,6 +43,7 @@ const UKURAN_HALAMAN = 20;
 type JadwalMenunggu = {
   id: number;
   tanggalMcu: string;
+  kodeMcu?: string | null;
   jenisMcu: string;
   karyawan: { id: number; nik: string; nama: string };
   departemen: { id: number; namaDepartemen: string };
@@ -176,6 +178,7 @@ function HasilSayaPage() {
             <table className={styles.table}>
               <thead>
                 <tr>
+                  <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Jenis MCU</th>
                   <th>Tanggal Upload</th>
@@ -187,6 +190,7 @@ function HasilSayaPage() {
               <tbody>
                 {data.map((item) => (
                   <tr key={item.id}>
+                    <td><KodeMcu kode={item.jadwalMcu.kodeMcu} /></td>
                     <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
                     <td>{item.jadwalMcu.jenisMcu}</td>
                     <td>{formatWaktu(item.tanggalUpload)}</td>
@@ -416,6 +420,7 @@ function HasilAdminPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
+                  <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Klinik</th>
                   <th>Aksi</th>
@@ -431,6 +436,8 @@ function HasilAdminPage() {
                         <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
                       </div>
                     </td>
+
+                    <td><KodeMcu kode={item.kodeMcu} /></td>
 
                     <td>
                       <div className={styles.tableNama}>
@@ -472,7 +479,7 @@ function HasilAdminPage() {
           <input
             className={styles.input}
             style={{ maxWidth: 220 }}
-            placeholder="Cari nama atau NIK karyawan..."
+            placeholder="Cari nama, NIK, atau kode MCU..."
             value={cari}
             onChange={(event) => setCari(event.target.value)}
           />
@@ -521,6 +528,7 @@ function HasilAdminPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
+                  <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Diunggah oleh</th>
                   <th>Status review</th>
@@ -546,6 +554,7 @@ function HasilAdminPage() {
                         </div>
                       </td>
 
+                      <td><KodeMcu kode={item.jadwalMcu.kodeMcu} /></td>
                       <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
                       <td>
                         <div className={styles.tableNama}>

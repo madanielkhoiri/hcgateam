@@ -10,7 +10,7 @@
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, FileText, FolderOpen } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BadgeStatus, Kosong, Memuat, Panel, Pesan, PilihCari } from '@/components/mcu/mcu-ui';
+import { BadgeStatus, KodeMcu, Kosong, Memuat, Panel, Pesan, PilihCari } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
   formatWaktu,
@@ -82,6 +82,7 @@ type RekomRiwayat = {
 type SiklusRiwayat = {
   id: number;
   tanggalMcu: string;
+  kodeMcu?: string | null;
   jenisMcu: string;
   statusPendaftaran: string;
   catatan: string | null;
@@ -613,6 +614,7 @@ export default function RiwayatKaryawanPage() {
                           <h2>
                             Siklus MCU {formatTanggal(item.siklus.tanggalMcu)}
                             <span> · {labelStatus(item.siklus.jenisMcu)}</span>
+                            {item.siklus.kodeMcu ? <span> · <KodeMcu kode={item.siklus.kodeMcu} /></span> : null}
                           </h2>
                           {!dibuka ? (
                             <p>

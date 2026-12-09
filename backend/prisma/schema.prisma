@@ -1605,6 +1605,8 @@ model JadwalMcu {
   alasanPerubahanHc String?           @map("alasan_perubahan_hc") @db.Text
   /// Kapan WA pengingat puasa H-1 dikirim ke karyawan (null = belum).
   reminderPuasaAt   DateTime?         @map("reminder_puasa_at")
+  /// Kode unik per tahun: NRP-YY (mis. 30000020-26); MCU kedua di tahun yang sama -2, dst. Null bila dibatalkan.
+  kodeMcu           String?           @unique @map("kode_mcu")
   dibatalkanAt      DateTime?         @map("dibatalkan_at")
   dibuatOlehId      Int               @map("dibuat_oleh_id")
   createdAt         DateTime          @default(now()) @map("created_at")

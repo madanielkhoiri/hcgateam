@@ -22,6 +22,7 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { kodeMcuTersedia } from '../mcu-kode.util';
 import { Type } from 'class-transformer';
 import {
   GenderKaryawan,
@@ -194,14 +195,20 @@ export class McuJadwalService {
             },
           }
         : {}),
+      // Pencarian: nama, NRP, atau kode MCU (mis. 30000020-26).
       ...(filter.cari
         ? {
-            karyawan: {
-              OR: [
-                { nama: { contains: filter.cari, mode: 'insensitive' as const } },
-                { nik: { contains: filter.cari, mode: 'insensitive' as const } },
-              ],
-            },
+            OR: [
+              {
+                karyawan: {
+                  OR: [
+                    { nama: { contains: filter.cari, mode: 'insensitive' as const } },
+                    { nik: { contains: filter.cari, mode: 'insensitive' as const } },
+                  ],
+                },
+              },
+              { kodeMcu: { contains: filter.cari, mode: 'insensitive' as const } },
+            ],
           }
         : {}),
     };
@@ -308,8 +315,11 @@ export class McuJadwalService {
       await this.pastikanKlinikAktif(dto.klinikId);
     }
 
+    const kodeMcu = await kodeMcuTersedia(this.prisma, karyawan.nik, tanggalMcu);
+
     const jadwal = await this.prisma.jadwalMcu.create({
       data: {
+        kodeMcu,
         karyawanId: karyawan.id,
         departemenId: karyawan.departemenId,
         tanggalMcu,
@@ -360,7 +370,10 @@ export class McuJadwalService {
    * Sesudah terkunci: hanya HC (Keputusan #9), tercatat di diubah_oleh_hc.
    */
   async ubah(id: number, dto: UbahJadwalMcuDto, aktor: AktorMcu) {
-    const jadwal = await this.prisma.jadwalMcu.findUnique({ where: { id } });
+    const jadwal = await this.prisma.jadwalMcu.findUnique({
+      where: { id },
+      include: { karyawan: { select: { nik: true } } },
+    });
 
     if (!jadwal) {
       throw new NotFoundException('Jadwal MCU tidak ditemukan');
@@ -412,9 +425,16 @@ export class McuJadwalService {
       await this.pastikanKlinikAktif(dto.klinikId);
     }
 
+    // Kode MCU ikut tahun MCU: bila tahunnya berganti, kode diperbarui.
+    const kodeMcu =
+      !jadwal.kodeMcu || tanggalMcu.getUTCFullYear() !== jadwal.tanggalMcu.getUTCFullYear()
+        ? await kodeMcuTersedia(this.prisma, jadwal.karyawan.nik, tanggalMcu, id)
+        : jadwal.kodeMcu;
+
     const diperbarui = await this.prisma.jadwalMcu.update({
       where: { id },
       data: {
+        kodeMcu,
         ...(dto.tanggalMcu
           ? {
               tanggalMcu,
@@ -512,6 +532,8 @@ export class McuJadwalService {
       where: { id },
       data: {
         statusPendaftaran: StatusPendaftaran.DIBATALKAN,
+        // Kode dilepas supaya jadwal pengganti di tahun yang sama memakai kode dasar.
+        kodeMcu: null,
         dibatalkanAt: new Date(),
         diubahOlehHcId: aktor.id,
         diubahOlehHcAt: new Date(),

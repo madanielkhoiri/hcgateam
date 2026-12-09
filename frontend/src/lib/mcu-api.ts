@@ -128,6 +128,8 @@ export type JadwalMcu = {
   karyawanId: number;
   departemenId: number;
   tanggalMcu: string;
+  /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+  kodeMcu?: string | null;
   jenisMcu: JenisMcu;
   jenisPemeriksaan: string | null;
   klinikId: number | null;
@@ -161,6 +163,8 @@ export type SuratPengantar = {
   jadwalMcu: Array<{
     id: number;
     tanggalMcu: string;
+    /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+    kodeMcu?: string | null;
     jenisMcu: JenisMcu;
     jenisPemeriksaan: string | null;
     karyawan: { id: number; nik: string; nama: string };
@@ -181,6 +185,8 @@ export type HasilMcu = {
   jadwalMcu: {
     id: number;
     tanggalMcu: string;
+    /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+    kodeMcu?: string | null;
     jenisMcu: JenisMcu;
     karyawan: { id: number; nik: string; nama: string };
     departemen: { id: number; namaDepartemen: string };
@@ -216,6 +222,8 @@ export type Rekomendasi = {
     jadwalMcu: {
       id: number;
       tanggalMcu: string;
+      /** Kode unik MCU per tahun: NRP-YY (mis. 30000020-26). */
+      kodeMcu?: string | null;
       karyawan: { id: number; nik: string; nama: string };
       departemen: { id: number; namaDepartemen: string };
     };
@@ -248,7 +256,7 @@ export type RekomendasiSaya = {
       tanggalPilihanKaryawan: string | null;
     } | null;
     hasilMcu: {
-      jadwalMcu: { tanggalMcu: string; jenisMcu: JenisMcu };
+      jadwalMcu: { tanggalMcu: string; kodeMcu?: string | null; jenisMcu: JenisMcu };
     };
   }>;
 };
@@ -260,7 +268,7 @@ export type HasilMcuSaya = {
   statusReview: StatusReview;
   namaFileAsli: string | null;
   fileDihapusAt: string | null;
-  jadwalMcu: { tanggalMcu: string; jenisMcu: JenisMcu };
+  jadwalMcu: { tanggalMcu: string; kodeMcu?: string | null; jenisMcu: JenisMcu };
 };
 
 export type FollowUp = {
@@ -289,7 +297,7 @@ export type FollowUp = {
     suratRujukanFu: string | null;
     nomorSuratRujukan: string | null;
     catatanMedisTerbatas: string | null;
-    hasilMcu: { id: number; jadwalMcu: { id: number; tanggalMcu: string } };
+    hasilMcu: { id: number; jadwalMcu: { id: number; tanggalMcu: string; kodeMcu?: string | null } };
   };
   klinik: { id: number; namaKlinik: string } | null;
   ditetapkanOleh: { id: number; name: string; role?: string } | null;

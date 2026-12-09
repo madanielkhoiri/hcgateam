@@ -108,7 +108,7 @@ const FU_INCLUDE = {
       hasilMcu: {
         select: {
           id: true,
-          jadwalMcu: { select: { id: true, tanggalMcu: true, jenisMcu: true } },
+          jadwalMcu: { select: { id: true, tanggalMcu: true, kodeMcu: true, jenisMcu: true } },
         },
       },
     },
