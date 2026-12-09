@@ -56,6 +56,7 @@ export default function DaftarRkbProject() {
     void load();
   }, [load]);
   function tambah() {
+    setError("");
     setInfoImpor("");
     setEditId(null);
     setTanggal(new Date().toISOString().slice(0, 10));
@@ -98,6 +99,7 @@ export default function DaftarRkbProject() {
     setModal(true);
   }
   function edit(r: MonitoringRkb) {
+    setError("");
     setInfoImpor("");
     setEditId(r.id);
     setTanggal(r.tanggal.slice(0, 10));
@@ -301,6 +303,7 @@ export default function DaftarRkbProject() {
                   ))}
                 </>
               )}
+              {error && <div className={styles.error}>{error}</div>}
               <footer className={styles.footer}>
                 <button
                   type="button"

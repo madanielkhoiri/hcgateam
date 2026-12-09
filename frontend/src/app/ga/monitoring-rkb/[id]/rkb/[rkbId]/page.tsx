@@ -35,6 +35,8 @@ export default function DetailRkb() {
     [modal, setModal] = useState(false),
     [editId, setEditId] = useState<number | null>(null),
     [error, setError] = useState(""),
+    [errorForm, setErrorForm] = useState(""),
+    [menyimpan, setMenyimpan] = useState(false),
     [statusDiproses, setStatusDiproses] = useState<number | null>(null),
     [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null);
   const load = useCallback(async () => {
@@ -49,11 +51,13 @@ export default function DetailRkb() {
     void load();
   }, [load]);
   function tambah() {
+    setErrorForm("");
     setEditId(null);
     setRows([kosong()]);
     setModal(true);
   }
   function edit(b: BarangRkb) {
+    setErrorForm("");
     setEditId(b.id!);
     setRows([{ ...b, qty: Number(b.qty) }]);
     setModal(true);
@@ -67,19 +71,36 @@ export default function DetailRkb() {
   }
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
-    const payload = rows.map(({ fotoFile: _fotoFile, fotoUrl: _fotoUrl, id: _id, ...item }) => item);
-    if (editId) {
-      await monitoringRkbApi.ubahBarang(rkbId, editId, payload[0]);
-      if (rows[0].fotoFile) await monitoringRkbApi.unggahFotoBarang(rkbId, editId, rows[0].fotoFile);
-    } else {
-      const hasil = await monitoringRkbApi.tambahBarang(rkbId, payload);
-      const itemBaru = hasil.barang.slice(-rows.length);
-      await Promise.all(rows.map((item, index) => item.fotoFile && itemBaru[index]?.id
-        ? monitoringRkbApi.unggahFotoBarang(rkbId, itemBaru[index].id!, item.fotoFile)
-        : Promise.resolve()));
+    // Kirim hanya kolom yang boleh diubah. Data barang dari server juga
+    // membawa rkbId/urutan/dll - bila ikut terkirim, server menolak (400)
+    // sehingga edit tidak pernah tersimpan.
+    const payload: BarangRkb[] = rows.map((item) => ({
+      namaBarang: item.namaBarang,
+      qty: Number(item.qty),
+      satuan: item.satuan,
+      keterangan: item.keterangan ?? null,
+      ...(item.status ? { status: item.status } : {}),
+    }));
+    setMenyimpan(true);
+    setErrorForm("");
+    try {
+      if (editId) {
+        await monitoringRkbApi.ubahBarang(rkbId, editId, payload[0]);
+        if (rows[0].fotoFile) await monitoringRkbApi.unggahFotoBarang(rkbId, editId, rows[0].fotoFile);
+      } else {
+        const hasil = await monitoringRkbApi.tambahBarang(rkbId, payload);
+        const itemBaru = hasil.barang.slice(-rows.length);
+        await Promise.all(rows.map((item, index) => item.fotoFile && itemBaru[index]?.id
+          ? monitoringRkbApi.unggahFotoBarang(rkbId, itemBaru[index].id!, item.fotoFile)
+          : Promise.resolve()));
+      }
+      setModal(false);
+      await load();
+    } catch (err) {
+      setErrorForm(err instanceof Error ? err.message : "Barang gagal disimpan");
+    } finally {
+      setMenyimpan(false);
     }
-    setModal(false);
-    await load();
   }
   async function hapus(b: BarangRkb) {
     if (!b.id || !confirm(`Hapus ${b.namaBarang}?`)) return;
@@ -259,6 +280,7 @@ export default function DetailRkb() {
                   )}
                 </div>
               ))}
+              {errorForm && <div className={styles.error}>{errorForm}</div>}
               <footer className={styles.footer}>
                 <button
                   type="button"
@@ -267,7 +289,7 @@ export default function DetailRkb() {
                 >
                   Batal
                 </button>
-                <button className={styles.primary}>Simpan Barang</button>
+                <button className={styles.primary} disabled={menyimpan}>{menyimpan ? "Menyimpan..." : "Simpan Barang"}</button>
               </footer>
             </form>
           </section>

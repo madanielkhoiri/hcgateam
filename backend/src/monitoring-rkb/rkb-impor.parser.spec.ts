@@ -5,7 +5,7 @@ import {
   cariCatatan,
   cariNomorRkb,
   cariTanggal,
-  isiJumlahTerlewat,
+  isiJumlahPerBaris,
   tebakSatuan,
   type KataOcr,
 } from './rkb-impor.parser';
@@ -105,17 +105,15 @@ describe('impor RKB dari gambar - tabel barang', () => {
     ]);
   });
 
-  it('jumlah tidak terbaca ditandai, lalu diisi dari baca ulang kolom JUMLAH', () => {
-    const { barang, letak } = bacaTabelRkbLengkap(dokumenTiruan({ tanpaJumlahBaris2: true }));
+  it('jumlah tidak terbaca ditandai, lalu diisi dari baca ulang sel JUMLAH', () => {
+    const { barang } = bacaTabelRkbLengkap(dokumenTiruan({ tanpaJumlahBaris2: true }));
     expect(barang[1]).toMatchObject({ qty: 1, qtyTerbaca: false });
-    const terisi = isiJumlahTerlewat(barang, letak!.barisY, [
-      { teks: 'З', y: 156 },
-      { teks: '99', y: 128 }, // baris 1 sudah terbaca: tidak ditimpa
-      { teks: 'abc', y: 186 },
-    ]);
-    expect(terisi[0].qty).toBe(5);
+    const terisi = isiJumlahPerBaris(barang, ['99', 'З', null]);
+    expect(terisi[0].qty).toBe(5); // sudah terbaca: tidak ditimpa
     expect(terisi[1]).toMatchObject({ qty: 3, qtyTerbaca: true });
     expect(terisi[2].qty).toBe(12);
+    // jumlah nilai tidak sama dengan jumlah baris -> diabaikan
+    expect(isiJumlahPerBaris(barang, ['3'])).toBe(barang);
   });
 
   it('tanpa judul tabel tidak menghasilkan barang', () => {

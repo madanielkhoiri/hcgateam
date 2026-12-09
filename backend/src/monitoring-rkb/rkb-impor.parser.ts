@@ -344,26 +344,6 @@ export function angkaMirip(teks: string): string {
   return [...t].map((c) => HURUF_MIRIP_ANGKA[c] ?? c).join('');
 }
 
-/**
- * Gabungkan angka hasil baca ulang kolom JUMLAH ke baris yang jumlahnya
- * belum terbaca. Angka dicocokkan ke baris terdekat secara vertikal.
- */
-export function isiJumlahTerlewat(barang: BarangImpor[], barisY: number[], angka: Array<{ teks: string; y: number }>): BarangImpor[] {
-  const hasil = barang.map((b) => ({ ...b }));
-  const jarakBaris = barisY.length > 1 ? Math.min(...barisY.slice(1).map((y, i) => y - barisY[i])) : Infinity;
-  for (const a of angka) {
-    const teks = angkaMirip(a.teks);
-    const qty = angkaQty(teks);
-    if (qty === null || !/^\d+([.,]\d+)?$/.test(teks)) continue;
-    let i = 0;
-    for (let j = 1; j < barisY.length; j++) if (Math.abs(barisY[j] - a.y) < Math.abs(barisY[i] - a.y)) i = j;
-    if (Math.abs(barisY[i] - a.y) > jarakBaris / 2 || hasil[i].qtyTerbaca) continue;
-    hasil[i].qty = qty;
-    hasil[i].qtyTerbaca = true;
-  }
-  return hasil;
-}
-
 const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
 /**
@@ -380,6 +360,21 @@ export function betulkanBulanRomawi(nomor: string | null, tanggal: string | null
     // Hanya bila mirip romawi (huruf I/V/X/L/M/1), bukan kode lain.
     if (!/^[IVXLM1l]+$/.test(bagian)) return utuh;
     return `/${ROMAWI[bulan - 1]}/${tahun}`;
+  });
+}
+
+/**
+ * Isi jumlah yang belum terbaca dari hasil baca ulang per sel JUMLAH
+ * (satu nilai per baris, urut sesuai barang). Jumlah yang sudah terbaca
+ * tidak ditimpa.
+ */
+export function isiJumlahPerBaris(barang: BarangImpor[], nilai: Array<string | null>): BarangImpor[] {
+  if (nilai.length !== barang.length) return barang;
+  return barang.map((b, i) => {
+    if (b.qtyTerbaca || !nilai[i]) return b;
+    const teks = angkaMirip(nilai[i] as string);
+    const qty = /^\d+([.,]\d+)?$/.test(teks) ? angkaQty(teks) : null;
+    return qty === null ? b : { ...b, qty, qtyTerbaca: true };
   });
 }
 
