@@ -181,12 +181,13 @@ export class McuRetensiService {
 
     const rekomendasi = await this.prisma.rekomendasiMcu.findMany({
       where: { fileDihapusAt: null, retensiHapusAt: { lte: acuan } },
-      select: { id: true, filePdfRekomendasi: true, suratRujukanFu: true },
+      select: { id: true, filePdfRekomendasi: true, filePdfTambahan: true, suratRujukanFu: true },
     });
 
     for (const item of rekomendasi) {
       fileDihapus += this.berkas.hapusBanyak([
         item.filePdfRekomendasi,
+        ...(item.filePdfTambahan ?? []),
         item.suratRujukanFu,
       ]);
 

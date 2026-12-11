@@ -14,6 +14,8 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
 } from 'class-validator';
 
 export class BuatDepartemenDto {
@@ -88,6 +90,14 @@ export class BuatKaryawanDto {
 }
 
 export class UbahKaryawanDto extends PartialType(BuatKaryawanDto) {}
+
+/** Nomor HP/WA karyawan - boleh diubah Admin Dept untuk departemennya. */
+export class UbahNoTeleponDto {
+  @IsString()
+  @MaxLength(30, { message: 'Nomor HP maksimal 30 karakter' })
+  @Matches(/^[0-9+\-\s()]*$/, { message: 'Nomor HP hanya boleh berisi angka, spasi, +, -, ( )' })
+  noTelepon: string;
+}
 
 export class UbahStatusKerjaDto {
   @IsEnum(StatusKerja)

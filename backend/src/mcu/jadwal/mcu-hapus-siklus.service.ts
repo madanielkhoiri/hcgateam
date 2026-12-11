@@ -81,6 +81,7 @@ export class McuHapusSiklusService {
       jadwal.hasilMcu?.fileHasilMcu,
       ...rekomendasi.flatMap((item) => [
         item.filePdfRekomendasi,
+        ...(item.filePdfTambahan ?? []),
         item.suratRujukanFu,
         item.fileCof,
         item.fileSuk,

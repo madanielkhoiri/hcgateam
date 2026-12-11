@@ -44,6 +44,7 @@ import {
   type Klinik,
 } from '@/lib/mcu-api';
 import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
+import { DatabaseKaryawanMcu } from '@/components/mcu/database-karyawan-mcu';
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
 
@@ -107,6 +108,8 @@ export default function JadwalMcuPage() {
   const [filterTahun, setFilterTahun] = useState('');
 
   const [dialogBuat, setDialogBuat] = useState(false);
+  // Dinaikkan setelah jadwal baru dibuat supaya tabel Database Karyawan ikut dimuat ulang.
+  const [segarkanDatabase, setSegarkanDatabase] = useState(0);
   const [jadwalDiedit, setJadwalDiedit] = useState<JadwalMcu | null>(null);
   const [jadwalDibatalkan, setJadwalDibatalkan] = useState<JadwalMcu | null>(
     null,
@@ -227,6 +230,13 @@ export default function JadwalMcuPage() {
     setDialogBuat(true);
   }
 
+  /** Dari tabel Database Karyawan: form Buat Jadwal langsung terisi karyawannya. */
+  function jadwalkanKaryawan(item: Karyawan) {
+    resetForm();
+    setFormKaryawanId(String(item.id));
+    setDialogBuat(true);
+  }
+
   function bukaEdit(item: JadwalMcu) {
     setJadwalDiedit(item);
     setFormTanggal(nilaiInputTanggal(item.tanggalMcu));
@@ -254,6 +264,7 @@ export default function JadwalMcuPage() {
       );
       setDialogBuat(false);
       resetForm();
+      setSegarkanDatabase((nilai) => nilai + 1);
       await muat();
       void muatReferensi();
     } catch (error) {
@@ -487,6 +498,16 @@ export default function JadwalMcuPage() {
             </div>
           </article>
         </div>
+      ) : null}
+
+      {bolehJadwalkan ? (
+        <DatabaseKaryawanMcu
+          departemen={departemen}
+          pilihDepartemen={!lingkupDepartemen}
+          bolehUbahHp={bolehJadwalkan}
+          onJadwalkan={jadwalkanKaryawan}
+          segarkan={segarkanDatabase}
+        />
       ) : null}
 
       <Panel

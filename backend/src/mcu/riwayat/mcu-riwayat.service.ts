@@ -54,6 +54,7 @@ const RIWAYAT_JADWAL_INCLUDE = {
           nomorSuratRujukan: true,
           suratRujukanFu: true,
           filePdfRekomendasi: true,
+          filePdfTambahan: true,
           fileCof: true,
           fileSuk: true,
           hasilFollowUpAsalId: true,
@@ -68,6 +69,7 @@ const RIWAYAT_JADWAL_INCLUDE = {
               batasWaktuFu: true,
               tanggalPilihanKaryawan: true,
               ditutupAt: true,
+              namaKlinikManual: true,
               klinik: { select: { id: true, namaKlinik: true } },
               hasilFollowUp: {
                 orderBy: { tanggalSubmit: 'asc' },
@@ -160,12 +162,14 @@ export class McuRiwayatService {
       hasilMcu: item.hasilMcu
         ? {
             ...item.hasilMcu,
-            rekomendasi: item.hasilMcu.rekomendasi.map((rekom) => ({
+            rekomendasi: item.hasilMcu.rekomendasi.map(({ filePdfTambahan, ...rekom }) => ({
               ...rekom,
+              // Catatan rekomendasi Dokter boleh dibaca semua yang berhak melihat riwayat
+              // (termasuk karyawan pemiliknya); nama penyakit tetap HC & Dokter saja.
               penyakit: bolehMedis ? rekom.penyakit : null,
-              catatanMedisTerbatas: bolehMedis ? rekom.catatanMedisTerbatas : null,
               suratRujukanFu: Boolean(rekom.suratRujukanFu),
               filePdfRekomendasi: Boolean(rekom.filePdfRekomendasi),
+              jumlahPdfTambahan: filePdfTambahan.length,
               fileCof: Boolean(rekom.fileCof),
               fileSuk: Boolean(rekom.fileSuk),
               induksiUlang: rekom.induksiUlang ? this.tanpaPath(rekom.induksiUlang) : null,

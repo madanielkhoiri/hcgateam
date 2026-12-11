@@ -81,6 +81,9 @@ export default function FollowUpPage() {
   const [inputTanggal, setInputTanggal] = useState('');
   const [inputMulai, setInputMulai] = useState('');
   const [inputKlinik, setInputKlinik] = useState('');
+  // Klinik di luar daftar master: pilih "Lainnya" lalu ketik nama kliniknya.
+  const [inputKlinikManual, setInputKlinikManual] = useState('');
+  const klinikManual = inputKlinik === 'manual';
   const [inputPosBiaya, setInputPosBiaya] = useState<'MANDIRI' | 'DITANGGUNG_HCGA'>('MANDIRI');
   const [inputCatatan, setInputCatatan] = useState('');
   const [berkas, setBerkas] = useState<File | null>(null);
@@ -172,7 +175,9 @@ export default function FollowUpPage() {
     try {
       await mcuApi.kirim(`/follow-up/${dialogTanggal.id}/pilih-tanggal`, {
         tanggalPilihanKaryawan: inputTanggal,
-        klinikId: inputKlinik ? Number(inputKlinik) : undefined,
+        ...(klinikManual
+          ? { namaKlinikManual: inputKlinikManual.trim() }
+          : { klinikId: inputKlinik ? Number(inputKlinik) : undefined }),
       });
 
       setSukses(
@@ -499,7 +504,7 @@ export default function FollowUpPage() {
                         {item.tanggalPilihanKaryawan ? (
                           <div className={styles.tableNama}>
                             <span>{formatTanggal(item.tanggalPilihanKaryawan)}</span>
-                            <span>{item.klinik?.namaKlinik ?? '-'}</span>
+                            <span>{item.klinik?.namaKlinik ?? item.namaKlinikManual ?? '-'}</span>
                           </div>
                         ) : (
                           <BadgeStatus nilai="MENUNGGU" teks="Belum diajukan" />
@@ -521,7 +526,7 @@ export default function FollowUpPage() {
                           <div className={styles.tableNama}>
                             <span>{formatWaktu(hasilTerakhir.tanggalSubmit)}</span>
                             <span>
-                              {namaPengunggah(hasilTerakhir.tipePengunggah, hasilTerakhir.diunggahOleh, item.klinik?.namaKlinik)}
+                              {namaPengunggah(hasilTerakhir.tipePengunggah, hasilTerakhir.diunggahOleh, item.klinik?.namaKlinik ?? item.namaKlinikManual)}
                             </span>
                           </div>
                         ) : (
@@ -561,8 +566,9 @@ export default function FollowUpPage() {
                                 setDialogTanggal(item);
                                 setInputTanggal(item.tanggalPilihanKaryawan ? item.tanggalPilihanKaryawan.slice(0, 10) : '');
                                 setInputKlinik(
-                                  item.klinik ? String(item.klinik.id) : '',
+                                  item.klinik ? String(item.klinik.id) : item.namaKlinikManual ? 'manual' : '',
                                 );
+                                setInputKlinikManual(item.namaKlinikManual ?? '');
                               }}
                             >
                               <CalendarCheck size={12} />
@@ -772,7 +778,7 @@ export default function FollowUpPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={simpanTanggal}
-                disabled={proses || !inputTanggal || !inputKlinik}
+                disabled={proses || !inputTanggal || !inputKlinik || (klinikManual && !inputKlinikManual.trim())}
               >
                 {proses ? 'Menyimpan...' : 'Ajukan & Kabari Klinik'}
               </button>
@@ -807,8 +813,24 @@ export default function FollowUpPage() {
                     {item.namaKlinik}
                   </option>
                 ))}
+                <option value="manual">Lainnya (ketik manual)...</option>
               </select>
             </Field>
+
+            {klinikManual ? (
+              <Field label="Nama Klinik (manual)">
+                <input
+                  className={styles.input}
+                  maxLength={150}
+                  placeholder="Ketik nama klinik / rumah sakit tujuan"
+                  value={inputKlinikManual}
+                  onChange={(event) => setInputKlinikManual(event.target.value)}
+                />
+                <span style={{ fontSize: 11, color: '#4a5768' }}>
+                  Klinik di luar daftar tidak dikabari lewat WA; hasil FU diupload HC / Admin Dept.
+                </span>
+              </Field>
+            ) : null}
           </div>
 
           <div style={{ marginTop: 12 }}>

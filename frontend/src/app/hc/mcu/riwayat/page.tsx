@@ -60,6 +60,8 @@ type RekomRiwayat = {
   nomorSuratRujukan: string | null;
   suratRujukanFu: boolean;
   filePdfRekomendasi: boolean;
+  /** Jumlah PDF rekomendasi Dokter tambahan (tanpa batas). */
+  jumlahPdfTambahan?: number;
   fileCof: boolean;
   fileSuk: boolean;
   hasilFollowUpAsalId: number | null;
@@ -73,6 +75,8 @@ type RekomRiwayat = {
     batasWaktuFu: string | null;
     tanggalPilihanKaryawan: string | null;
     ditutupAt: string | null;
+    /** Klinik FU di luar daftar master (diketik manual). */
+    namaKlinikManual?: string | null;
     klinik: { id: number; namaKlinik: string } | null;
     hasilFollowUp: HasilFuRiwayat[];
   } | null;
@@ -327,6 +331,9 @@ export default function RiwayatKaryawanPage() {
       if (bolehFileRekom) {
         if (rekom.suratRujukanFu) berkasRekom.push({ label: 'Surat Rujukan FU', path: `/rekomendasi/${rekom.id}/surat-rujukan`, judul: 'Surat Rujukan', tanggal: rekom.tanggalSubmit });
         if (rekom.filePdfRekomendasi) berkasRekom.push({ label: 'PDF Rekomendasi', path: `/rekomendasi/${rekom.id}/berkas/rekomendasi`, judul: 'PDF Rekomendasi', tanggal: rekom.tanggalSubmit });
+        for (let urutan = 2; urutan <= (rekom.jumlahPdfTambahan ?? 0) + 1; urutan += 1) {
+          berkasRekom.push({ label: `PDF Rekomendasi ${urutan}`, path: `/rekomendasi/${rekom.id}/berkas/rekomendasi-${urutan}`, judul: `PDF Rekomendasi ${urutan}`, tanggal: rekom.tanggalSubmit });
+        }
         if (rekom.fileCof) berkasRekom.push({ label: 'COF', path: `/rekomendasi/${rekom.id}/berkas/cof`, judul: 'COF', tanggal: rekom.tanggalSubmit });
         if (rekom.fileSuk) berkasRekom.push({ label: 'SUK', path: `/rekomendasi/${rekom.id}/berkas/suk`, judul: 'SUK', tanggal: rekom.tanggalSubmit });
       }
@@ -353,10 +360,14 @@ export default function RiwayatKaryawanPage() {
               : `Perlu Follow Up. ${fu?.tanggalMulaiFu ? `Rentang FU: ${formatTanggal(fu.tanggalMulaiFu)} s/d ` : 'Batas FU: '}${formatTanggal(fu?.batasWaktuFu ?? null)}${durasi ? ` (${durasi} hari)` : ''}.`}
             {rekom.nomorSuratRujukan ? ` No. rujukan ${rekom.nomorSuratRujukan}.` : ''}
             {rekom.penyakit ? <div>Penyakit: {rekom.penyakit}</div> : null}
-            {rekom.catatanMedisTerbatas ? <div>Catatan: {rekom.catatanMedisTerbatas}</div> : null}
+            {rekom.catatanMedisTerbatas ? (
+              <div style={{ marginTop: 4, whiteSpace: 'pre-line' }}>
+                <strong>Rekomendasi Dokter ({rekom.dokter.name}):</strong> {rekom.catatanMedisTerbatas}
+              </div>
+            ) : null}
           </>
         ),
-        oleh: rekom.dokter.name,
+        oleh: `Dokter: ${rekom.dokter.name}`,
         berkas: berkasRekom,
         todo: rekom.status === 'UNFIT' ? 'Karyawan UNFIT: perlu tindak lanjut HC (status kepegawaian).' : undefined,
       });
@@ -369,7 +380,7 @@ export default function RiwayatKaryawanPage() {
           if (!fu.tanggalPilihanKaryawan) {
             todo = `Admin Dept perlu mengajukan jadwal & klinik Follow Up (${fu.tanggalMulaiFu ? `${formatTanggal(fu.tanggalMulaiFu)} s/d ` : 'paling lambat '}${formatTanggal(fu.batasWaktuFu)}).`;
           } else if (fu.hasilFollowUp.length === 0) {
-            todo = `${fu.klinik?.namaKlinik ?? 'Klinik'} belum upload hasil Follow Up. Jadwal FU: ${formatTanggal(fu.tanggalPilihanKaryawan)}.`;
+            todo = `${fu.klinik?.namaKlinik ?? fu.namaKlinikManual ?? 'Klinik'} belum upload hasil Follow Up. Jadwal FU: ${formatTanggal(fu.tanggalPilihanKaryawan)}.`;
           }
         }
         daftar.push({
@@ -382,7 +393,7 @@ export default function RiwayatKaryawanPage() {
           isi: (
             <>
               {fu.tanggalPilihanKaryawan
-                ? `Dijadwalkan ${formatTanggal(fu.tanggalPilihanKaryawan)} di ${fu.klinik?.namaKlinik ?? 'klinik belum ditentukan'}.`
+                ? `Dijadwalkan ${formatTanggal(fu.tanggalPilihanKaryawan)} di ${fu.klinik?.namaKlinik ?? fu.namaKlinikManual ?? 'klinik belum ditentukan'}.`
                 : 'Jadwal & klinik belum diajukan Admin Dept.'}
               {` Biaya ${fu.posBiaya === 'DITANGGUNG_HCGA' ? 'ditanggung perusahaan' : 'mandiri'}.`}
               {fu.ditutupAt ? <div>Ditutup {formatWaktu(fu.ditutupAt)}</div> : null}
@@ -402,7 +413,7 @@ export default function RiwayatKaryawanPage() {
             teksStatus: selesai ? 'Sudah direview' : 'Menunggu review Dokter',
             tanggal: hasilFu.tanggalSubmit,
             isi: hasilFu.fileDihapusAt ? 'File sudah dihapus sesuai masa retensi.' : undefined,
-            oleh: `Diunggah oleh ${namaPengunggah(hasilFu.tipePengunggah, hasilFu.diunggahOleh, fu.klinik?.namaKlinik)}`,
+            oleh: `Diunggah oleh ${namaPengunggah(hasilFu.tipePengunggah, hasilFu.diunggahOleh, fu.klinik?.namaKlinik ?? fu.namaKlinikManual ?? undefined)}`,
             berkas:
               bolehFileMedis && !hasilFu.fileDihapusAt
                 ? [{ label: `Hasil Follow Up #${nomorFu}`, path: `/follow-up/hasil/${hasilFu.id}/file`, judul: 'Hasil Follow Up', tanggal: hasilFu.tanggalSubmit }]

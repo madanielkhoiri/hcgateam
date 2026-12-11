@@ -321,8 +321,21 @@ export class McuKaryawanService {
     cari?: string;
     halaman?: number;
     ukuranHalaman?: number;
+    /** Urutkan dari MCU yang paling dekat/sudah lewat expired (yang kosong di akhir). */
+    urutExpired?: boolean;
+    /** 'expired' = sudah lewat; '1' | '2' | '3' = expired dalam N bulan ke depan. */
+    masaMcu?: string;
   }) {
+    const acuan = hariIni();
+    const bulanMasa = Number(filter.masaMcu);
+    const saringMasa =
+      filter.masaMcu === 'expired'
+        ? { tanggalMcuExpired: { lt: acuan } }
+        : bulanMasa >= 1 && bulanMasa <= 12
+          ? { tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, bulanMasa) } }
+          : {};
     const where = {
+      ...saringMasa,
       ...(filter.departemenId !== undefined ? { departemenId: filter.departemenId } : {}),
       ...(filter.karyawanId !== undefined ? { id: filter.karyawanId } : {}),
       ...(filter.statusKerja ? { statusKerja: filter.statusKerja } : {}),
@@ -335,7 +348,9 @@ export class McuKaryawanService {
           }
         : {}),
     };
-    const orderBy = [{ departemenId: 'asc' as const }, { nama: 'asc' as const }];
+    const orderBy: Prisma.KaryawanOrderByWithRelationInput[] = filter.urutExpired
+      ? [{ tanggalMcuExpired: { sort: 'asc', nulls: 'last' } }, { nama: 'asc' }]
+      : [{ departemenId: 'asc' }, { nama: 'asc' }];
 
     if (filter.halaman) {
       const param = paramHalaman(filter.halaman, filter.ukuranHalaman);

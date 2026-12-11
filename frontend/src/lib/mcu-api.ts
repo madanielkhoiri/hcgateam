@@ -207,6 +207,8 @@ export type Rekomendasi = {
   /** Nama penyakit penyebab Follow Up; hanya diisi untuk HC & Dokter (peran lain null). */
   penyakit: string | null;
   filePdfRekomendasi: string | null;
+  /** PDF rekomendasi Dokter tambahan (tanpa batas); diunduh via berkas/rekomendasi-2, -3, ... */
+  filePdfTambahan?: string[];
   suratRujukanFu: string | null;
   /** Opsional untuk FIT: Certificate of Fitness & Surat Keterangan. */
   fileCof?: string | null;
@@ -245,6 +247,11 @@ export type RekomendasiSaya = {
     siklusKe: number;
     tanggalSubmit: string;
     diteruskanKeKaryawanAt: string | null;
+    /** Catatan rekomendasi yang ditulis Dokter (tanpa nama penyakit). */
+    catatanMedisTerbatas?: string | null;
+    filePdfRekomendasi?: string | null;
+    filePdfTambahan?: string[];
+    dokter?: { id: number; name: string } | null;
     suratRujukanFu: string | null;
     fileCof?: string | null;
     fileSuk?: string | null;
@@ -300,6 +307,8 @@ export type FollowUp = {
     hasilMcu: { id: number; jadwalMcu: { id: number; tanggalMcu: string; kodeMcu?: string | null } };
   };
   klinik: { id: number; namaKlinik: string } | null;
+  /** Klinik FU di luar daftar master (diketik manual). */
+  namaKlinikManual?: string | null;
   ditetapkanOleh: { id: number; name: string; role?: string } | null;
   hasilFollowUp: Array<{
     id: number;

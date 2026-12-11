@@ -67,8 +67,8 @@ export default function RekomendasiPage() {
 }
 
 // ==================================================
-// TAMPILAN KARYAWAN — status FIT/Follow Up miliknya sendiri saja,
-// tanpa catatan medis. Data dari GET /mcu/rekomendasi/saya, yang
+// TAMPILAN KARYAWAN — status FIT/Follow Up miliknya sendiri beserta
+// catatan & PDF rekomendasi Dokter (nama penyakit tetap HC & Dokter saja). Data dari GET /mcu/rekomendasi/saya, yang
 // server-nya sudah membatasi ke karyawan pemilik akun (lihat
 // McuRekomendasiService.rekomendasiKaryawan).
 // ==================================================
@@ -108,10 +108,12 @@ function RekomendasiSayaPage() {
     }
   }
 
-  async function unduhPendukung(id: number, jenis: 'cof' | 'suk') {
+  async function unduhPendukung(id: number, jenis: string) {
     setGalat(null);
+    const nama =
+      jenis === 'cof' ? 'COF MCU' : jenis === 'suk' ? 'SUK MCU' : `PDF Rekomendasi Dokter${jenis.replace('rekomendasi', '')}`;
     try {
-      await unduhBerkas(`/rekomendasi/${id}/berkas/${jenis}`, jenis === 'cof' ? 'COF MCU' : 'SUK MCU');
+      await unduhBerkas(`/rekomendasi/${id}/berkas/${jenis}`, nama);
     } catch (error) {
       setGalat((error as Error).message);
     }
@@ -134,8 +136,8 @@ function RekomendasiSayaPage() {
           <div>
             <h1>Rekomendasi MCU Saya</h1>
             <p>
-              Status FIT/Follow Up dari hasil MCU yang sudah diteruskan HC ke
-              akun Anda. Catatan medis lengkap hanya dapat dilihat HC & Dokter.
+              Status FIT/Follow Up beserta catatan &amp; PDF rekomendasi yang
+              ditulis Dokter untuk hasil MCU Anda.
             </p>
           </div>
         </div>
@@ -170,8 +172,9 @@ function RekomendasiSayaPage() {
                   <th>Jenis MCU</th>
                   <th>Siklus</th>
                   <th>Status</th>
+                  <th>Rekomendasi Dokter</th>
                   <th>Diteruskan</th>
-                  <th>Aksi</th>
+                  <th>Berkas</th>
                 </tr>
               </thead>
 
@@ -186,6 +189,17 @@ function RekomendasiSayaPage() {
                       <BadgeStatus nilai={item.status} />
                     </td>
 
+                    <td style={{ maxWidth: 360 }}>
+                      {item.catatanMedisTerbatas ? (
+                        <div style={{ whiteSpace: 'pre-line', fontSize: 13 }}>{item.catatanMedisTerbatas}</div>
+                      ) : (
+                        <span style={{ color: '#4a5768' }}>Tidak ada catatan tertulis</span>
+                      )}
+                      {item.dokter ? (
+                        <div style={{ fontSize: 11, color: '#4a5768', marginTop: 4 }}>Dokter: {item.dokter.name}</div>
+                      ) : null}
+                    </td>
+
                     <td>
                       {item.diteruskanKeKaryawanAt
                         ? formatTanggal(item.diteruskanKeKaryawanAt)
@@ -193,8 +207,33 @@ function RekomendasiSayaPage() {
                     </td>
 
                     <td>
-                      {item.suratRujukanFu || item.fileCof || item.fileSuk ? (
+                      {item.suratRujukanFu ||
+                      item.fileCof ||
+                      item.fileSuk ||
+                      item.filePdfRekomendasi ||
+                      (item.filePdfTambahan ?? []).length > 0 ? (
                         <div className={styles.rowAksi}>
+                          {item.filePdfRekomendasi ? (
+                            <button
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => unduhPendukung(item.id, 'rekomendasi')}
+                            >
+                              <Download size={12} />
+                              PDF Rekomendasi
+                            </button>
+                          ) : null}
+                          {(item.filePdfTambahan ?? []).map((_, index) => (
+                            <button
+                              key={index}
+                              type="button"
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              onClick={() => unduhPendukung(item.id, `rekomendasi-${index + 2}`)}
+                            >
+                              <Download size={12} />
+                              PDF {index + 2}
+                            </button>
+                          ))}
                           {item.suratRujukanFu ? (
                             <button
                               type="button"
@@ -324,6 +363,8 @@ function RekomendasiAdminPage() {
   const [filePdfRekomendasi, setFilePdfRekomendasi] = useState<string | null>(
     null,
   );
+  // PDF rekomendasi tambahan - jumlahnya tidak dibatasi.
+  const [pdfTambahan, setPdfTambahan] = useState<Array<{ path: string; nama: string }>>([]);
   const [suratRujukanFu, setSuratRujukanFu] = useState<string | null>(null);
   const [fileCof, setFileCof] = useState<string | null>(null);
   const [fileSuk, setFileSuk] = useState<string | null>(null);
@@ -397,10 +438,30 @@ function RekomendasiAdminPage() {
     setFuMulai('');
     setFuSampai('');
     setFilePdfRekomendasi(null);
+    setPdfTambahan([]);
     setSuratRujukanFu(null);
     setFileCof(null);
     setFileSuk(null);
     setReviewTerbuka(true);
+  }
+
+  /** Upload beberapa PDF rekomendasi tambahan sekaligus (tanpa batas jumlah). */
+  async function unggahTambahan(daftar: File[]) {
+    setMengunggah('tambahan');
+    setGalat(null);
+    try {
+      for (const fileDipilih of daftar) {
+        const file = fileDipilih.type.startsWith('image/')
+          ? await compressImage(fileDipilih).catch(() => fileDipilih)
+          : fileDipilih;
+        const hasil = await mcuApi.unggah<{ path: string }>('/dokumen/rekomendasi', file);
+        setPdfTambahan((lama) => [...lama, { path: hasil.path, nama: fileDipilih.name }]);
+      }
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setMengunggah(null);
+    }
   }
 
   async function unggahDokumen(
@@ -450,6 +511,9 @@ function RekomendasiAdminPage() {
     setFuSampai('');
     // null = tetap memakai berkas lama; terisi = berkas pengganti yang baru diupload.
     setFilePdfRekomendasi(null);
+    setPdfTambahan(
+      (item.filePdfTambahan ?? []).map((path, index) => ({ path, nama: 'tersimpan' })),
+    );
     setSuratRujukanFu(null);
     setFileCof(null);
     setFileSuk(null);
@@ -466,6 +530,7 @@ function RekomendasiAdminPage() {
         ...(item.status === 'FOLLOW_UP' && fuMulai ? { fuMulai } : {}),
         ...(item.status === 'FOLLOW_UP' && fuSampai ? { fuSampai } : {}),
         ...(filePdfRekomendasi ? { filePdfRekomendasi } : {}),
+        filePdfTambahan: pdfTambahan.map((berkas) => berkas.path),
         ...(item.status === 'FOLLOW_UP' && suratRujukanFu ? { suratRujukanFu } : {}),
         ...(item.status === 'FIT' && fileCof ? { fileCof } : {}),
         ...(item.status === 'FIT' && fileSuk ? { fileSuk } : {}),
@@ -524,6 +589,7 @@ function RekomendasiAdminPage() {
         fuMulai: status === 'FOLLOW_UP' ? fuMulai : undefined,
         fuSampai: status === 'FOLLOW_UP' ? fuSampai : undefined,
         filePdfRekomendasi: filePdfRekomendasi ?? undefined,
+        filePdfTambahan: pdfTambahan.length ? pdfTambahan.map((berkas) => berkas.path) : undefined,
         suratRujukanFu: status === 'FOLLOW_UP' ? (suratRujukanFu ?? undefined) : undefined,
         fileCof: status === 'FIT' ? (fileCof ?? undefined) : undefined,
         fileSuk: status === 'FIT' ? (fileSuk ?? undefined) : undefined,
@@ -556,7 +622,7 @@ function RekomendasiAdminPage() {
 
       setSukses(
         `Rekomendasi diteruskan ke ${item.hasilMcu.jadwalMcu.karyawan.nama}. ` +
-          'Karyawan hanya melihat status FIT/Follow Up, bukan detail diagnosa.',
+          'Karyawan melihat status, catatan & PDF rekomendasi Dokter (tanpa nama penyakit).',
       );
 
       await muat();
@@ -590,9 +656,10 @@ function RekomendasiAdminPage() {
     }
   }
 
-  async function unduhPendukung(item: Rekomendasi, jenis: 'rekomendasi' | 'cof' | 'suk') {
+  async function unduhPendukung(item: Rekomendasi, jenis: string) {
     setGalat(null);
-    const nama = { rekomendasi: 'PDF Rekomendasi Dokter', cof: 'COF MCU', suk: 'SUK MCU' }[jenis];
+    const nama =
+      jenis === 'cof' ? 'COF MCU' : jenis === 'suk' ? 'SUK MCU' : `PDF Rekomendasi Dokter${jenis.replace('rekomendasi', '')}`;
     try {
       await unduhBerkas(`/rekomendasi/${item.id}/berkas/${jenis}`, `${nama} ${item.hasilMcu.jadwalMcu.karyawan.nama}`);
     } catch (error) {
@@ -943,6 +1010,18 @@ function RekomendasiAdminPage() {
                             PDF
                           </button>
                         ) : null}
+                        {(item.filePdfTambahan ?? []).map((_, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            onClick={() => unduhPendukung(item, `rekomendasi-${index + 2}`)}
+                            title={`PDF rekomendasi Dokter ke-${index + 2}`}
+                          >
+                            <Download size={12} />
+                            PDF {index + 2}
+                          </button>
+                        ))}
                         {item.fileCof ? (
                           <button
                             type="button"
@@ -1027,7 +1106,7 @@ function RekomendasiAdminPage() {
                 ? `Review Ulang Hasil FU - ${namaPasien}`
                 : `Review Hasil MCU - ${namaPasien}`
           }
-          keterangan="Catatan medis terbatas hanya terlihat oleh HC, Dokter, dan Admin Dept. Karyawan hanya menerima status FIT/Follow Up."
+          keterangan="Catatan & PDF rekomendasi ikut terlihat oleh karyawan bersangkutan di akunnya. Nama penyakit/diagnosis hanya untuk HC & Dokter."
           onTutup={() => setReviewTerbuka(false)}
           aksi={
             <>
@@ -1091,7 +1170,7 @@ function RekomendasiAdminPage() {
               </select>
             </Field>
 
-            <Field label="Catatan Medis Terbatas" lebar>
+            <Field label="Catatan / Rekomendasi Dokter (terlihat oleh karyawan)" lebar>
               <textarea
                 className={styles.textarea}
                 value={catatan}
@@ -1128,6 +1207,50 @@ function RekomendasiAdminPage() {
                 <span style={{ fontSize: 11, color: '#0b7a4b' }}>
                   <UploadCloud size={11} /> Terupload
                 </span>
+              ) : null}
+            </Field>
+
+            <Field label="PDF Rekomendasi Tambahan (opsional, boleh lebih dari satu)" lebar>
+              <input
+                className={styles.input}
+                type="file"
+                multiple
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                onChange={(event) => {
+                  const daftar = Array.from(event.target.files ?? []);
+                  event.target.value = '';
+                  if (daftar.length) {
+                    void unggahTambahan(daftar);
+                  }
+                }}
+              />
+              {mengunggah === 'tambahan' ? (
+                <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
+              ) : null}
+              {pdfTambahan.length ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+                  {pdfTambahan.map((berkas, index) => (
+                    <div
+                      key={berkas.path}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}
+                    >
+                      <FileText size={13} />
+                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        PDF {index + 2}: {berkas.nama}
+                      </span>
+                      <button
+                        type="button"
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                        onClick={() =>
+                          setPdfTambahan((lama) => lama.filter((lain) => lain.path !== berkas.path))
+                        }
+                        title="Buang PDF ini"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               ) : null}
             </Field>
 

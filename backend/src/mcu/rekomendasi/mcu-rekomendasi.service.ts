@@ -11,7 +11,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Prisma,
   StatusFollowUp,
@@ -55,6 +55,12 @@ export class SubmitRekomendasiDto {
   @IsOptional()
   @IsString()
   filePdfRekomendasi?: string;
+
+  /** PDF rekomendasi Dokter tambahan (tanpa batas jumlah). */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  filePdfTambahan?: string[];
 
   /** Wajib bila status FU: surat rujukan yang diterbitkan Dokter. */
   @IsOptional()
@@ -100,6 +106,12 @@ export class UbahRekomendasiDto {
   @IsOptional()
   @IsString()
   filePdfRekomendasi?: string;
+
+  /** Daftar lengkap PDF tambahan (menggantikan daftar lama; file yang dibuang ikut dihapus). */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  filePdfTambahan?: string[];
 
   @IsOptional()
   @IsString()
@@ -419,6 +431,7 @@ export class McuRekomendasiService {
           catatanMedisTerbatas: dto.catatanMedisTerbatas?.trim() || null,
           penyakit: dto.status === StatusRekomendasi.FIT ? null : penyakit,
           filePdfRekomendasi: dto.filePdfRekomendasi ?? null,
+          filePdfTambahan: (dto.filePdfTambahan ?? []).filter(Boolean),
           suratRujukanFu: dto.suratRujukanFu ?? null,
           // COF & SUK hanya untuk FIT (opsional).
           fileCof: dto.status === StatusRekomendasi.FIT ? (dto.fileCof ?? null) : null,
@@ -613,6 +626,7 @@ export class McuRekomendasiService {
         ...(dto.catatanMedisTerbatas !== undefined ? { catatanMedisTerbatas: dto.catatanMedisTerbatas.trim() || null } : {}),
         ...(wajibPenyakit && penyakit !== undefined ? { penyakit } : {}),
         ...(dto.filePdfRekomendasi ? { filePdfRekomendasi: dto.filePdfRekomendasi } : {}),
+        ...(dto.filePdfTambahan !== undefined ? { filePdfTambahan: dto.filePdfTambahan.filter(Boolean) } : {}),
         ...(fu && dto.suratRujukanFu ? { suratRujukanFu: dto.suratRujukanFu } : {}),
         ...(fit && dto.fileCof ? { fileCof: dto.fileCof } : {}),
         ...(fit && dto.fileSuk ? { fileSuk: dto.fileSuk } : {}),
@@ -623,6 +637,12 @@ export class McuRekomendasiService {
     // Berkas lama yang diganti dibuang.
     if (dto.filePdfRekomendasi && dto.filePdfRekomendasi !== rekomendasi.filePdfRekomendasi) {
       this.berkas.hapus(rekomendasi.filePdfRekomendasi);
+    }
+    if (dto.filePdfTambahan !== undefined) {
+      const tetap = new Set(dto.filePdfTambahan);
+      for (const lama of rekomendasi.filePdfTambahan ?? []) {
+        if (!tetap.has(lama)) this.berkas.hapus(lama);
+      }
     }
     if (fu && dto.suratRujukanFu && dto.suratRujukanFu !== rekomendasi.suratRujukanFu) {
       this.berkas.hapus(rekomendasi.suratRujukanFu);
@@ -685,6 +705,7 @@ export class McuRekomendasiService {
     });
 
     this.berkas.hapus(rekomendasi.filePdfRekomendasi);
+    for (const path of rekomendasi.filePdfTambahan ?? []) this.berkas.hapus(path);
     this.berkas.hapus(rekomendasi.suratRujukanFu);
     this.berkas.hapus(rekomendasi.fileCof);
     this.berkas.hapus(rekomendasi.fileSuk);
@@ -736,7 +757,10 @@ export class McuRekomendasiService {
     return this.saringPenyakit(diperbarui, aktor);
   }
 
-  /** Ringkasan yang aman dilihat karyawan: status saja, tanpa catatan medis. */
+  /**
+   * Rekomendasi milik karyawan sendiri: status, catatan rekomendasi Dokter &
+   * PDF rekomendasi. Nama penyakit/diagnosis tetap hanya untuk HC & Dokter.
+   */
   async rekomendasiKaryawan(aktor: AktorMcu) {
     const karyawan = await this.akses.karyawanDariAkun(aktor);
 
@@ -757,6 +781,10 @@ export class McuRekomendasiService {
         siklusKe: true,
         tanggalSubmit: true,
         diteruskanKeKaryawanAt: true,
+        catatanMedisTerbatas: true,
+        filePdfRekomendasi: true,
+        filePdfTambahan: true,
+        dokter: { select: { id: true, name: true } },
         suratRujukanFu: true,
         fileCof: true,
         fileSuk: true,
@@ -813,8 +841,8 @@ export class McuRekomendasiService {
   }
 
   /**
-   * Buka berkas pendukung rekomendasi: PDF rekomendasi Dokter (petugas saja),
-   * COF & SUK (petugas + karyawan pemiliknya).
+   * Buka berkas pendukung rekomendasi: PDF rekomendasi Dokter (utama &
+   * tambahan), COF & SUK - petugas + karyawan pemiliknya.
    */
   async pathBerkas(id: number, jenis: string, aktor: AktorMcu) {
     const PETA = {
@@ -822,13 +850,17 @@ export class McuRekomendasiService {
       cof: { kolom: 'fileCof', log: 'COF', label: 'COF' },
       suk: { kolom: 'fileSuk', log: 'SUK', label: 'SUK' },
     } as const;
-    const pilihan = PETA[jenis as keyof typeof PETA];
+    // PDF tambahan: rekomendasi-2, rekomendasi-3, ... (urutan setelah PDF utama).
+    const tambahan = /^rekomendasi-(\d+)$/.exec(jenis);
+    const pilihan = tambahan ? PETA.rekomendasi : PETA[jenis as keyof typeof PETA];
     if (!pilihan) {
       throw new NotFoundException('Jenis berkas tidak dikenal');
     }
 
     const rekomendasi = await this.detail(id);
-    const path = rekomendasi[pilihan.kolom];
+    const path = tambahan
+      ? (rekomendasi.filePdfTambahan ?? [])[Number(tambahan[1]) - 2]
+      : rekomendasi[pilihan.kolom];
     if (!path) {
       throw new NotFoundException(`Rekomendasi ini tidak memiliki ${pilihan.label}`);
     }
@@ -841,7 +873,10 @@ export class McuRekomendasiService {
       }
     } else {
       const karyawan = await this.akses.karyawanDariAkun(aktor);
-      if (jenis === 'rekomendasi' || karyawan?.id !== rekomendasi.hasilMcu.jadwalMcu.karyawanId) {
+      if (
+        karyawan?.id !== rekomendasi.hasilMcu.jadwalMcu.karyawanId ||
+        !rekomendasi.diteruskanKeKaryawanAt
+      ) {
         throw new NotFoundException('Berkas tidak ditemukan');
       }
     }

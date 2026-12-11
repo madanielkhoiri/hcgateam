@@ -16,7 +16,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   PosBiayaFollowUp,
   Prisma,
@@ -69,6 +69,12 @@ export class PilihTanggalFuDto {
   @IsOptional()
   @IsInt()
   klinikId?: number;
+
+  /** Klinik di luar daftar master - diketik manual (klinikId dikosongkan). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(150, { message: 'Nama klinik maksimal 150 karakter' })
+  namaKlinikManual?: string;
 }
 
 export class ReminderFuDto {
@@ -342,7 +348,7 @@ export class McuFollowUpService {
         posBiaya: dto.posBiaya,
         ditetapkanOlehHcId: aktor.id,
         ditetapkanAt: new Date(),
-        ...(dto.klinikId !== undefined ? { klinikId: dto.klinikId } : {}),
+        ...(dto.klinikId !== undefined ? { klinikId: dto.klinikId, namaKlinikManual: null } : {}),
         ...(followUp.status === StatusFollowUp.TERLAMBAT_RESCHEDULE
           ? { status: StatusFollowUp.MENUNGGU_TANGGAL }
           : {}),
@@ -412,16 +418,23 @@ export class McuFollowUpService {
       );
     }
 
-    const klinikId = dto.klinikId ?? followUp.klinik?.id;
-    if (!klinikId) {
-      throw new BadRequestException('Klinik tujuan Follow Up wajib dipilih');
+    // Klinik dari daftar master, atau diketik manual bila tidak ada di daftar.
+    // Tanpa pilihan baru: tetap memakai klinik sebelumnya (master atau manual).
+    const namaKlinikManual = dto.klinikId
+      ? null
+      : dto.namaKlinikManual?.trim() || (followUp.klinik ? null : followUp.namaKlinikManual) || null;
+    const klinikId = namaKlinikManual ? null : (dto.klinikId ?? followUp.klinik?.id ?? null);
+    if (!klinikId && !namaKlinikManual) {
+      throw new BadRequestException('Klinik tujuan Follow Up wajib dipilih atau diketik manual');
     }
-    const klinik = await this.prisma.klinik.findUnique({
-      where: { id: klinikId },
-      select: { id: true, statusAktif: true },
-    });
-    if (!klinik || !klinik.statusAktif) {
-      throw new BadRequestException('Klinik tidak ditemukan atau tidak aktif');
+    if (klinikId) {
+      const klinik = await this.prisma.klinik.findUnique({
+        where: { id: klinikId },
+        select: { id: true, statusAktif: true },
+      });
+      if (!klinik || !klinik.statusAktif) {
+        throw new BadRequestException('Klinik tidak ditemukan atau tidak aktif');
+      }
     }
 
     const diperbarui = await this.prisma.followUp.update({
@@ -430,12 +443,13 @@ export class McuFollowUpService {
         tanggalPilihanKaryawan: pilihan,
         status: StatusFollowUp.TERJADWAL,
         klinikId,
+        namaKlinikManual,
       },
       include: FU_INCLUDE,
     });
 
     const tanggalTeks = formatTanggalIndonesia(pilihan);
-    const namaKlinik = diperbarui.klinik?.namaKlinik ?? '-';
+    const namaKlinik = diperbarui.klinik?.namaKlinik ?? diperbarui.namaKlinikManual ?? '-';
 
     // HC & karyawan: in-app (+ WA karyawan seperti biasa).
     const target = [

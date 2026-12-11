@@ -121,6 +121,8 @@ function HistoryMcuContent() {
   const [galat, setGalat] = useState<string | null>(null);
 
   const [cariDurasi, setCariDurasi] = useState('');
+  // Filter tahunan riwayat MCU karyawan terpilih.
+  const [tahunHistory, setTahunHistory] = useState('');
   const [filterBulan, setFilterBulan] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
 
@@ -161,6 +163,22 @@ function HistoryMcuContent() {
   useEffect(() => {
     void muatHistory(karyawanId);
   }, [karyawanId, muatHistory]);
+
+  const tahunRiwayat = useMemo(
+    () =>
+      Array.from(
+        new Set((history?.riwayat ?? []).map((item) => new Date(item.tanggalMcu).getFullYear())),
+      ).sort((a, b) => b - a),
+    [history],
+  );
+
+  const riwayatTampil = useMemo(
+    () =>
+      (history?.riwayat ?? []).filter(
+        (item) => !tahunHistory || new Date(item.tanggalMcu).getFullYear() === Number(tahunHistory),
+      ),
+    [history, tahunHistory],
+  );
 
   const tahunTersedia = useMemo(() => {
     const tahunSekarang = new Date().getFullYear();
@@ -237,7 +255,10 @@ function HistoryMcuContent() {
           <div style={{ width: '100%', maxWidth: 420 }}>
             <PilihCari
               nilai={karyawanId}
-              onPilih={setKaryawanId}
+              onPilih={(nilai) => {
+                setKaryawanId(nilai);
+                setTahunHistory('');
+              }}
               disabled={memuatKaryawan}
               placeholder="Ketik nama, NIK, atau departemen karyawan..."
               kosong="Karyawan tidak ditemukan"
@@ -308,6 +329,28 @@ function HistoryMcuContent() {
               </div>
             </div>
 
+            {history.riwayat.length > 0 ? (
+              <div className={styles.filterBar}>
+                <select
+                  className={styles.select}
+                  style={{ maxWidth: 180 }}
+                  value={tahunHistory}
+                  onChange={(event) => setTahunHistory(event.target.value)}
+                  aria-label="Filter tahun MCU"
+                >
+                  <option value="">Semua Tahun</option>
+                  {tahunRiwayat.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      Tahun {tahun}
+                    </option>
+                  ))}
+                </select>
+                <span style={{ fontSize: 12, color: '#4a5768', alignSelf: 'center' }}>
+                  {riwayatTampil.length} dari {history.riwayat.length} jadwal MCU
+                </span>
+              </div>
+            ) : null}
+
             {history.riwayat.length === 0 ? (
               <Kosong
                 judul="Belum ada riwayat MCU"
@@ -329,7 +372,7 @@ function HistoryMcuContent() {
                   </thead>
 
                   <tbody>
-                    {history.riwayat.map((jadwal) => (
+                    {riwayatTampil.map((jadwal) => (
                       <tr key={jadwal.id}>
                         <td><KodeMcu kode={jadwal.kodeMcu} /></td>
                         <td>{formatTanggal(jadwal.tanggalMcu)}</td>
@@ -359,8 +402,9 @@ function HistoryMcuContent() {
                                 <div key={rekom.id}>
                                   <BadgeStatus
                                     nilai={rekom.status}
-                                    teks={`Ke-${rekom.siklusKe}: ${rekom.status === 'FIT' ? 'FIT' : 'Follow Up'}`}
+                                    teks={`Ke-${rekom.siklusKe}: ${rekom.status === 'FIT' ? 'FIT' : rekom.status === 'UNFIT' ? 'UNFIT' : 'Follow Up'}`}
                                   />
+                                  <div style={{ fontSize: 11, color: '#4a5768' }}>Dokter: {rekom.dokter.name}</div>
                                 </div>
                               ))}
                             </div>

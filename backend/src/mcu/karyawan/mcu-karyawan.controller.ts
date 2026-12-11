@@ -28,6 +28,7 @@ import {
   BuatKaryawanDto,
   UbahDepartemenDto,
   UbahKaryawanDto,
+  UbahNoTeleponDto,
   UbahStatusKerjaDto,
 } from './dto/mcu-karyawan.dto';
 import { McuKaryawanService } from './mcu-karyawan.service';
@@ -89,6 +90,10 @@ export class McuKaryawanController {
     @Query('departemenId') departemenId?: string,
     @Query('statusKerja') statusKerja?: StatusKerja,
     @Query('cari') cari?: string,
+    @Query('halaman') halaman?: string,
+    @Query('ukuranHalaman') ukuranHalaman?: string,
+    @Query('urut') urut?: string,
+    @Query('masaMcu') masaMcu?: string,
   ) {
     const lingkup = await this.lingkupKaryawan(aktor);
     return this.service.daftarKaryawan({
@@ -99,6 +104,10 @@ export class McuKaryawanController {
       karyawanId: lingkup.karyawanSendiri,
       statusKerja,
       cari: cari?.trim() || undefined,
+      halaman: halaman ? Number(halaman) : undefined,
+      ukuranHalaman: ukuranHalaman ? Number(ukuranHalaman) : undefined,
+      urutExpired: urut === 'expired',
+      masaMcu: masaMcu || undefined,
     });
   }
 
@@ -179,6 +188,26 @@ export class McuKaryawanController {
   ) {
     this.akses.wajibPeran(aktor, UserRole.HC);
     return this.service.ubahKaryawan(id, dto);
+  }
+
+  /**
+   * Ubah nomor HP/WA karyawan langsung dari tabel Database Karyawan di halaman
+   * Jadwal. Admin Dept hanya untuk karyawan departemennya; tersimpan ke data
+   * karyawan utama.
+   */
+  @Patch('karyawan/:id/no-telepon')
+  async ubahNoTelepon(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UbahNoTeleponDto,
+  ) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
+    const karyawan = await this.service.detailKaryawan(id);
+    const lingkup = await this.akses.departemenLingkup(aktor);
+    if (this.akses.diLuarLingkup(lingkup, karyawan.departemenId)) {
+      throw new NotFoundException('Karyawan tidak ditemukan');
+    }
+    return this.service.ubahKaryawan(id, { noTelepon: dto.noTelepon });
   }
 
   @Patch('karyawan/:id/status-kerja')
