@@ -33,7 +33,33 @@ import {
 } from '@/lib/mcu-api';
 import styles from '@/app/hc/mcu/mcu.module.css';
 
-const UKURAN_HALAMAN = 10;
+// 5 baris per halaman supaya ringkasan + tabel muat satu layar.
+const UKURAN_HALAMAN = 5;
+
+/** Baris ringkasan masa berlaku MCU per departemen (endpoint /karyawan/ringkasan-masa). */
+type RingkasanMasa = {
+  departemenId: number;
+  namaDepartemen: string;
+  total: number;
+  expired: number;
+  merah: number;
+  kuning: number;
+  biru: number;
+  aman: number;
+  kosong: number;
+};
+
+type KunciMasa = 'biru' | 'kuning' | 'merah' | 'expired' | 'aman' | 'kosong';
+
+/** Kolom ringkasan, berurutan dari yang paling jauh ke yang sudah lewat. */
+const KOLOM_MASA: Array<{ kunci: KunciMasa; label: string; warna: WarnaMcu }> = [
+  { kunci: 'biru', label: 'Sisa 2–3 bln', warna: 'biru' },
+  { kunci: 'kuning', label: 'Sisa 1–2 bln', warna: 'kuning' },
+  { kunci: 'merah', label: 'Sisa ≤ 1 bln', warna: 'merah' },
+  { kunci: 'expired', label: 'Expired', warna: 'tua' },
+  { kunci: 'aman', label: 'Aman', warna: 'hijau' },
+  { kunci: 'kosong', label: 'Belum ada data', warna: 'abu' },
+];
 
 type TingkatMasa = 'expired' | 'merah' | 'kuning' | 'biru' | 'aman' | 'kosong';
 
@@ -107,9 +133,7 @@ export function DatabaseKaryawanMcu({
   const [cari, setCari] = useState('');
   const [filterDept, setFilterDept] = useState('');
   const [filterMasa, setFilterMasa] = useState('');
-  const [jumlah, setJumlah] = useState<{ semua: number; b3: number; b2: number; b1: number; expired: number } | null>(
-    null,
-  );
+  const [ringkasan, setRingkasan] = useState<RingkasanMasa[] | null>(null);
 
   const [editHpId, setEditHpId] = useState<number | null>(null);
   const [inputHp, setInputHp] = useState('');
@@ -128,18 +152,6 @@ export function DatabaseKaryawanMcu({
       if (cari.trim()) parameter.set('cari', cari.trim());
       if (filterDept) parameter.set('departemenId', filterDept);
       if (filterMasa) parameter.set('masaMcu', filterMasa);
-      // Jumlah per filter masa berlaku (untuk tombol pilihan), mengikuti cari & departemen.
-      const hitung = (masa?: string) => {
-        const p = new URLSearchParams(parameter);
-        p.delete('masaMcu');
-        if (masa) p.set('masaMcu', masa);
-        p.set('halaman', '1');
-        p.set('ukuranHalaman', '1');
-        return mcuApi.ambil<HasilHalaman<Karyawan>>(`/karyawan?${p.toString()}`).then((h) => h.total);
-      };
-      void Promise.all([hitung(), hitung('3'), hitung('2'), hitung('1'), hitung('expired')])
-        .then(([semua, b3, b2, b1, expired]) => setJumlah({ semua, b3, b2, b1, expired }))
-        .catch(() => setJumlah(null));
       const hasil = await mcuApi.ambil<HasilHalaman<Karyawan>>(`/karyawan?${parameter.toString()}`);
       setData(hasil.data);
       setTotal(hasil.total);
@@ -154,9 +166,33 @@ export function DatabaseKaryawanMcu({
     void muat();
   }, [muat, segarkan]);
 
+  // Ringkasan per departemen: dimuat ulang tiap ada jadwal baru (segarkan).
   useEffect(() => {
-    if (jumlah && onJumlahPerlu && !cari.trim() && !filterDept) onJumlahPerlu(jumlah.b3 + jumlah.expired);
-  }, [jumlah, onJumlahPerlu, cari, filterDept]);
+    let aktif = true;
+    mcuApi
+      .ambil<RingkasanMasa[]>('/karyawan/ringkasan-masa')
+      .then((hasil) => {
+        if (!aktif) return;
+        setRingkasan(hasil);
+        onJumlahPerlu?.(hasil.reduce((n, r) => n + r.biru + r.kuning + r.merah + r.expired, 0));
+      })
+      .catch(() => aktif && setRingkasan(null));
+    return () => {
+      aktif = false;
+    };
+  }, [segarkan, onJumlahPerlu]);
+
+  // Jumlah tombol pilihan mengikuti departemen yang dipilih.
+  const ringkasanDept = (ringkasan ?? []).filter((r) => !filterDept || String(r.departemenId) === filterDept);
+  const jumlahMasa = (kunci: KunciMasa | 'total') =>
+    ringkasan ? ringkasanDept.reduce((n, r) => n + r[kunci], 0) : undefined;
+
+  function pilihSel(departemenId: number | null, masa: string) {
+    if (pilihDepartemen) setFilterDept(departemenId === null ? '' : String(departemenId));
+    setFilterMasa(masa);
+    setCari('');
+    setHalaman(1);
+  }
 
   function mulaiEditHp(item: Karyawan) {
     setEditHpId(item.id);
@@ -182,7 +218,75 @@ export function DatabaseKaryawanMcu({
     }
   }
 
+  const totalSemua = (kunci: KunciMasa | 'total') => (ringkasan ?? []).reduce((n, r) => n + r[kunci], 0);
+
+  const selAngka = (departemenId: number | null, kunci: KunciMasa, nilai: number, warna: WarnaMcu) => {
+    const aktif =
+      filterMasa === kunci && (departemenId === null ? !filterDept : filterDept === String(departemenId));
+    return (
+      <button
+        type="button"
+        className={`${styles.kotakAngka} ${styles[`kotakAngka_${warna}`]} ${nilai === 0 ? styles.kotakAngkaNol : ''} ${aktif ? styles.kotakAngkaAktif : ''}`}
+        onClick={() => pilihSel(departemenId, kunci)}
+        title="Tampilkan karyawan ini di tabel bawah"
+      >
+        {nilai}
+      </button>
+    );
+  };
+
   return (
+    <>
+    {ringkasan && ringkasan.length > 0 ? (
+      <Panel judul="Ringkasan masa berlaku MCU" keterangan="Klik angka untuk menampilkan karyawannya di tabel bawah.">
+        <div className={styles.tableWrap}>
+          <table className={`${styles.table} ${styles.tabelRingkasan}`}>
+            <thead>
+              <tr>
+                <th>Departemen</th>
+                <th>Karyawan</th>
+                {KOLOM_MASA.map((kolom) => (
+                  <th key={kolom.kunci}>{kolom.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ringkasan.map((r) => (
+                <tr key={r.departemenId}>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.namaDeptRingkas}
+                      onClick={() => pilihSel(r.departemenId, '')}
+                      title="Tampilkan semua karyawan departemen ini"
+                    >
+                      {r.namaDepartemen}
+                    </button>
+                  </td>
+                  <td>
+                    <b>{r.total}</b>
+                  </td>
+                  {KOLOM_MASA.map((kolom) => (
+                    <td key={kolom.kunci}>{selAngka(r.departemenId, kolom.kunci, r[kolom.kunci], kolom.warna)}</td>
+                  ))}
+                </tr>
+              ))}
+              {ringkasan.length > 1 ? (
+                <tr className={styles.barisTotal}>
+                  <td>Total</td>
+                  <td>
+                    <b>{totalSemua('total')}</b>
+                  </td>
+                  {KOLOM_MASA.map((kolom) => (
+                    <td key={kolom.kunci}>{selAngka(null, kolom.kunci, totalSemua(kolom.kunci), kolom.warna)}</td>
+                  ))}
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    ) : null}
     <Panel>
       <div className={styles.filterBar}>
         <KotakCari
@@ -219,11 +323,13 @@ export function DatabaseKaryawanMcu({
             setHalaman(1);
           }}
           opsi={[
-            { nilai: '', label: 'Semua', jumlah: jumlah?.semua },
-            { nilai: '3', label: '≤ 3 bln', jumlah: jumlah?.b3, warna: 'biru' },
-            { nilai: '2', label: '≤ 2 bln', jumlah: jumlah?.b2, warna: 'kuning' },
-            { nilai: '1', label: '≤ 1 bln', jumlah: jumlah?.b1, warna: 'merah' },
-            { nilai: 'expired', label: 'Expired', jumlah: jumlah?.expired, warna: 'tua' },
+            { nilai: '', label: 'Semua', jumlah: jumlahMasa('total') },
+            ...KOLOM_MASA.map((kolom) => ({
+              nilai: kolom.kunci,
+              label: kolom.label,
+              jumlah: jumlahMasa(kolom.kunci),
+              warna: kolom.warna,
+            })),
           ]}
         />
       </div>
@@ -365,5 +471,6 @@ export function DatabaseKaryawanMcu({
         onGanti={setHalaman}
       />
     </Panel>
+    </>
   );
 }

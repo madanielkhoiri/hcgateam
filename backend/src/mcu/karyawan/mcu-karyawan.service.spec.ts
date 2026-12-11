@@ -534,3 +534,40 @@ describe('McuKaryawanService.importMasterExcel — NRP sama diperbarui, tidak do
     expect(karyawanCreate.mock.calls[0][0].data.nik).toBe('300');
   });
 });
+
+describe('McuKaryawanService.ringkasanMasaMcu', () => {
+  function buat(karyawan: Array<{ departemenId: number; tanggalMcuExpired: Date | null }>) {
+    const departemenFindMany = jest.fn().mockResolvedValue([
+      { id: 1, namaDepartemen: 'ENGINEERING' },
+      { id: 2, namaDepartemen: 'HCGA' },
+    ]);
+    const karyawanFindMany = jest.fn().mockResolvedValue(karyawan);
+    const prisma = { departemen: { findMany: departemenFindMany }, karyawan: { findMany: karyawanFindMany } };
+    const service = new McuKaryawanService(prisma as unknown as PrismaService, {} as McuNotifikasiService, {} as WhatsappService);
+    return { service, departemenFindMany, karyawanFindMany };
+  }
+
+  it('mengelompokkan karyawan per departemen sesuai warna masa berlaku', async () => {
+    const acuan = hariIni();
+    const { service } = buat([
+      { departemenId: 1, tanggalMcuExpired: tambahHari(acuan, -1) },
+      { departemenId: 1, tanggalMcuExpired: tambahHari(acuan, 10) },
+      { departemenId: 1, tanggalMcuExpired: tambahHari(tambahBulan(acuan, 1), 5) },
+      { departemenId: 1, tanggalMcuExpired: tambahHari(tambahBulan(acuan, 2), 5) },
+      { departemenId: 1, tanggalMcuExpired: tambahBulan(acuan, 6) },
+      { departemenId: 2, tanggalMcuExpired: null },
+    ]);
+    const hasil = await service.ringkasanMasaMcu();
+    expect(hasil).toEqual([
+      { departemenId: 1, namaDepartemen: 'ENGINEERING', total: 5, expired: 1, merah: 1, kuning: 1, biru: 1, aman: 1, kosong: 0 },
+      { departemenId: 2, namaDepartemen: 'HCGA', total: 1, expired: 0, merah: 0, kuning: 0, biru: 0, aman: 0, kosong: 1 },
+    ]);
+  });
+
+  it('lingkup Admin Dept ikut dipakai untuk departemen dan karyawan', async () => {
+    const { service, departemenFindMany, karyawanFindMany } = buat([]);
+    await service.ringkasanMasaMcu({ in: [2] });
+    expect(departemenFindMany.mock.calls[0][0].where).toEqual({ id: { in: [2] } });
+    expect(karyawanFindMany.mock.calls[0][0].where).toEqual({ statusKerja: StatusKerja.AKTIF, departemenId: { in: [2] } });
+  });
+});

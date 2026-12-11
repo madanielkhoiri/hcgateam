@@ -111,6 +111,15 @@ export class McuKaryawanController {
     });
   }
 
+  /** Ringkasan masa berlaku MCU per departemen (HC semua, Admin Dept departemennya). */
+  @Get('karyawan/ringkasan-masa')
+  @UseGuards(TolakAkunKlinikGuard)
+  async ringkasanMasaMcu(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
+    const lingkup = await this.akses.departemenLingkup(aktor);
+    return this.service.ringkasanMasaMcu(lingkup ? { in: lingkup } : undefined);
+  }
+
   @Get('karyawan/jatuh-tempo')
   @UseGuards(TolakAkunKlinikGuard)
   async karyawanJatuhTempo(

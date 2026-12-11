@@ -58,6 +58,15 @@ const KARYAWAN_INCLUDE = {
   akun: { select: { id: true, name: true, username: true, email: true } },
 } satisfies Prisma.KaryawanInclude;
 
+/** Rentang tanggal expired tiap tingkat warna masa berlaku MCU (eksklusif). */
+const RENTANG_TINGKAT = {
+  merah: (acuan: Date) => ({ tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, 1) } }),
+  kuning: (acuan: Date) => ({ tanggalMcuExpired: { gt: tambahBulan(acuan, 1), lte: tambahBulan(acuan, 2) } }),
+  biru: (acuan: Date) => ({ tanggalMcuExpired: { gt: tambahBulan(acuan, 2), lte: tambahBulan(acuan, 3) } }),
+  aman: (acuan: Date) => ({ tanggalMcuExpired: { gt: tambahBulan(acuan, 3) } }),
+  kosong: () => ({ tanggalMcuExpired: null }),
+} as const;
+
 @Injectable()
 export class McuKaryawanService {
   constructor(
@@ -323,7 +332,11 @@ export class McuKaryawanService {
     ukuranHalaman?: number;
     /** Urutkan dari MCU yang paling dekat/sudah lewat expired (yang kosong di akhir). */
     urutExpired?: boolean;
-    /** 'expired' = sudah lewat; '1' | '2' | '3' = expired dalam N bulan ke depan. */
+    /**
+     * 'expired' = sudah lewat; '1' | '2' | '3' = expired dalam N bulan ke depan (kumulatif);
+     * 'merah' | 'kuning' | 'biru' | 'aman' | 'kosong' = tingkat warna eksklusif
+     * (sama dengan warna baris tabel & ringkasan per departemen).
+     */
     masaMcu?: string;
   }) {
     const acuan = hariIni();
@@ -331,9 +344,11 @@ export class McuKaryawanService {
     const saringMasa =
       filter.masaMcu === 'expired'
         ? { tanggalMcuExpired: { lt: acuan } }
-        : bulanMasa >= 1 && bulanMasa <= 12
-          ? { tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, bulanMasa) } }
-          : {};
+        : filter.masaMcu && filter.masaMcu in RENTANG_TINGKAT
+          ? RENTANG_TINGKAT[filter.masaMcu as keyof typeof RENTANG_TINGKAT](acuan)
+          : bulanMasa >= 1 && bulanMasa <= 12
+            ? { tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, bulanMasa) } }
+            : {};
     const where = {
       ...saringMasa,
       ...(filter.departemenId !== undefined ? { departemenId: filter.departemenId } : {}),
@@ -379,6 +394,61 @@ export class McuKaryawanService {
     });
 
     return daftar.map((karyawan) => this.lengkapiStatusMcu(karyawan));
+  }
+
+  /**
+   * Ringkasan masa berlaku MCU karyawan AKTIF per departemen: expired, merah
+   * (<=1 bulan), kuning (<=2), biru (<=3), aman (>3 bulan), kosong (belum ada data).
+   * `departemenId` berisi lingkup akun (Admin Dept hanya departemennya).
+   */
+  async ringkasanMasaMcu(departemenId?: { in: number[] }) {
+    const acuan = hariIni();
+    const batas1 = tambahBulan(acuan, 1);
+    const batas2 = tambahBulan(acuan, 2);
+    const batas3 = tambahBulan(acuan, 3);
+    const [daftarDept, karyawan] = await Promise.all([
+      this.prisma.departemen.findMany({
+        where: departemenId ? { id: departemenId } : { aktif: true },
+        select: { id: true, namaDepartemen: true },
+        orderBy: { namaDepartemen: 'asc' },
+      }),
+      this.prisma.karyawan.findMany({
+        where: { statusKerja: StatusKerja.AKTIF, ...(departemenId ? { departemenId } : {}) },
+        select: { departemenId: true, tanggalMcuExpired: true },
+      }),
+    ]);
+
+    const baris = new Map(
+      daftarDept.map((item) => [
+        item.id,
+        {
+          departemenId: item.id,
+          namaDepartemen: item.namaDepartemen,
+          total: 0,
+          expired: 0,
+          merah: 0,
+          kuning: 0,
+          biru: 0,
+          aman: 0,
+          kosong: 0,
+        },
+      ]),
+    );
+
+    for (const item of karyawan) {
+      const r = baris.get(item.departemenId);
+      if (!r) continue;
+      r.total += 1;
+      const exp = item.tanggalMcuExpired;
+      if (!exp) r.kosong += 1;
+      else if (exp < acuan) r.expired += 1;
+      else if (exp <= batas1) r.merah += 1;
+      else if (exp <= batas2) r.kuning += 1;
+      else if (exp <= batas3) r.biru += 1;
+      else r.aman += 1;
+    }
+
+    return [...baris.values()];
   }
 
   async detailKaryawan(id: number) {
