@@ -30,6 +30,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihBerkas,
   PilihCari,
   NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
@@ -379,22 +380,10 @@ export default function InduksiUlangPage() {
 
   const inputUnggah = (label: string) => (
     <Field label={label} lebar>
-      <input
-        className={styles.input}
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png,.webp"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void unggahBerkas(file);
-        }}
+      <PilihBerkas
+        onPilih={([file]) => void unggahBerkas(file)}
+        status={mengunggah ? 'mengunggah' : inputBerkas ? 'terupload' : null}
       />
-      {mengunggah ? (
-        <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
-      ) : inputBerkas ? (
-        <span style={{ fontSize: 11, color: '#0b7a4b' }}>
-          <UploadCloud size={11} /> Terupload
-        </span>
-      ) : null}
     </Field>
   );
 

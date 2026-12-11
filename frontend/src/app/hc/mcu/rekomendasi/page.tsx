@@ -16,7 +16,6 @@ import {
   Send,
   Stethoscope,
   Trash2,
-  UploadCloud,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -27,6 +26,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihBerkas,
   NamaRiwayat,
   UmurAntrean,
 } from '@/components/mcu/mcu-ui';
@@ -1187,56 +1187,31 @@ function RekomendasiAdminPage() {
               }
               lebar
             >
-              <input
-                className={styles.input}
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-
-                  if (file) {
-                    void unggahDokumen('rekomendasi', file);
-                  }
-                }}
+              <PilihBerkas
+                onPilih={([file]) => void unggahDokumen('rekomendasi', file)}
+                status={mengunggah === 'rekomendasi' ? 'mengunggah' : filePdfRekomendasi ? 'terupload' : null}
+                sudahAda={rekomEdit?.filePdfRekomendasi ? 'PDF lama tersimpan - pilih file untuk mengganti' : null}
               />
-              {mengunggah === 'rekomendasi' ? (
-                <span style={{ fontSize: 11, color: '#4a5768' }}>
-                  Mengupload...
-                </span>
-              ) : filePdfRekomendasi ? (
-                <span style={{ fontSize: 11, color: '#0b7a4b' }}>
-                  <UploadCloud size={11} /> Terupload
-                </span>
-              ) : null}
             </Field>
 
             <Field label="PDF Rekomendasi Tambahan (opsional, boleh lebih dari satu)" lebar>
-              <input
-                className={styles.input}
-                type="file"
+              <PilihBerkas
                 multiple
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                onChange={(event) => {
-                  const daftar = Array.from(event.target.files ?? []);
-                  event.target.value = '';
-                  if (daftar.length) {
-                    void unggahTambahan(daftar);
-                  }
-                }}
+                onPilih={(daftar) => void unggahTambahan(daftar)}
+                status={mengunggah === 'tambahan' ? 'mengunggah' : null}
+                petunjuk={
+                  pdfTambahan.length
+                    ? `${pdfTambahan.length} PDF tambahan - klik untuk menambah lagi`
+                    : 'PDF, JPG, atau PNG - boleh pilih beberapa sekaligus'
+                }
               />
-              {mengunggah === 'tambahan' ? (
-                <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
-              ) : null}
               {pdfTambahan.length ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+                <div className={styles.berkasDaftar}>
                   {pdfTambahan.map((berkas, index) => (
-                    <div
-                      key={berkas.path}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}
-                    >
-                      <FileText size={13} />
-                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        PDF {index + 2}: {berkas.nama}
+                    <div key={berkas.path} className={styles.berkasItem}>
+                      <FileText size={14} color="#2c3a4b" />
+                      <span>
+                        <b>PDF {index + 2}</b> · {berkas.nama}
                       </span>
                       <button
                         type="button"
@@ -1268,24 +1243,11 @@ function RekomendasiAdminPage() {
                           : `${judul} (opsional)`
                       }
                     >
-                      <input
-                        className={styles.input}
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png,.webp"
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) {
-                            void unggahDokumen(jenis, file);
-                          }
-                        }}
+                      <PilihBerkas
+                        onPilih={([file]) => void unggahDokumen(jenis, file)}
+                        status={mengunggah === jenis ? 'mengunggah' : terisi ? 'terupload' : null}
+                        sudahAda={sudahAda ? 'Sudah ada - pilih file untuk mengganti' : null}
                       />
-                      {mengunggah === jenis ? (
-                        <span style={{ fontSize: 11, color: '#4a5768' }}>Mengupload...</span>
-                      ) : terisi ? (
-                        <span style={{ fontSize: 11, color: '#0b7a4b' }}>
-                          <UploadCloud size={11} /> Terupload
-                        </span>
-                      ) : null}
                     </Field>
                   );
                 })
@@ -1336,27 +1298,11 @@ function RekomendasiAdminPage() {
 
             {status === 'FOLLOW_UP' ? (
               <Field label={rekomEdit ? 'Surat Rujukan FU (kosongkan bila tidak diganti)' : 'Surat Rujukan FU dari Dokter (wajib)'} lebar>
-                <input
-                  className={styles.input}
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-
-                    if (file) {
-                      void unggahDokumen('surat-rujukan', file);
-                    }
-                  }}
+                <PilihBerkas
+                  onPilih={([file]) => void unggahDokumen('surat-rujukan', file)}
+                  status={mengunggah === 'surat-rujukan' ? 'mengunggah' : suratRujukanFu ? 'terupload' : null}
+                  sudahAda={rekomEdit?.suratRujukanFu ? 'Surat rujukan lama tersimpan - pilih file untuk mengganti' : null}
                 />
-                {mengunggah === 'surat-rujukan' ? (
-                  <span style={{ fontSize: 11, color: '#4a5768' }}>
-                    Mengupload...
-                  </span>
-                ) : suratRujukanFu ? (
-                  <span style={{ fontSize: 11, color: '#0b7a4b' }}>
-                    <UploadCloud size={11} /> Surat rujukan terupload
-                  </span>
-                ) : null}
               </Field>
             ) : null}
           </div>

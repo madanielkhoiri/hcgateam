@@ -18,6 +18,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihBerkas,
   KodeMcu,
   NamaRiwayat,
   UmurAntrean,
@@ -691,13 +692,10 @@ function HasilAdminPage() {
           }
         >
           <Field label="Berkas Hasil MCU (PDF/JPG/PNG, maks 15 MB)" lebar>
-            <input
-              className={styles.input}
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp"
-              onChange={async (event) => {
-                const file = event.target.files?.[0] ?? null;
-                if (file && file.type.startsWith('image/')) {
+            <PilihBerkas
+              petunjuk="PDF, JPG, atau PNG - maks 15 MB"
+              onPilih={async ([file]) => {
+                if (file.type.startsWith('image/')) {
                   setBerkas(await compressImage(file).catch(() => file));
                   return;
                 }

@@ -28,6 +28,7 @@ import {
   Memuat,
   Panel,
   Pesan,
+  PilihBerkas,
   NamaRiwayat,
 } from '@/components/mcu/mcu-ui';
 import {
@@ -873,13 +874,9 @@ export default function FollowUpPage() {
           }
         >
           <Field label="Berkas Hasil Follow Up" lebar>
-            <input
-              className={styles.input}
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp"
-              onChange={async (event) => {
-                const file = event.target.files?.[0] ?? null;
-                if (file && file.type.startsWith('image/')) {
+            <PilihBerkas
+              onPilih={async ([file]) => {
+                if (file.type.startsWith('image/')) {
                   setBerkas(await compressImage(file).catch(() => file));
                   return;
                 }

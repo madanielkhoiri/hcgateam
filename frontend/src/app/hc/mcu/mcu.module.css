@@ -1377,3 +1377,147 @@
 .table .rowAksi {
   flex-wrap: nowrap;
 }
+
+/* ---------- Pilih berkas (pengganti tampilan "Choose File") ---------- */
+.berkasPilih {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  background: #f4f6f9;
+  border: 1.5px dashed #a9b6c4;
+  border-radius: 11px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+.berkasPilih:hover,
+.berkasPilih:focus-visible {
+  border-color: #2c3a4b;
+  background: #eef2f6;
+  box-shadow: 0 0 0 3px rgba(44, 58, 75, 0.12);
+}
+
+.berkasDiseret {
+  border-color: #2563eb;
+  background: #eaf1ff;
+}
+
+.berkasTerisi {
+  border-style: solid;
+  border-color: #9fd3b8;
+  background: #f1faf5;
+}
+
+.berkasMati {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.berkasIkon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  color: #2c3a4b;
+  background: #ffffff;
+  border: 1px solid #d3dbe4;
+  border-radius: 10px;
+}
+
+.berkasTerisi .berkasIkon {
+  color: #0b7a4b;
+  border-color: #b9e2cc;
+}
+
+.berkasTeks {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.berkasTeks strong {
+  overflow: hidden;
+  color: #1d2734;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.berkasTeks small {
+  color: #5b6878;
+  font-size: 11px;
+}
+
+.berkasTombol,
+.berkasBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.berkasTombol {
+  color: #ffffff;
+  background: #2c3a4b;
+}
+
+.berkasBadge {
+  color: #0b7a4b;
+  background: #dcf3e6;
+}
+
+.berkasPutar {
+  animation: berkasPutar 0.9s linear infinite;
+}
+
+@keyframes berkasPutar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Daftar file tambahan di bawah kotak pilih berkas */
+.berkasDaftar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.berkasItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  font-size: 12px;
+  background: #ffffff;
+  border: 1px solid #d3dbe4;
+  border-radius: 9px;
+}
+
+.berkasItem span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .berkasTombol {
+    display: none;
+  }
+}

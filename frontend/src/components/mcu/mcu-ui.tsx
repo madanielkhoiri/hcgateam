@@ -6,7 +6,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { AlertCircle, CheckCircle2, ChevronDown, Info, Inbox, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, FileText, Info, Inbox, Loader2, Search, UploadCloud, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import styles from '@/app/hc/mcu/mcu.module.css';
 import { labelStatus, nadaStatus } from '@/lib/mcu-api';
@@ -259,6 +259,124 @@ export function Field({
     <div className={`${styles.field} ${lebar ? styles.lebar : ''}`}>
       <label>{label}</label>
       {children}
+    </div>
+  );
+}
+
+// ==================================================
+// PILIH BERKAS
+// Pengganti tampilan bawaan <input type="file"> ("Choose File"): kotak
+// klik / seret-lepas file, menampilkan nama file & status upload.
+// ==================================================
+
+export function PilihBerkas({
+  onPilih,
+  multiple,
+  accept = '.pdf,.jpg,.jpeg,.png,.webp',
+  petunjuk = 'PDF, JPG, atau PNG',
+  status,
+  namaFile,
+  sudahAda,
+  disabled,
+}: {
+  onPilih: (files: File[]) => void;
+  multiple?: boolean;
+  accept?: string;
+  petunjuk?: string;
+  /** Status upload dari pemanggil (upload langsung ke server). */
+  status?: 'mengunggah' | 'terupload' | null;
+  /** Nama file yang dipilih (bila pemanggil menyimpannya sendiri). */
+  namaFile?: string | null;
+  /** Teks bila berkas lama sudah tersimpan, mis. "Sudah ada - pilih file untuk mengganti". */
+  sudahAda?: string | null;
+  disabled?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [namaTerpilih, setNamaTerpilih] = useState<string | null>(null);
+  const [diseret, setDiseret] = useState(false);
+  // Upload langsung (status dikirim pemanggil): nama hanya tampil selama
+  // mengupload / sudah terupload, supaya form yang direset ikut kosong.
+  const nama = namaFile ?? (status === undefined || status ? namaTerpilih : null);
+
+  function terima(daftar: FileList | null) {
+    const files = Array.from(daftar ?? []);
+    if (!files.length) return;
+    setNamaTerpilih(files.length > 1 ? `${files.length} file dipilih` : files[0].name);
+    onPilih(multiple ? files : [files[0]]);
+  }
+
+  const terisi = Boolean(nama) || status === 'terupload';
+
+  return (
+    <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      className={`${styles.berkasPilih} ${terisi ? styles.berkasTerisi : ''} ${diseret ? styles.berkasDiseret : ''} ${disabled ? styles.berkasMati : ''}`}
+      onClick={() => !disabled && ref.current?.click()}
+      onKeyDown={(event) => {
+        if (!disabled && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          ref.current?.click();
+        }
+      }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!disabled) setDiseret(true);
+      }}
+      onDragLeave={() => setDiseret(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDiseret(false);
+        if (!disabled) terima(event.dataTransfer.files);
+      }}
+    >
+      <span className={styles.berkasIkon}>
+        {status === 'mengunggah' ? (
+          <Loader2 size={18} className={styles.berkasPutar} />
+        ) : terisi ? (
+          <FileText size={18} />
+        ) : (
+          <UploadCloud size={18} />
+        )}
+      </span>
+      <span className={styles.berkasTeks}>
+        <strong>
+          {status === 'mengunggah'
+            ? 'Mengupload...'
+            : nama
+              ? nama
+              : multiple
+                ? 'Klik atau seret file ke sini (boleh beberapa)'
+                : 'Klik atau seret file ke sini'}
+        </strong>
+        <small>
+          {status === 'terupload' && nama
+            ? 'Terupload - klik untuk mengganti'
+            : nama
+              ? 'Klik untuk mengganti'
+              : sudahAda || petunjuk}
+        </small>
+      </span>
+      {status === 'terupload' ? (
+        <span className={styles.berkasBadge}>
+          <CheckCircle2 size={12} /> Terupload
+        </span>
+      ) : (
+        <span className={styles.berkasTombol}>{nama ? 'Ganti' : 'Pilih File'}</span>
+      )}
+      <input
+        ref={ref}
+        type="file"
+        hidden
+        multiple={multiple}
+        accept={accept}
+        disabled={disabled}
+        onChange={(event) => {
+          terima(event.target.files);
+          event.target.value = '';
+        }}
+      />
     </div>
   );
 }
