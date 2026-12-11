@@ -5,10 +5,8 @@
 // hari tanpa perlu diklik. Referensi: Bagian 4.1, 4.2, 4.7
 // alur-workflow-mcu-periodik-v3.md.
 //
-// Retensi dokumen (hapus fisik file 6 bulan) SENGAJA TIDAK dijadwalkan
-// otomatis di sini karena aksinya menghapus permanen berkas medis —
-// tetap dipicu manual oleh HC dari halaman Retensi sampai ada konfirmasi
-// eksplisit bahwa itu juga boleh berjalan sendiri.
+// Retensi dokumen (hapus fisik file 6 bulan) sudah DIHAPUS: file hasil
+// MCU, Follow Up & rekomendasi disimpan permanen untuk Riwayat MCU.
 // ==================================================
 
 import { Injectable, Logger } from '@nestjs/common';

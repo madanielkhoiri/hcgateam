@@ -413,16 +413,6 @@ export type LogNotifikasi = {
   penerima: { id: number; name: string; email: string | null } | null;
 };
 
-export type DokumenRetensi = {
-  id: number;
-  jenis: string;
-  namaFileAsli: string | null;
-  tanggalUpload: string;
-  retensiHapusAt: string;
-  sisaHari: number;
-  karyawan: { id: number; nik: string; nama: string };
-};
-
 // ==================================================
 // KLIEN HTTP
 // ==================================================

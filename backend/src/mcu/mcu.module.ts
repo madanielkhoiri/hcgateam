@@ -27,8 +27,6 @@ import { McuNotifikasiController } from './notifikasi/mcu-notifikasi.controller'
 import { McuNotifikasiService } from './notifikasi/mcu-notifikasi.service';
 import { McuRekomendasiController } from './rekomendasi/mcu-rekomendasi.controller';
 import { McuRekomendasiService } from './rekomendasi/mcu-rekomendasi.service';
-import { McuRetensiController } from './retensi/mcu-retensi.controller';
-import { McuRetensiService } from './retensi/mcu-retensi.service';
 import { McuSuratController } from './surat/mcu-surat.controller';
 import { McuSuratKlinikController } from './surat/mcu-surat-klinik.controller';
 import { McuSuratService } from './surat/mcu-surat.service';
@@ -52,7 +50,6 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuRekomendasiController,
     McuFollowUpController,
     McuInduksiController,
-    McuRetensiController,
     McuNotifikasiController,
     McuRiwayatController,
   ],
@@ -70,7 +67,6 @@ import { WebPushModule } from '../web-push/web-push.module';
     McuRekomendasiService,
     McuFollowUpService,
     McuInduksiService,
-    McuRetensiService,
     McuSchedulerService,
     McuLogAksesService,
     McuRiwayatService,

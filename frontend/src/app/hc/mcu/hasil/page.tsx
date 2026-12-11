@@ -570,7 +570,6 @@ function HasilAdminPage() {
                   <th>Diunggah oleh</th>
                   <th>Status Review</th>
                   <th>Rekomendasi</th>
-                  <th>Retensi File</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -635,15 +634,6 @@ function HasilAdminPage() {
                       </td>
 
                       <td>
-                        {tanggalPendek(item.retensiHapusAt)}
-                        {item.fileDihapusAt ? (
-                          <div style={{ marginTop: 4 }}>
-                            <Pil warna="merah">File dihapus</Pil>
-                          </div>
-                        ) : null}
-                      </td>
-
-                      <td>
                         <div className={styles.rowAksi}>
                         {bolehBukaFile && !item.fileDihapusAt ? (
                           <button
@@ -657,7 +647,7 @@ function HasilAdminPage() {
                           </button>
                         ) : (
                           <span className={styles.redup} style={{ fontSize: 12 }}>
-                            {item.fileDihapusAt ? 'Retensi habis' : 'Terbatas'}
+                            {item.fileDihapusAt ? 'File dihapus' : 'Terbatas'}
                           </span>
                         )}
 
@@ -756,7 +746,7 @@ function HasilAdminPage() {
           <div style={{ marginTop: 12 }}>
             <Pesan jenis="info">
               File ini berisi data medis mentah dan hanya dapat diakses akun HC
-              dan Dokter. Retensi otomatis 6 bulan sejak tanggal upload.
+              dan Dokter. File disimpan permanen untuk Riwayat MCU karyawan.
             </Pesan>
           </div>
         </Dialog>

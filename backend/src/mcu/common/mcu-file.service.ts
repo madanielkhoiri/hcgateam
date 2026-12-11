@@ -102,7 +102,7 @@ export class McuFileService {
     return absolut;
   }
 
-  /** Hapus fisik file; dipakai job retensi 6 bulan. */
+  /** Hapus fisik file (dokumen diganti / dihapus). */
   hapus(pathRelatif: string | null | undefined): boolean {
     if (!pathRelatif) {
       return false;
