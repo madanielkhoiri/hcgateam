@@ -143,7 +143,11 @@ export class McuDashboardController {
     @Aktor() aktor: AktorMcu,
     @Param('karyawanId', ParseIntPipe) karyawanId: number,
   ) {
-    this.wajibAdminDashboard(aktor);
+    // History per karyawan: menu untuk HC (selain Admin Utama); durasi lintas
+    // karyawan tetap khusus Admin.
+    if (!ROLE_DASHBOARD.includes(aktor.role) && !this.akses.punyaPeran(aktor, UserRole.HC)) {
+      throw new ForbiddenException('History MCU hanya dapat diakses oleh Admin Utama dan HC');
+    }
     return this.service.historyKaryawan(
       karyawanId,
       true,

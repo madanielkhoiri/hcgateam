@@ -362,7 +362,7 @@ export default function RiwayatKaryawanPage() {
             {rekom.penyakit ? <div>Penyakit: {rekom.penyakit}</div> : null}
             {rekom.catatanMedisTerbatas ? (
               <div style={{ marginTop: 4, whiteSpace: 'pre-line' }}>
-                <strong>Rekomendasi Dokter ({rekom.dokter.name}):</strong> {rekom.catatanMedisTerbatas}
+                <strong>Rekomendasi Dokter:</strong> {rekom.catatanMedisTerbatas}
               </div>
             ) : null}
           </>
