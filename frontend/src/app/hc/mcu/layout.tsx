@@ -7,7 +7,6 @@
 
 import {
   Activity,
-  Archive,
   Bell,
   CalendarDays,
   ClipboardCheck,
@@ -86,7 +85,6 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
   { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
-  { label: 'Retensi', href: '/hc/mcu/retensi', initial: 'RT', icon: <Archive size={18} />, peran: ['HC'] },
   { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
   { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'], group: 'Master Data' },
 ];
