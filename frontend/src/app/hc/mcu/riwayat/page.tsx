@@ -8,12 +8,19 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, FileText, FolderOpen } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, FileText, Files, FolderOpen, ListChecks } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BadgeStatus, KodeMcu, Kosong, Memuat, Panel, Pesan, PilihCari } from '@/components/mcu/mcu-ui';
 import {
-  formatTanggal,
-  formatWaktu,
+  BadgeStatus,
+  KodeMcu,
+  Kosong,
+  Memuat,
+  Pesan,
+  PilihCari,
+  tanggalPendek,
+  waktuPendek,
+} from '@/components/mcu/mcu-ui';
+import {
   labelStatus,
   mcuApi,
   namaPengunggah,
@@ -24,6 +31,10 @@ import {
 } from '@/lib/mcu-api';
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
+
+// Tanggal di halaman ini memakai format pendek desain MCU ("21 Okt 2026").
+const formatTanggal = (nilai: string | null | undefined) => tanggalPendek(nilai);
+const formatWaktu = (nilai: string | null | undefined) => waktuPendek(nilai);
 
 type InduksiRiwayat = {
   id: number;
@@ -165,11 +176,12 @@ function inisial(nama: string) {
     .join('');
 }
 
-const WARNA_BULAT: Record<Keadaan, { background: string; color: string }> = {
-  selesai: { background: '#0f8f5f', color: '#ffffff' },
-  jalan: { background: '#b45309', color: '#ffffff' },
-  belum: { background: '#cdd6e0', color: '#3b4858' },
-  gagal: { background: '#b42318', color: '#ffffff' },
+/** Lingkaran timeline: hijau selesai, kuning sedang berjalan, abu belum, merah gagal. */
+const WARNA_BULAT: Record<Keadaan, { borderColor: string }> = {
+  selesai: { borderColor: '#0f8f5f' },
+  jalan: { borderColor: '#e3b008' },
+  belum: { borderColor: '#cdd6e0' },
+  gagal: { borderColor: '#dc2f26' },
 };
 
 export default function RiwayatKaryawanPage() {
@@ -513,9 +525,7 @@ export default function RiwayatKaryawanPage() {
       {langkah.map((item, index) => (
         <li key={item.kunci} className={styles.rwLangkah}>
           <div className={styles.rwJalur}>
-            <span className={styles.rwBulat} style={WARNA_BULAT[item.keadaan]}>
-              {index + 1}
-            </span>
+            <span className={styles.rwBulat} style={WARNA_BULAT[item.keadaan]} aria-label={`Tahap ${index + 1}`} />
             {index < langkah.length - 1 ? <span className={styles.rwGaris} /> : null}
           </div>
           <div className={styles.rwIsi}>
@@ -551,8 +561,8 @@ export default function RiwayatKaryawanPage() {
             <FolderOpen size={26} />
           </span>
           <div>
-            <h1>Riwayat MCU Karyawan</h1>
-            <p>Seluruh siklus MCU satu karyawan: jadwal, hasil, rekomendasi Dokter, Follow Up, sampai induksi ulang.</p>
+            <h1>Riwayat Karyawan</h1>
+            <p>Perjalanan MCU satu karyawan dari jadwal sampai induksi ulang.</p>
           </div>
         </div>
         <div style={{ width: 'min(380px, 100%)' }}>
@@ -668,11 +678,20 @@ export default function RiwayatKaryawanPage() {
 
             <aside className={styles.rwSamping}>
               <section className={styles.panel}>
-                <h3 className={styles.rwJudulKecil}>Yang perlu dilakukan</h3>
+                <div className={styles.panelHead}>
+                  <div>
+                    <h2>
+                      <ListChecks size={16} /> Yang perlu dilakukan
+                    </h2>
+                  </div>
+                </div>
                 {todo.length ? (
                   todo.map((teks) => (
                     <div key={teks} className={styles.rwTodo}>
-                      {teks}
+                      <span className={styles.tugasAngka} style={{ background: '#fdf3d0', color: '#7a5b00' }}>
+                        !
+                      </span>
+                      <span>{teks}</span>
                     </div>
                   ))
                 ) : (
@@ -680,16 +699,32 @@ export default function RiwayatKaryawanPage() {
                 )}
               </section>
               <section className={styles.panel}>
-                <h3 className={styles.rwJudulKecil}>Semua dokumen</h3>
+                <div className={styles.panelHead}>
+                  <div>
+                    <h2>
+                      <Files size={16} /> Dokumen
+                    </h2>
+                  </div>
+                  <small className={styles.redup}>{semuaBerkas.length} berkas</small>
+                </div>
                 {semuaBerkas.length ? (
                   <ul className={styles.rwDokumen}>
                     {semuaBerkas.map((item) => (
                       <li key={item.path}>
-                        <button type="button" onClick={() => void buka(item.path, item.judul)}>
-                          <FileText size={14} />
-                          <span>{item.label}</span>
+                        <span className={styles.rwPdf}>PDF</span>
+                        <span className={styles.rwDokInfo}>
+                          <b>{item.label}</b>
+                          <small>{formatTanggal(item.tanggal)}</small>
+                        </span>
+                        <button
+                          type="button"
+                          className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
+                          onClick={() => void buka(item.path, item.judul)}
+                          title={`Buka ${item.label}`}
+                          aria-label={`Buka ${item.label}`}
+                        >
+                          <Download size={14} />
                         </button>
-                        <span>{formatTanggal(item.tanggal)}</span>
                       </li>
                     ))}
                   </ul>

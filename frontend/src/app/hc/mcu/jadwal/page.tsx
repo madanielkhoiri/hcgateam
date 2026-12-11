@@ -8,10 +8,11 @@
 
 import Link from 'next/link';
 import {
-  ArrowLeft,
+  AlertTriangle,
   CalendarClock,
+  CalendarDays,
+  Check,
   CheckCircle2,
-  FileClock,
   Lock,
   Pencil,
   Plus,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BadgeStatus,
+  ChipFilter,
   Dialog,
   Field,
   Kosong,
@@ -29,7 +30,16 @@ import {
   Pesan,
   PilihCari,
   KodeMcu,
-  NamaRiwayat,
+  KaryawanSel,
+  KartuStat,
+  KotakCari,
+  PaginasiMcu,
+  Pil,
+  TabMcu,
+  TahapStatus,
+  TanggalKalender,
+  tanggalPendek,
+  type WarnaMcu,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -43,7 +53,6 @@ import {
   type Karyawan,
   type Klinik,
 } from '@/lib/mcu-api';
-import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
 import { DatabaseKaryawanMcu } from '@/components/mcu/database-karyawan-mcu';
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
@@ -63,6 +72,15 @@ function rentangDariBulanTahun(bulan: string, tahun: string): { dari?: string; s
   const sampai = `${tahunAngka}-${String(bulanAkhir).padStart(2, '0')}-${String(akhirBulanDate.getUTCDate()).padStart(2, '0')}`;
 
   return { dari, sampai };
+}
+
+/** Status jadwal untuk pil + garis tahapan (Terjadwal → Terkunci → Hasil → Selesai). */
+function statusJadwal(item: JadwalMcu): { teks: string; warna: WarnaMcu; langkah: number } {
+  if (item.statusPendaftaran === 'DIBATALKAN') return { teks: 'Dibatalkan', warna: 'merah', langkah: 0 };
+  if (item.statusPendaftaran === 'SELESAI') return { teks: 'Selesai', warna: 'hijau', langkah: 4 };
+  if (item.hasilMcu) return { teks: 'Hasil masuk', warna: 'navy', langkah: 3 };
+  if (item.statusPendaftaran === 'TERKUNCI' || item.terkunci) return { teks: 'Terkunci', warna: 'kuning', langkah: 2 };
+  return { teks: 'Terjadwal', warna: 'biru', langkah: 1 };
 }
 
 export default function JadwalMcuPage() {
@@ -101,7 +119,10 @@ export default function JadwalMcuPage() {
     draft: number;
     terkunci: number;
     selesai: number;
+    dibatalkan: number;
   } | null>(null);
+  const [tab, setTab] = useState<'perlu' | 'jadwal'>('perlu');
+  const [jumlahPerlu, setJumlahPerlu] = useState<number | null>(null);
   const [halaman, setHalaman] = useState(1);
   const [totalJadwal, setTotalJadwal] = useState(0);
   const [filterBulan, setFilterBulan] = useState('');
@@ -153,9 +174,9 @@ export default function JadwalMcuPage() {
           .ambil<HasilHalaman<JadwalMcu>>(`/jadwal?${p.toString()}`)
           .then((hasil) => hasil.total);
       };
-      void Promise.all([hitung(), hitung('DRAFT'), hitung('TERKUNCI'), hitung('SELESAI')])
-        .then(([total, draft, terkunci, selesai]) =>
-          setRingkasan({ total, draft, terkunci, selesai }),
+      void Promise.all([hitung(), hitung('DRAFT'), hitung('TERKUNCI'), hitung('SELESAI'), hitung('DIBATALKAN')])
+        .then(([total, draft, terkunci, selesai, dibatalkan]) =>
+          setRingkasan({ total, draft, terkunci, selesai, dibatalkan }),
         )
         .catch(() => setRingkasan(null));
 
@@ -389,35 +410,29 @@ export default function JadwalMcuPage() {
       <div className={styles.breadcrumb}>
         <Link href="/hc/mcu">MCU Periodik</Link>
         <span>/</span>
-        <strong>Penjadwalan MCU</strong>
+        <strong>Penjadwalan</strong>
       </div>
 
       <div className={styles.pageHead}>
         <div className={styles.pageTitle}>
           <span className={styles.pageIcon}>
-            <CalendarClock size={26} />
+            <CalendarDays size={26} />
           </span>
 
           <div>
-            <h1>Penjadwalan MCU &amp; Lock H-3 Hari</h1>
-            <p>
-              Admin Dept menentukan tanggal pelaksanaan dan klinik tujuan, lalu
-              submit ke karyawan. Pendaftaran bisa sampai H-1, jadwal otomatis
-              terkunci 3 hari sebelum pelaksanaan dan hanya akun HC yang dapat
-              mengubah setelahnya.
-            </p>
+            <h1>
+              Jadwal MCU
+              {lingkupDepartemen && lingkupDepartemen.length ? (
+                <span className={styles.cakupan}>
+                  Departemen {lingkupDepartemen.map((item) => item.namaDepartemen).join(', ')}
+                </span>
+              ) : null}
+            </h1>
+            <p>Jadwal terkunci otomatis H-3 sebelum pelaksanaan.</p>
           </div>
         </div>
 
         <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-
           {adalahHc ? (
             <button
               type="button"
@@ -443,102 +458,60 @@ export default function JadwalMcuPage() {
         </div>
       </div>
 
-      {lingkupDepartemen && profil ? (
-        lingkupDepartemen.length ? (
-          <Pesan jenis="info">
-            Anda melihat dan menjadwalkan MCU karyawan departemen{' '}
-            <b>{lingkupDepartemen.map((item) => item.namaDepartemen).join(', ')}</b> saja.
-          </Pesan>
-        ) : (
-          <Pesan jenis="error">
-            Akun Admin Dept Anda belum terhubung ke departemen mana pun, jadi belum ada data yang tampil. Minta Admin
-            mengisi kolom Departemen akun Anda di Manajemen Akun (nama harus sama dengan master Departemen MCU).
-          </Pesan>
-        )
+      {lingkupDepartemen && profil && !lingkupDepartemen.length ? (
+        <Pesan jenis="error">
+          Akun Admin Dept Anda belum terhubung ke departemen mana pun, jadi belum ada data yang tampil. Minta Admin
+          mengisi kolom Departemen akun Anda di Manajemen Akun (nama harus sama dengan master Departemen MCU).
+        </Pesan>
       ) : null}
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
-      {ringkasan ? (
-        <div className={styles.statGrid}>
-          <article className={styles.statCard}>
-            <div className={styles.statIcon}>
-              <CalendarClock size={20} />
-            </div>
-            <div>
-              <strong>{ringkasan.total}</strong>
-              <p>Total jadwal</p>
-            </div>
-          </article>
-          <article className={styles.statCard}>
-            <div className={styles.statIcon}>
-              <FileClock size={20} />
-            </div>
-            <div>
-              <strong>{ringkasan.draft}</strong>
-              <p>Terjadwal (belum terkunci)</p>
-            </div>
-          </article>
-          <article className={`${styles.statCard} ${styles.statKuning}`}>
-            <div className={styles.statIcon}>
-              <Lock size={20} />
-            </div>
-            <div>
-              <strong>{ringkasan.terkunci}</strong>
-              <p>Terkunci (H-3)</p>
-            </div>
-          </article>
-          <article className={`${styles.statCard} ${styles.statHijau}`}>
-            <div className={styles.statIcon}>
-              <CheckCircle2 size={20} />
-            </div>
-            <div>
-              <strong>{ringkasan.selesai}</strong>
-              <p>Selesai</p>
-            </div>
-          </article>
-        </div>
-      ) : null}
+      <div className={styles.statGrid}>
+        {bolehJadwalkan ? (
+          <KartuStat
+            ikon={<AlertTriangle />}
+            nilai={jumlahPerlu ?? '-'}
+            label="Perlu dijadwalkan"
+            warna="merah"
+            penting
+          />
+        ) : null}
+        <KartuStat ikon={<CalendarDays />} nilai={ringkasan?.total ?? '-'} label="Total jadwal" warna="navy" />
+        <KartuStat ikon={<CalendarClock />} nilai={ringkasan?.draft ?? '-'} label="Terjadwal (belum terkunci)" warna="biru" />
+        <KartuStat ikon={<Lock />} nilai={ringkasan?.terkunci ?? '-'} label="Terkunci H-3" warna="kuning" />
+        <KartuStat ikon={<CheckCircle2 />} nilai={ringkasan?.selesai ?? '-'} label="Selesai" warna="hijau" />
+      </div>
 
       {bolehJadwalkan ? (
+        <TabMcu
+          tabs={[
+            { kunci: 'perlu', label: 'Perlu Dijadwalkan', jumlah: jumlahPerlu ?? undefined, merah: true },
+            { kunci: 'jadwal', label: 'Daftar Jadwal', jumlah: ringkasan?.total },
+          ]}
+          aktif={tab}
+          onGanti={(kunci) => setTab(kunci as 'perlu' | 'jadwal')}
+        />
+      ) : null}
+
+      {bolehJadwalkan && tab === 'perlu' ? (
         <DatabaseKaryawanMcu
           departemen={departemen}
           pilihDepartemen={!lingkupDepartemen}
           bolehUbahHp={bolehJadwalkan}
           onJadwalkan={jadwalkanKaryawan}
           segarkan={segarkanDatabase}
+          onJumlahPerlu={setJumlahPerlu}
         />
       ) : null}
 
-      <Panel
-        judul="Daftar Jadwal MCU"
-        keterangan={`${totalJadwal} jadwal, ditampilkan ${jadwal.length} per halaman.`}
-      >
+      {!bolehJadwalkan || tab === 'jadwal' ? (
+      <Panel judul={bolehJadwalkan ? undefined : 'Daftar Jadwal MCU'}>
         <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nama, NIK, atau kode MCU..."
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-          />
+          <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nama, NIK, atau kode MCU…" />
 
           <select
             className={styles.select}
-            style={{ maxWidth: 180 }}
-            value={filterStatus}
-            onChange={(event) => setFilterStatus(event.target.value)}
-          >
-            <option value="">Semua Status</option>
-            <option value="DRAFT">Terjadwal</option>
-            <option value="TERKUNCI">Terkunci</option>
-            <option value="SELESAI">Selesai</option>
-            <option value="DIBATALKAN">Dibatalkan</option>
-          </select>
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 200 }}
             value={filterDept}
             onChange={(event) => setFilterDept(event.target.value)}
           >
@@ -554,7 +527,6 @@ export default function JadwalMcuPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 160 }}
             value={filterBulan}
             onChange={(event) => setFilterBulan(event.target.value)}
           >
@@ -570,7 +542,6 @@ export default function JadwalMcuPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 130 }}
             value={filterTahun}
             onChange={(event) => setFilterTahun(event.target.value)}
           >
@@ -581,6 +552,18 @@ export default function JadwalMcuPage() {
               </option>
             ))}
           </select>
+
+          <ChipFilter
+            nilai={filterStatus}
+            onGanti={setFilterStatus}
+            opsi={[
+              { nilai: '', label: 'Semua', jumlah: ringkasan?.total },
+              { nilai: 'DRAFT', label: 'Terjadwal', jumlah: ringkasan?.draft, warna: 'biru' },
+              { nilai: 'TERKUNCI', label: 'Terkunci', jumlah: ringkasan?.terkunci, warna: 'kuning' },
+              { nilai: 'SELESAI', label: 'Selesai', jumlah: ringkasan?.selesai, warna: 'hijau' },
+              { nilai: 'DIBATALKAN', label: 'Dibatalkan', jumlah: ringkasan?.dibatalkan, warna: 'merah' },
+            ]}
+          />
         </div>
 
         {memuat ? (
@@ -598,10 +581,9 @@ export default function JadwalMcuPage() {
                   <th>Karyawan</th>
                   <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
-                  <th>Kunci H-3</th>
                   <th>Klinik</th>
                   <th>Status</th>
-                  <th>Surat</th>
+                  <th>Surat Pengantar</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -613,43 +595,47 @@ export default function JadwalMcuPage() {
                     item.statusPendaftaran !== 'DIBATALKAN' &&
                     // Surat sudah dikirim ke klinik: perubahan lewat HC saja.
                     (adalahHc || (bolehJadwalkan && !item.terkunci && !item.suratPengantar));
+                  const status = statusJadwal(item);
 
                   return (
                     <tr key={item.id}>
                       <td>
-                        <div className={styles.tableNama}>
-                          <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
-                          <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
-                        </div>
+                        <KaryawanSel
+                          karyawanId={item.karyawan.id}
+                          nama={item.karyawan.nama}
+                          aktif={lihatRiwayat}
+                          sub={`${item.karyawan.nik} · ${item.departemen.namaDepartemen}`}
+                        />
                       </td>
 
                       <td><KodeMcu kode={item.kodeMcu} /></td>
 
                       <td>
-                        <div className={styles.tableNama}>
-                          <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalMcu)}</span>
-                          <span>{labelStatus(item.jenisMcu)}</span>
-                        </div>
-                      </td>
-
-                      <td>
-                        <div className={styles.tableNama}>
-                          <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalLock)}</span>
-                          <span>{item.terkunci ? 'Sudah terkunci' : `${item.sisaHariLock} hari lagi`}</span>
-                        </div>
-                      </td>
-
-                      <td>{item.klinik?.namaKlinik ?? '-'}</td>
-
-                      <td>
-                        {/* DRAFT = jadwal sah, hanya belum dikunci H-3 (masih bisa diubah). */}
-                        <BadgeStatus
-                          nilai={item.statusPendaftaran}
-                          teks={item.statusPendaftaran === 'DRAFT' ? 'Terjadwal' : undefined}
+                        <TanggalKalender
+                          tanggal={item.tanggalMcu}
+                          sub={
+                            item.statusPendaftaran === 'DRAFT'
+                              ? `Kunci H-3: ${tanggalPendek(item.tanggalLock, true)}`
+                              : item.statusPendaftaran === 'TERKUNCI'
+                                ? 'Sudah terkunci'
+                                : labelStatus(item.jenisMcu)
+                          }
                         />
+                      </td>
+
+                      <td>{item.klinik?.namaKlinik ?? <span className={styles.redup}>-</span>}</td>
+
+                      <td>
+                        <Pil warna={status.warna}>{status.teks}</Pil>
+                        {status.langkah ? (
+                          <>
+                            <br />
+                            <TahapStatus langkah={status.langkah} />
+                          </>
+                        ) : null}
                         {item.statusPendaftaran === 'DIBATALKAN' && item.alasanPerubahanHc ? (
                           <div
-                            style={{ marginTop: 4, maxWidth: 200, marginInline: 'auto', whiteSpace: 'normal', fontSize: 10.5, lineHeight: 1.4, color: '#7a1d16' }}
+                            style={{ marginTop: 4, maxWidth: 200, marginInline: 'auto', whiteSpace: 'normal', fontSize: 11.5, lineHeight: 1.4, color: '#7a1d16' }}
                             title={item.alasanPerubahanHc}
                           >
                             Alasan: {item.alasanPerubahanHc}
@@ -659,13 +645,19 @@ export default function JadwalMcuPage() {
 
                       <td>
                         {item.suratPengantar ? (
-                          <BadgeStatus
-                            nilai={item.suratPengantar.status}
-                            teks={item.suratPengantar.nomorSurat}
-                          />
+                          item.suratPengantar.status === 'TERKIRIM' ? (
+                            <Pil warna="hijau">
+                              <Check size={13} /> Terbit
+                            </Pil>
+                          ) : (
+                            <Pil warna="abu">Draft</Pil>
+                          )
                         ) : (
-                          <span style={{ color: '#4a5768' }}>Belum terbit</span>
+                          <span className={styles.redup}>Belum terbit</span>
                         )}
+                        {item.suratPengantar ? (
+                          <span className={styles.subKecil}>{item.suratPengantar.nomorSurat}</span>
+                        ) : null}
                       </td>
 
                       <td>
@@ -673,11 +665,12 @@ export default function JadwalMcuPage() {
                           {bolehUbah ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                               onClick={() => bukaEdit(item)}
+                              title="Ubah jadwal"
+                              aria-label="Ubah jadwal"
                             >
-                              <Pencil size={12} />
-                              Ubah
+                              <Pencil size={14} />
                             </button>
                           ) : null}
 
@@ -686,14 +679,15 @@ export default function JadwalMcuPage() {
                           item.statusPendaftaran !== 'DIBATALKAN' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                               onClick={() => {
                                 setJadwalDibatalkan(item);
                                 setFormAlasanHc('');
                               }}
+                              title="Batalkan jadwal"
+                              aria-label="Batalkan jadwal"
                             >
-                              <XCircle size={12} />
-                              Batalkan
+                              <XCircle size={14} />
                             </button>
                           ) : null}
 
@@ -728,6 +722,10 @@ export default function JadwalMcuPage() {
                               Hapus Siklus
                             </button>
                           ) : null}
+
+                          {!bolehUbah && !adalahHc && !adalahAdminUtama ? (
+                            <span className={styles.redup}>-</span>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -738,12 +736,15 @@ export default function JadwalMcuPage() {
           </div>
         )}
 
-        <PaginationBar
+        <PaginasiMcu
           halaman={halaman}
-          totalHalaman={hitungTotalHalaman(totalJadwal, UKURAN_HALAMAN)}
+          total={totalJadwal}
+          ukuran={UKURAN_HALAMAN}
+          satuan="jadwal"
           onGanti={setHalaman}
         />
       </Panel>
+      ) : null}
 
       {dialogBuat ? (
         <Dialog

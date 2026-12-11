@@ -9,19 +9,20 @@
 import Link from 'next/link';
 import {
   AlarmClock,
-  ArrowLeft,
-  CalendarCheck,
+  AlertTriangle,
+  CalendarClock,
+  CalendarPlus,
   ClipboardCheck,
-  Download,
-  FileUp,
-  Repeat2,
+  Eye,
+  RefreshCw,
+  Replace,
+  Stethoscope,
   Timer,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BadgeStatus,
   Dialog,
   Field,
   Kosong,
@@ -29,12 +30,19 @@ import {
   Panel,
   Pesan,
   PilihBerkas,
-  NamaRiwayat,
+  ChipFilter,
+  KaryawanSel,
+  KartuStat,
+  KotakCari,
+  PaginasiMcu,
+  Pil,
+  barisWarna,
+  hariSejak,
+  tanggalPendek,
+  type WarnaMcu,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
-  formatWaktu,
-  labelStatus,
   mcuApi,
   unduhBerkas,
   namaPengunggah,
@@ -42,12 +50,43 @@ import {
   type HasilHalaman,
   type Klinik,
 } from '@/lib/mcu-api';
-import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
 import { useMcu } from '../layout';
 import { compressImage } from '@/lib/compress-image';
 import styles from '../mcu.module.css';
 
 const UKURAN_HALAMAN = 20;
+
+/** Status kasus FU untuk pil berwarna. */
+function statusFu(item: FollowUp): { teks: string; warna: WarnaMcu } {
+  switch (item.status) {
+    case 'SELESAI':
+      return { teks: 'Selesai', warna: 'hijau' };
+    case 'TERLAKSANA':
+      return { teks: 'Hasil masuk', warna: 'kuning' };
+    case 'TERLAMBAT_RESCHEDULE':
+      return { teks: 'Terlambat', warna: 'merah' };
+    case 'TERJADWAL':
+      return item.melewatiBatas ? { teks: 'Terlambat', warna: 'merah' } : { teks: 'Terjadwal', warna: 'biru' };
+    default:
+      return item.melewatiBatas ? { teks: 'Terlambat', warna: 'merah' } : { teks: 'Belum diajukan', warna: 'abu' };
+  }
+}
+
+/** Tanggal rentang: tanpa tahun bila tahun berjalan. */
+function tglRentang(nilai: string): string {
+  return tanggalPendek(nilai, nilai.slice(0, 4) === String(new Date().getFullYear()));
+}
+
+/** Persen rentang Dokter yang sudah terpakai (0-100) untuk bar sisa waktu. */
+function persenRentang(item: FollowUp): number {
+  if (!item.batasWaktuFu) return 0;
+  if (item.status === 'SELESAI' || item.melewatiBatas) return 100;
+  const mulai = item.tanggalMulaiFu ? hariSejak(item.tanggalMulaiFu) : 0;
+  const sisa = item.sisaHariBatas ?? 0;
+  const total = mulai + sisa;
+  if (total <= 0) return 100;
+  return Math.min(100, Math.max(4, Math.round((mulai / total) * 100)));
+}
 
 export default function FollowUpPage() {
   const { punyaPeran } = useMcu();
@@ -73,6 +112,14 @@ export default function FollowUpPage() {
   const [halaman, setHalaman] = useState(1);
   const [totalDaftar, setTotalDaftar] = useState(0);
   const [jumlahTerlambat, setJumlahTerlambat] = useState(0);
+  const [jumlah, setJumlah] = useState<{
+    semua: number;
+    menunggu: number;
+    terjadwal: number;
+    terlambat: number;
+    terlaksana: number;
+    selesai: number;
+  } | null>(null);
 
   const [dialogBatas, setDialogBatas] = useState<FollowUp | null>(null);
   const [dialogTanggal, setDialogTanggal] = useState<FollowUp | null>(null);
@@ -103,6 +150,28 @@ export default function FollowUpPage() {
       if (filterBulan) parameter.set('bulan', filterBulan);
       if (filterTahun) parameter.set('tahun', filterTahun);
       if (cari.trim()) parameter.set('cari', cari.trim());
+
+      // Jumlah per status (tombol pilihan & kartu), mengikuti filter lain.
+      const hitung = (statusFuNilai?: string) => {
+        const p = new URLSearchParams(parameter);
+        p.delete('status');
+        if (statusFuNilai) p.set('status', statusFuNilai);
+        p.set('halaman', '1');
+        p.set('ukuranHalaman', '1');
+        return mcuApi.ambil<HasilHalaman<FollowUp>>(`/follow-up?${p.toString()}`).then((h) => h.total);
+      };
+      void Promise.all([
+        hitung(),
+        hitung('MENUNGGU_TANGGAL'),
+        hitung('TERJADWAL'),
+        hitung('TERLAMBAT_RESCHEDULE'),
+        hitung('TERLAKSANA'),
+        hitung('SELESAI'),
+      ])
+        .then(([semua, menunggu, terjadwal, terlambat, terlaksana, selesai]) =>
+          setJumlah({ semua, menunggu, terjadwal, terlambat, terlaksana, selesai }),
+        )
+        .catch(() => setJumlah(null));
 
       // "Jumlah terlambat" dihitung terpisah (tanpa halaman) supaya tetap
       // benar untuk SELURUH data, bukan cuma yang sedang ditampilkan.
@@ -315,30 +384,16 @@ export default function FollowUpPage() {
       <div className={styles.pageHead}>
         <div className={styles.pageTitle}>
           <span className={styles.pageIcon}>
-            <Repeat2 size={26} />
+            <RefreshCw size={26} />
           </span>
 
           <div>
-            <h1>Follow Up (FU)</h1>
-            <p>
-              Dokter menentukan rentang tanggal Follow Up saat rekomendasi.
-              Admin Dept mengajukan tanggal &amp; klinik FU di dalam rentang itu,
-              klinik dikabari lewat WA lalu mengupload hasilnya untuk direview
-              ulang Dokter. Bila rentang terlewat, HC me-reminder Admin Dept
-              sampai FIT tercapai.
-            </p>
+            <h1>Follow Up</h1>
+            <p>Ajukan jadwal &amp; klinik FU di dalam rentang tanggal dari Dokter.</p>
           </div>
         </div>
 
         <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-
           {adalahHc ? (
             <button
               type="button"
@@ -356,38 +411,19 @@ export default function FollowUpPage() {
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
-      <Panel
-        judul="Daftar Kasus Follow Up"
-        keterangan={`${totalDaftar} kasus, ditampilkan ${daftar.length} per halaman, ${jumlahTerlambat} melewati batas waktu.`}
-      >
+      <div className={styles.statGrid}>
+        <KartuStat ikon={<CalendarClock />} nilai={jumlah?.menunggu ?? '-'} label="Belum diajukan" warna="biru" />
+        <KartuStat ikon={<RefreshCw />} nilai={jumlah?.terjadwal ?? '-'} label="Terjadwal" warna="kuning" />
+        <KartuStat ikon={<AlertTriangle />} nilai={jumlahTerlambat} label="Terlambat" warna="merah" penting />
+        <KartuStat ikon={<ClipboardCheck />} nilai={jumlah?.terlaksana ?? '-'} label="Hasil masuk" warna="hijau" />
+      </div>
+
+      <Panel>
         <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nama atau NIK karyawan..."
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-          />
+          <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nama atau NIK…" />
 
           <select
             className={styles.select}
-            style={{ maxWidth: 230 }}
-            value={filterStatus}
-            onChange={(event) => setFilterStatus(event.target.value)}
-          >
-            <option value="">Semua Status</option>
-            <option value="MENUNGGU_TANGGAL">Menunggu Tanggal</option>
-            <option value="TERJADWAL">Terjadwal</option>
-            <option value="TERLAKSANA">Menunggu Review Dokter</option>
-            <option value="TERLAMBAT_RESCHEDULE">
-              Terlambat - Jadwal Ulang
-            </option>
-            <option value="SELESAI">Selesai</option>
-          </select>
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 160 }}
             value={filterBulan}
             onChange={(event) => setFilterBulan(event.target.value)}
           >
@@ -403,7 +439,6 @@ export default function FollowUpPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 130 }}
             value={filterTahun}
             onChange={(event) => setFilterTahun(event.target.value)}
           >
@@ -414,6 +449,19 @@ export default function FollowUpPage() {
               </option>
             ))}
           </select>
+
+          <ChipFilter
+            nilai={filterStatus}
+            onGanti={setFilterStatus}
+            opsi={[
+              { nilai: '', label: 'Semua', jumlah: jumlah?.semua },
+              { nilai: 'MENUNGGU_TANGGAL', label: 'Belum diajukan', jumlah: jumlah?.menunggu, warna: 'abu' },
+              { nilai: 'TERJADWAL', label: 'Terjadwal', jumlah: jumlah?.terjadwal, warna: 'biru' },
+              { nilai: 'TERLAMBAT_RESCHEDULE', label: 'Terlambat', jumlah: jumlah?.terlambat, warna: 'merah' },
+              { nilai: 'TERLAKSANA', label: 'Hasil masuk', jumlah: jumlah?.terlaksana, warna: 'kuning' },
+              { nilai: 'SELESAI', label: 'Selesai', jumlah: jumlah?.selesai, warna: 'hijau' },
+            ]}
+          />
         </div>
 
         {memuat ? (
@@ -430,9 +478,9 @@ export default function FollowUpPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Siklus</th>
-                  <th>Biaya</th>
                   <th>Rentang dari Dokter</th>
                   <th>Jadwal FU</th>
+                  <th>Biaya</th>
                   <th>Status</th>
                   <th>Reminder</th>
                   <th>Hasil FU</th>
@@ -444,94 +492,93 @@ export default function FollowUpPage() {
                 {daftar.map((item) => {
                   const hasilTerakhir =
                     item.hasilFollowUp[0] ?? null;
+                  const status = statusFu(item);
+                  const persen = persenRentang(item);
+                  const terlambat = item.melewatiBatas && item.status !== 'SELESAI' && item.status !== 'TERLAKSANA';
 
                   return (
-                    <tr key={item.id}>
+                    <tr key={item.id} {...barisWarna(terlambat ? 'merah' : null)}>
                       <td>
-                        <div className={styles.tableNama}>
-                          <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
-                          <span>
-                            {item.karyawan.departemen.namaDepartemen}
-                          </span>
-                        </div>
+                        <KaryawanSel
+                          karyawanId={item.karyawan.id}
+                          nama={item.karyawan.nama}
+                          aktif={lihatRiwayat}
+                          sub={`${item.karyawan.nik} · ${item.karyawan.departemen.namaDepartemen}`}
+                        />
                       </td>
 
-                      <td>Ke-{item.siklusKe}</td>
-                      <td>
-                        {item.posBiaya === 'DITANGGUNG_HCGA' ? (
-                          <BadgeStatus nilai="SELESAI" teks="Ditanggung Perusahaan" />
-                        ) : (
-                          <BadgeStatus nilai="netral" teks="Mandiri" />
-                        )}
-                      </td>
+                      <td><Pil warna="ungu">FU ke-{item.siklusKe}</Pil></td>
 
                       <td>
                         {item.batasWaktuFu ? (
-                          <>
-                            {item.tanggalMulaiFu ? `${formatTanggal(item.tanggalMulaiFu)} s/d ` : 's/d '}
-                            {formatTanggal(item.batasWaktuFu)}
-                            {item.tanggalMulaiFu ? (
-                              <div style={{ fontSize: 10.5, color: '#4a5768' }}>
-                                {Math.round(
-                                  (new Date(item.batasWaktuFu).getTime() - new Date(item.tanggalMulaiFu).getTime()) /
-                                    86_400_000,
-                                ) + 1}{' '}
-                                hari
-                              </div>
-                            ) : null}
-                            <div
-                              style={{
-                                marginTop: 4,
-                                fontSize: 10.5,
-                                color: item.melewatiBatas
-                                  ? '#b62b22'
-                                  : '#4a5768',
-                              }}
-                            >
-                              {item.melewatiBatas
-                                ? `Lewat ${Math.abs(item.sisaHariBatas ?? 0)} hari`
-                                : `${item.sisaHariBatas} hari lagi`}
-                            </div>
-                          </>
+                          <span className={styles.rentang}>
+                            <b>
+                              {item.tanggalMulaiFu ? `${tglRentang(item.tanggalMulaiFu)} – ` : 's/d '}
+                              {tglRentang(item.batasWaktuFu)}
+                            </b>
+                            <span>
+                              <i
+                                style={{
+                                  width: `${persen}%`,
+                                  background:
+                                    item.status === 'SELESAI' || item.status === 'TERLAKSANA'
+                                      ? '#0f8f5f'
+                                      : terlambat
+                                        ? '#dc2f26'
+                                        : persen > 60
+                                          ? '#e3b008'
+                                          : '#2f6fe4',
+                                }}
+                              />
+                            </span>
+                            <small className={styles.subKecil} style={terlambat ? { color: '#a8231b' } : undefined}>
+                              {item.status === 'SELESAI'
+                                ? 'Selesai'
+                                : item.status === 'TERLAKSANA'
+                                  ? 'Hasil sudah masuk'
+                                  : item.melewatiBatas
+                                  ? `Lewat ${Math.abs(item.sisaHariBatas ?? 0)} hari`
+                                  : `${item.sisaHariBatas} hari lagi`}
+                            </small>
+                          </span>
                         ) : (
-                          <BadgeStatus
-                            nilai="MENUNGGU"
-                            teks="Belum ditetapkan"
-                          />
+                          <Pil warna="abu">Belum ditetapkan</Pil>
                         )}
                       </td>
 
                       <td>
                         {item.tanggalPilihanKaryawan ? (
-                          <div className={styles.tableNama}>
-                            <span>{formatTanggal(item.tanggalPilihanKaryawan)}</span>
-                            <span>{item.klinik?.namaKlinik ?? item.namaKlinikManual ?? '-'}</span>
-                          </div>
+                          <>
+                            <b>{tanggalPendek(item.tanggalPilihanKaryawan)}</b>
+                            <span className={styles.subKecil}>
+                              {item.klinik?.namaKlinik ?? (item.namaKlinikManual ? `${item.namaKlinikManual} (manual)` : '-')}
+                            </span>
+                          </>
                         ) : (
-                          <BadgeStatus nilai="MENUNGGU" teks="Belum diajukan" />
+                          <span className={styles.redup}>Belum diajukan</span>
                         )}
                       </td>
 
+                      <td>{item.posBiaya === 'DITANGGUNG_HCGA' ? 'Perusahaan' : 'Mandiri'}</td>
+
                       <td>
-                        <BadgeStatus nilai={item.status} />
+                        <Pil warna={status.warna}>{status.teks}</Pil>
                       </td>
 
                       <td>
-                        {item.jumlahReminderHc > 0
-                          ? `${item.jumlahReminderHc}x`
-                          : '-'}
+                        {item.jumlahReminderHc > 0 ? <Pil warna="merah">{item.jumlahReminderHc}x</Pil> : <span className={styles.redup}>–</span>}
                       </td>
 
                       <td>
                         {hasilTerakhir ? (
-                          <div className={styles.tableNama}>
-                            <span>{formatWaktu(hasilTerakhir.tanggalSubmit)}</span>
-                            <span>
+                          <>
+                            {tanggalPendek(hasilTerakhir.tanggalSubmit)}
+                            <span className={styles.subKecil}>
                               {namaPengunggah(hasilTerakhir.tipePengunggah, hasilTerakhir.diunggahOleh, item.klinik?.namaKlinik ?? item.namaKlinikManual)}
                             </span>
-                          </div>
+                          </>
                         ) : (
-                          <span style={{ color: '#4a5768' }}>Belum ada</span>
+                          <span className={styles.redup}>–</span>
                         )}
                       </td>
 
@@ -540,7 +587,9 @@ export default function FollowUpPage() {
                           {adalahHc && item.status !== 'SELESAI' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
+                              title="Koreksi rentang FU & pembiayaan"
+                              aria-label="Koreksi rentang FU"
                               onClick={() => {
                                 setDialogBatas(item);
                                 setInputMulai(item.tanggalMulaiFu ? item.tanggalMulaiFu.slice(0, 10) : '');
@@ -551,8 +600,7 @@ export default function FollowUpPage() {
                                 setInputPosBiaya(item.posBiaya);
                               }}
                             >
-                              <Timer size={12} />
-                              Rentang
+                              <Timer size={14} />
                             </button>
                           ) : null}
 
@@ -562,7 +610,12 @@ export default function FollowUpPage() {
                           item.status !== 'TERLAKSANA' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolKecil}`}
+                              className={
+                                item.tanggalPilihanKaryawan
+                                  ? `${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`
+                                  : `${styles.tombol} ${styles.tombolKecil}`
+                              }
+                              title={item.tanggalPilihanKaryawan ? 'Ubah jadwal & klinik FU' : 'Ajukan jadwal & klinik FU'}
                               onClick={() => {
                                 setDialogTanggal(item);
                                 setInputTanggal(item.tanggalPilihanKaryawan ? item.tanggalPilihanKaryawan.slice(0, 10) : '');
@@ -572,22 +625,23 @@ export default function FollowUpPage() {
                                 setInputKlinikManual(item.namaKlinikManual ?? '');
                               }}
                             >
-                              <CalendarCheck size={12} />
-                              {item.tanggalPilihanKaryawan ? 'Ubah Jadwal' : 'Ajukan Jadwal'}
+                              <CalendarPlus size={14} />
+                              {item.tanggalPilihanKaryawan ? null : 'Ajukan Jadwal'}
                             </button>
                           ) : null}
 
                           {bolehUnggah && item.status !== 'SELESAI' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
+                              title="Upload hasil Follow Up"
+                              aria-label="Upload hasil Follow Up"
                               onClick={() => {
                                 setDialogUnggah(item);
                                 setBerkas(null);
                               }}
                             >
-                              <Upload size={12} />
-                              Hasil
+                              <Upload size={14} />
                             </button>
                           ) : null}
 
@@ -596,14 +650,15 @@ export default function FollowUpPage() {
                           item.status !== 'SELESAI' ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolIkon}`}
+                              title="Kirim reminder ke Admin Dept"
+                              aria-label="Kirim reminder"
                               onClick={() => {
                                 setDialogReminder(item);
                                 setInputCatatan('');
                               }}
                             >
-                              <AlarmClock size={12} />
-                              Reminder
+                              <AlarmClock size={14} />
                             </button>
                           ) : null}
 
@@ -613,7 +668,7 @@ export default function FollowUpPage() {
                               className={`${styles.tombol} ${styles.tombolKecil}`}
                               title="Tentukan FIT atau Follow Up lagi dari hasil FU ini (Antrean Review Ulang Hasil Follow Up)"
                             >
-                              <ClipboardCheck size={12} />
+                              <Stethoscope size={14} />
                               Review
                             </Link>
                           ) : null}
@@ -621,12 +676,14 @@ export default function FollowUpPage() {
                           {bolehBukaFile && hasilTerakhir ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
+                              title="Lihat file hasil Follow Up"
+                              aria-label="Lihat file hasil Follow Up"
                               onClick={() =>
                                 unduhHasilFu(hasilTerakhir.id)
                               }
                             >
-                              <Download size={12} />
+                              <Eye size={14} />
                             </button>
                           ) : null}
 
@@ -636,12 +693,12 @@ export default function FollowUpPage() {
                           !hasilTerakhir.rekomendasiBaru ? (
                             <>
                               <label
-                                className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                                className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                                 title="Ganti file hasil Follow Up yang salah upload"
+                                aria-label="Ganti file hasil Follow Up"
                                 style={{ cursor: proses ? 'not-allowed' : 'pointer' }}
                               >
-                                <FileUp size={12} />
-                                Ganti
+                                <Replace size={14} />
                                 <input
                                   type="file"
                                   accept=".pdf,.jpg,.jpeg,.png,.webp"
@@ -655,12 +712,13 @@ export default function FollowUpPage() {
                               </label>
                               <button
                                 type="button"
-                                className={`${styles.tombol} ${styles.tombolBahaya} ${styles.tombolKecil}`}
+                                className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon} ${styles.tombolIkonBahaya}`}
                                 onClick={() => void hapusHasilFu(hasilTerakhir.id)}
                                 disabled={proses}
                                 title="Hapus hasil Follow Up yang salah upload"
+                                aria-label="Hapus hasil Follow Up"
                               >
-                                <Trash2 size={12} />
+                                <Trash2 size={14} />
                               </button>
                             </>
                           ) : null}
@@ -674,9 +732,11 @@ export default function FollowUpPage() {
           </div>
         )}
 
-        <PaginationBar
+        <PaginasiMcu
           halaman={halaman}
-          totalHalaman={hitungTotalHalaman(totalDaftar, UKURAN_HALAMAN)}
+          total={totalDaftar}
+          ukuran={UKURAN_HALAMAN}
+          satuan="kasus"
           onGanti={setHalaman}
         />
       </Panel>

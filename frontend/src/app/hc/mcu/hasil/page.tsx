@@ -8,7 +8,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Download, FileUp, FlaskConical, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ClipboardCheck, Eye, FileCheck2, FlaskConical, Replace, Stethoscope, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -20,8 +20,21 @@ import {
   Pesan,
   PilihBerkas,
   KodeMcu,
-  NamaRiwayat,
   UmurAntrean,
+  ChipFilter,
+  KaryawanSel,
+  KartuStat,
+  KotakCari,
+  PaginasiMcu,
+  Pil,
+  TabMcu,
+  TanggalKalender,
+  barisWarna,
+  hariSejak,
+  tanggalPendek,
+  warnaRekomendasi,
+  warnaUmur,
+  waktuPendek,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
@@ -34,7 +47,6 @@ import {
   type HasilMcu,
   type HasilMcuSaya,
 } from '@/lib/mcu-api';
-import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
 import { useMcu } from '../layout';
 import { compressImage } from '@/lib/compress-image';
 import styles from '../mcu.module.css';
@@ -244,6 +256,11 @@ function HasilAdminPage() {
   const [filterTahun, setFilterTahun] = useState('');
   const [halaman, setHalaman] = useState(1);
   const [totalHasil, setTotalHasil] = useState(0);
+  const [tab, setTab] = useState<'belum' | 'sudah'>('belum');
+  const [filterReview, setFilterReview] = useState('');
+  const [jumlah, setJumlah] = useState<{ semua: number; menunggu: number; direview: number; selesai: number } | null>(
+    null,
+  );
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -259,6 +276,19 @@ function HasilAdminPage() {
       if (filterTahun) parameter.set('tahun', filterTahun);
       if (cari.trim()) parameter.set('cari', cari.trim());
 
+      // Jumlah per status review (tombol pilihan & kartu), mengikuti filter lain.
+      const hitung = (status?: string) => {
+        const p = new URLSearchParams(parameter);
+        if (status) p.set('statusReview', status);
+        p.set('halaman', '1');
+        p.set('ukuranHalaman', '1');
+        return mcuApi.ambil<HasilHalaman<HasilMcu>>(`/hasil?${p.toString()}`).then((h) => h.total);
+      };
+      void Promise.all([hitung(), hitung('MENUNGGU'), hitung('DIREVIEW'), hitung('SELESAI')])
+        .then(([semua, menunggu, direview, selesai]) => setJumlah({ semua, menunggu, direview, selesai }))
+        .catch(() => setJumlah(null));
+      if (filterReview) parameter.set('statusReview', filterReview);
+
       const [hasilData, daftarMenunggu] = await Promise.all([
         mcuApi.ambil<HasilHalaman<HasilMcu>>(`/hasil?${parameter.toString()}`),
         mcuApi.ambil<JadwalMenunggu[]>('/hasil/menunggu-upload'),
@@ -272,7 +302,7 @@ function HasilAdminPage() {
     } finally {
       setMemuat(false);
     }
-  }, [cari, filterBulan, filterTahun, halaman]);
+  }, [cari, filterBulan, filterTahun, filterReview, halaman]);
 
   useEffect(() => {
     void muat();
@@ -281,12 +311,14 @@ function HasilAdminPage() {
   // Balik ke halaman 1 tiap kali filter berubah.
   useEffect(() => {
     setHalaman(1);
-  }, [cari, filterBulan, filterTahun]);
+  }, [cari, filterBulan, filterTahun, filterReview]);
 
   const tahunTersedia = useMemo(() => {
     const tahunSekarang = new Date().getFullYear();
     return Array.from({ length: 7 }, (_, index) => tahunSekarang - 5 + index);
   }, []);
+
+  const lewatSeminggu = menunggu.filter((item) => hariSejak(item.tanggalMcu) > 7).length;
 
   async function unggah() {
     if (!jadwalDipilih || !berkas) {
@@ -371,27 +403,13 @@ function HasilAdminPage() {
       <div className={styles.pageHead}>
         <div className={styles.pageTitle}>
           <span className={styles.pageIcon}>
-            <FlaskConical size={26} />
+            <FileCheck2 size={26} />
           </span>
 
           <div>
-            <h1>Pelaksanaan &amp; Upload Hasil MCU</h1>
-            <p>
-              Hasil mentah diupload oleh klinik terkoneksi atau HC. File hanya
-              dapat dibuka akun HC dan Dokter, serta otomatis dihapus 6 bulan
-              setelah tanggal upload.
-            </p>
+            <h1>Hasil MCU</h1>
+            <p>Upload hasil dari klinik, lalu otomatis masuk antrean review Dokter.</p>
           </div>
-        </div>
-
-        <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
         </div>
       </div>
 
@@ -404,10 +422,35 @@ function HasilAdminPage() {
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
-      <Panel
-        judul="Menunggu Upload Hasil"
-        keterangan={`${menunggu.length} pelaksanaan MCU belum ada hasilnya.`}
-      >
+      <div className={styles.statGrid}>
+        <KartuStat
+          ikon={<AlertTriangle />}
+          nilai={menunggu.length}
+          label="Belum diupload"
+          warna="merah"
+          penting
+          catatan={lewatSeminggu > 0 ? `${lewatSeminggu} lewat 7 hari` : undefined}
+        />
+        <KartuStat
+          ikon={<Stethoscope />}
+          nilai={jumlah ? jumlah.menunggu + jumlah.direview : '-'}
+          label="Menunggu review Dokter"
+          warna="kuning"
+        />
+        <KartuStat ikon={<ClipboardCheck />} nilai={jumlah?.selesai ?? '-'} label="Sudah direkomendasi" warna="hijau" />
+      </div>
+
+      <TabMcu
+        tabs={[
+          { kunci: 'belum', label: 'Belum Diupload', jumlah: menunggu.length, merah: true },
+          { kunci: 'sudah', label: 'Sudah Diupload', jumlah: jumlah?.semua },
+        ]}
+        aktif={tab}
+        onGanti={(kunci) => setTab(kunci as 'belum' | 'sudah')}
+      />
+
+      {tab === 'belum' ? (
+      <Panel>
         {memuat ? (
           <Memuat />
         ) : menunggu.length === 0 ? (
@@ -424,29 +467,35 @@ function HasilAdminPage() {
                   <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Klinik</th>
+                  <th>Menunggu</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
 
               <tbody>
-                {[...menunggu].sort((a, b) => a.tanggalMcu.localeCompare(b.tanggalMcu)).map((item) => (
-                  <tr key={item.id}>
+                {[...menunggu].sort((a, b) => a.tanggalMcu.localeCompare(b.tanggalMcu)).map((item) => {
+                  const hari = hariSejak(item.tanggalMcu);
+                  const warna = warnaUmur(hari);
+                  return (
+                  <tr key={item.id} {...barisWarna(warna)}>
                     <td>
-                      <div className={styles.tableNama}>
-                        <NamaRiwayat karyawanId={item.karyawan.id} nama={item.karyawan.nama} aktif={lihatRiwayat} />
-                        <span>{item.karyawan.nik} · {item.departemen.namaDepartemen}</span>
-                      </div>
+                      <KaryawanSel
+                        karyawanId={item.karyawan.id}
+                        nama={item.karyawan.nama}
+                        aktif={lihatRiwayat}
+                        sub={`${item.karyawan.nik} · ${item.departemen.namaDepartemen}`}
+                      />
                     </td>
 
                     <td><KodeMcu kode={item.kodeMcu} /></td>
 
                     <td>
-                      <div className={styles.tableNama}>
-                        <span style={{ color: '#1d2734', fontSize: 13 }}>{formatTanggal(item.tanggalMcu)}</span>
-                        <UmurAntrean sejak={item.tanggalMcu} teks="Belum diupload" />
-                      </div>
+                      <TanggalKalender tanggal={item.tanggalMcu} sub={labelStatus(item.jenisMcu)} />
                     </td>
-                    <td>{item.klinik?.namaKlinik ?? '-'}</td>
+                    <td>{item.klinik?.namaKlinik ?? <span className={styles.redup}>-</span>}</td>
+                    <td>
+                      <Pil warna={warna}>{hari <= 0 ? 'Hari ini' : `${hari} hari`}</Pil>
+                    </td>
 
                     <td>
                       <div className={styles.rowAksi}>
@@ -459,35 +508,26 @@ function HasilAdminPage() {
                         }}
                         disabled={!bolehUnggah}
                       >
-                        <Upload size={12} />
+                        <Upload size={14} />
                         Upload Hasil
                       </button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Panel>
-
-      <Panel
-        judul="Hasil MCU Tersimpan"
-        keterangan={`${totalHasil} hasil MCU, ditampilkan ${hasil.length} per halaman.`}
-      >
+      ) : (
+      <Panel>
         <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nama, NIK, atau kode MCU..."
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-          />
+          <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nama, NIK, atau kode MCU…" />
 
           <select
             className={styles.select}
-            style={{ maxWidth: 160 }}
             value={filterBulan}
             onChange={(event) => setFilterBulan(event.target.value)}
           >
@@ -503,7 +543,6 @@ function HasilAdminPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 130 }}
             value={filterTahun}
             onChange={(event) => setFilterTahun(event.target.value)}
           >
@@ -514,6 +553,17 @@ function HasilAdminPage() {
               </option>
             ))}
           </select>
+
+          <ChipFilter
+            nilai={filterReview}
+            onGanti={setFilterReview}
+            opsi={[
+              { nilai: '', label: 'Semua', jumlah: jumlah?.semua },
+              { nilai: 'MENUNGGU', label: 'Menunggu review', jumlah: jumlah?.menunggu, warna: 'kuning' },
+              { nilai: 'DIREVIEW', label: 'Sedang direview', jumlah: jumlah?.direview, warna: 'biru' },
+              { nilai: 'SELESAI', label: 'Sudah direkomendasi', jumlah: jumlah?.selesai, warna: 'hijau' },
+            ]}
+          />
         </div>
 
         {memuat ? (
@@ -532,9 +582,9 @@ function HasilAdminPage() {
                   <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
                   <th>Diunggah oleh</th>
-                  <th>Status review</th>
+                  <th>Status Review</th>
                   <th>Rekomendasi</th>
-                  <th>Retensi file</th>
+                  <th>Retensi File</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -547,53 +597,62 @@ function HasilAdminPage() {
                   return (
                     <tr key={item.id}>
                       <td>
-                        <div className={styles.tableNama}>
-                          <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
-                          <span>
-                            {item.jadwalMcu.karyawan.nik} · {item.jadwalMcu.departemen.namaDepartemen}
-                          </span>
-                        </div>
+                        <KaryawanSel
+                          karyawanId={item.jadwalMcu.karyawan.id}
+                          nama={item.jadwalMcu.karyawan.nama}
+                          aktif={lihatRiwayat}
+                          sub={`${item.jadwalMcu.karyawan.nik} · ${item.jadwalMcu.departemen.namaDepartemen}`}
+                        />
                       </td>
 
                       <td><KodeMcu kode={item.jadwalMcu.kodeMcu} /></td>
-                      <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
+                      <td>{tanggalPendek(item.jadwalMcu.tanggalMcu)}</td>
                       <td>
-                        <div className={styles.tableNama}>
-                          <span style={{ color: '#1d2734', fontSize: 13 }}>
-                            {namaPengunggah(item.tipePengunggah, item.diunggahOleh, item.jadwalMcu.klinik?.namaKlinik)}
-                          </span>
-                          <span>{formatWaktu(item.tanggalUpload)}</span>
-                        </div>
+                        {namaPengunggah(item.tipePengunggah, item.diunggahOleh, item.jadwalMcu.klinik?.namaKlinik)}
+                        <span className={styles.subKecil}>{waktuPendek(item.tanggalUpload)}</span>
                       </td>
 
                       <td>
-                        <div className={styles.tableNama}>
-                          <BadgeStatus nilai={item.statusReview} />
-                          {item.statusReview !== 'SELESAI' ? (
+                        <Pil
+                          warna={
+                            item.statusReview === 'SELESAI'
+                              ? 'hijau'
+                              : item.statusReview === 'DIREVIEW'
+                                ? 'biru'
+                                : 'kuning'
+                          }
+                        >
+                          {item.statusReview === 'SELESAI'
+                            ? 'Selesai'
+                            : item.statusReview === 'DIREVIEW'
+                              ? 'Sedang direview'
+                              : 'Menunggu Dokter'}
+                        </Pil>
+                        {item.statusReview !== 'SELESAI' ? (
+                          <span className={styles.subKecil}>
                             <UmurAntrean sejak={item.tanggalUpload} />
-                          ) : null}
-                        </div>
+                          </span>
+                        ) : null}
                       </td>
 
                       <td>
                         {rekomTerakhir ? (
-                          <BadgeStatus
-                            nilai={rekomTerakhir.status}
-                            teks={`${labelStatus(rekomTerakhir.status)} (siklus ${rekomTerakhir.siklusKe})`}
-                          />
+                          <>
+                            <Pil warna={warnaRekomendasi(rekomTerakhir.status)}>
+                              {labelStatus(rekomTerakhir.status)}
+                            </Pil>
+                            <span className={styles.subKecil}>Siklus {rekomTerakhir.siklusKe}</span>
+                          </>
                         ) : (
-                          <span style={{ color: '#4a5768' }}>Belum ada</span>
+                          <span className={styles.redup}>–</span>
                         )}
                       </td>
 
                       <td>
-                        {formatTanggal(item.retensiHapusAt)}
+                        {tanggalPendek(item.retensiHapusAt)}
                         {item.fileDihapusAt ? (
                           <div style={{ marginTop: 4 }}>
-                            <BadgeStatus
-                              nilai="DIBATALKAN"
-                              teks="File dihapus"
-                            />
+                            <Pil warna="merah">File dihapus</Pil>
                           </div>
                         ) : null}
                       </td>
@@ -603,14 +662,15 @@ function HasilAdminPage() {
                         {bolehBukaFile && !item.fileDihapusAt ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                             onClick={() => unduh(item)}
+                            title="Lihat file hasil MCU"
+                            aria-label="Lihat file hasil MCU"
                           >
-                            <Download size={12} />
-                            Lihat File
+                            <Eye size={14} />
                           </button>
                         ) : (
-                          <span style={{ color: '#4a5768', fontSize: 11 }}>
+                          <span className={styles.redup} style={{ fontSize: 12 }}>
                             {item.fileDihapusAt ? 'Retensi habis' : 'Terbatas'}
                           </span>
                         )}
@@ -618,12 +678,12 @@ function HasilAdminPage() {
                         {bolehUnggah && item.statusReview !== 'SELESAI' ? (
                           <>
                             <label
-                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                               title="Ganti file yang salah upload"
+                              aria-label="Ganti file yang salah upload"
                               style={{ cursor: proses ? 'not-allowed' : 'pointer' }}
                             >
-                              <FileUp size={12} />
-                              Ganti file
+                              <Replace size={14} />
                               <input
                                 type="file"
                                 accept=".pdf,.jpg,.jpeg,.png,.webp"
@@ -657,12 +717,15 @@ function HasilAdminPage() {
           </div>
         )}
 
-        <PaginationBar
+        <PaginasiMcu
           halaman={halaman}
-          totalHalaman={hitungTotalHalaman(totalHasil, UKURAN_HALAMAN)}
+          total={totalHasil}
+          ukuran={UKURAN_HALAMAN}
+          satuan="hasil"
           onGanti={setHalaman}
         />
       </Panel>
+      )}
 
       {jadwalDipilih ? (
         <Dialog

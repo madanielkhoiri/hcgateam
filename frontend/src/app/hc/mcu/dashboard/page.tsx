@@ -9,13 +9,21 @@
 // ==================================================
 
 import Link from 'next/link';
-import { HeartPulse } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  BarChart3,
+  BellRing,
+  CircleCheck,
+  LayoutDashboard,
+  PieChart,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Memuat, Pesan } from '@/components/mcu/mcu-ui';
-import { StatCardRow, type StatCard } from '@/components/module-shell/stat-card-row';
-import AnimatedLineChart from '@/components/dashboard-charts/animated-line-chart';
-import SimplePieChart from '@/components/dashboard-charts/simple-pie-chart';
+import { KartuStat, Memuat, Panel, Pesan } from '@/components/mcu/mcu-ui';
 import RekapPenyakit from '@/components/mcu/rekap-penyakit';
 import { mcuApi, type RingkasanMcu, type TrenDashboardMcu } from '@/lib/mcu-api';
 import { useMcu } from '../layout';
@@ -69,54 +77,29 @@ export default function DashboardMcuPage() {
     };
   }, [adminDashboard, router]);
 
-  const statCards: StatCard[] = ringkasan
-    ? [
-        {
-          label: 'Karyawan Aktif',
-          value: ringkasan.karyawanAktif,
-          initial: 'KA',
-          iconBg: '#eaf2ff',
-          iconColor: '#0868f6',
-        },
-        {
-          label: 'Jatuh Tempo MCU',
-          value: ringkasan.reminderJatuhTempo,
-          trend: ringkasan.reminderJatuhTempo > 0 ? 'Perlu dijadwalkan' : undefined,
-          trendColor: '#b02031',
-          initial: 'JT',
-          iconBg: '#fff0f3',
-          iconColor: '#b02031',
-        },
-        {
-          label: 'Menunggu Review Dokter',
-          value: ringkasan.hasilMenungguReview,
-          initial: 'MR',
-          iconBg: '#fff4d2',
-          iconColor: '#946200',
-        },
-        {
-          label: 'Follow Up Lewat Batas',
-          value: ringkasan.followUpTerlambat,
-          trend: ringkasan.followUpTerlambat > 0 ? 'Perlu ditindaklanjuti' : undefined,
-          trendColor: '#b02031',
-          initial: 'FU',
-          iconBg: '#fff0f3',
-          iconColor: '#b02031',
-        },
-      ]
-    : [];
+  const totalTahunIni = tren?.trenBulanan.reduce((jumlah, item) => jumlah + item.total, 0) ?? 0;
+  const maksBulan = Math.max(1, ...(tren?.trenBulanan.map((item) => item.total) ?? [0]));
+  const bulanIni = new Date().getMonth() + 1;
 
-  const dataTrenChart =
-    tren?.trenBulanan.map((item) => ({
-      label: NAMA_BULAN[item.bulan - 1],
-      value: item.total,
-    })) ?? [];
+  const fit = tren?.statusRekomendasi.fit ?? 0;
+  const fu = tren?.statusRekomendasi.followUp ?? 0;
+  const unfit = tren?.statusRekomendasi.unfit ?? 0;
+  const totalRekom = fit + fu + unfit;
+  const potongan = [
+    { label: 'FIT', nilai: fit, warna: '#0f8f5f' },
+    { label: 'Follow Up', nilai: fu, warna: '#e3b008' },
+    { label: 'UNFIT', nilai: unfit, warna: '#dc2f26' },
+  ];
+  const keliling = 2 * Math.PI * 60;
+  let geser = 0;
 
-  const dataStatus = tren
+  const tugas = ringkasan
     ? [
-        { label: 'FIT', value: tren.statusRekomendasi.fit, color: '#079669' },
-        { label: 'Follow Up', value: tren.statusRekomendasi.followUp, color: '#f17c16' },
-        { label: 'UNFIT', value: tren.statusRekomendasi.unfit ?? 0, color: '#b42318' },
+        { angka: ringkasan.reminderJatuhTempo, judul: 'Karyawan perlu dijadwalkan', ket: 'MCU sudah jatuh tempo, belum ada jadwal', latar: '#fde4e2', warna: '#a8231b', href: '/hc/mcu/jadwal' },
+        { angka: ringkasan.suratMenungguKirim, judul: 'Surat pengantar belum dikirim', ket: 'Masih draft', latar: '#fdf3d0', warna: '#7a5b00', href: '/hc/mcu/surat-pengantar' },
+        { angka: ringkasan.hasilMenungguReview, judul: 'Menunggu review Dokter', ket: 'Hasil MCU sudah diupload', latar: '#e2ecfd', warna: '#1f4f99', href: '/hc/mcu/rekomendasi' },
+        { angka: ringkasan.followUpTerlambat, judul: 'Follow Up terlambat', ket: 'Lewat rentang Dokter', latar: '#fde4e2', warna: '#a8231b', href: '/hc/mcu/follow-up' },
+        { angka: ringkasan.induksiMenunggu, judul: 'Induksi menunggu SHE', ket: 'Diajukan / ditolak, perlu tindak lanjut', latar: '#efe7fb', warna: '#5b2d99', href: '/hc/mcu/induksi-ulang' },
       ]
     : [];
 
@@ -125,24 +108,24 @@ export default function DashboardMcuPage() {
       <div className={styles.breadcrumb}>
         <Link href="/hc">HC</Link>
         <span>/</span>
-        <strong>MCU Periodik</strong>
+        <strong>Dashboard MCU</strong>
       </div>
 
       <div className={styles.pageHead}>
         <div className={styles.pageTitle}>
           <span className={styles.pageIcon}>
-            <HeartPulse size={28} />
+            <LayoutDashboard size={26} />
           </span>
 
           <div>
-            <h1>Digitalisasi Monitoring MCU Periodik</h1>
+            <h1>Dashboard MCU</h1>
             <p>
-              Alur lengkap dari reminder H-3 bulan, penjadwalan, pelaksanaan di
-              klinik, review Dokter, Follow Up sampai FIT, hingga pendaftaran
-              ulang Induksi K3.
+              Kondisi MCU karyawan per{' '}
+              {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date())}.
             </p>
           </div>
         </div>
+        {tren ? <span className={styles.pil + ' ' + styles.pil_navy}>Tahun {tren.tahun}</span> : null}
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
@@ -151,32 +134,132 @@ export default function DashboardMcuPage() {
         <Memuat teks="Memuat dashboard MCU..." />
       ) : (
         <>
-          <StatCardRow cards={statCards} />
+          {ringkasan && tren ? (
+            <div className={styles.statGrid}>
+              <KartuStat ikon={<Users />} nilai={ringkasan.karyawanAktif} label="Karyawan aktif" warna="navy" />
+              <KartuStat
+                ikon={<Activity />}
+                nilai={totalTahunIni}
+                label="MCU tahun ini"
+                warna="biru"
+              />
+              <KartuStat ikon={<CircleCheck />} nilai={fit} label="FIT" warna="hijau" />
+              <KartuStat ikon={<RefreshCw />} nilai={ringkasan.followUpBerjalan} label="Follow Up aktif" warna="kuning" />
+              <KartuStat
+                ikon={<AlertTriangle />}
+                nilai={ringkasan.karyawanDirumahkan}
+                label="Tidak boleh bekerja"
+                warna="merah"
+                penting
+              />
+            </div>
+          ) : null}
 
-          <div className="dashboard-chart-grid"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr)',
-              gap: 16,
-              margin: '20px 0',
-              alignItems: 'start',
-            }}
-          >
-            <AnimatedLineChart
-              title="Tren Pemeriksaan MCU per Bulan"
-              subtitle={`Jumlah jadwal MCU, tahun ${tren?.tahun ?? ''}`}
-              data={dataTrenChart}
-              accent="blue"
-            />
-            <SimplePieChart
-              title="Status Rekomendasi"
-              subtitle={`Tahun ${tren?.tahun ?? ''}`}
-              data={dataStatus}
-              satuan="kasus"
-            />
+          <div className={styles.gridDua}>
+            <Panel
+              judul={
+                <>
+                  <BarChart3 size={16} /> Pemeriksaan MCU per bulan
+                </>
+              }
+              aksi={<small className={styles.redup}>{tren?.tahun}</small>}
+            >
+              <div className={styles.batang}>
+                {(tren?.trenBulanan ?? []).map((item) => (
+                  <div key={item.bulan}>
+                    <b>{item.total}</b>
+                    <i
+                      className={item.bulan === bulanIni ? styles.batangKini : ''}
+                      style={{ height: `${(item.total / maksBulan) * 80}%` }}
+                    />
+                    <span>{NAMA_BULAN[item.bulan - 1]}</span>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+
+            <Panel
+              judul={
+                <>
+                  <BellRing size={16} /> Perlu tindakan
+                </>
+              }
+              aksi={<small className={styles.redup}>hari ini</small>}
+            >
+              {tugas.map((item) => (
+                <div key={item.judul} className={styles.tugas}>
+                  <span className={styles.tugasAngka} style={{ background: item.latar, color: item.warna }}>
+                    {item.angka}
+                  </span>
+                  <div>
+                    <b>{item.judul}</b>
+                    <small>{item.ket}</small>
+                  </div>
+                  <Link href={item.href} className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}>
+                    Buka <ArrowRight size={14} />
+                  </Link>
+                </div>
+              ))}
+            </Panel>
           </div>
 
-      {adminDashboard ? <RekapPenyakit /> : null}
+          <div className={styles.gridDua}>
+            {adminDashboard ? <RekapPenyakit /> : <div />}
+
+            <Panel
+              judul={
+                <>
+                  <PieChart size={16} /> Status rekomendasi
+                </>
+              }
+              aksi={<small className={styles.redup}>{totalRekom} MCU</small>}
+            >
+              <div className={styles.donat}>
+                <svg viewBox="0 0 170 170" role="img" aria-label="Grafik lingkaran status rekomendasi">
+                  <circle cx="85" cy="85" r="60" fill="none" stroke="#eef2f6" strokeWidth="22" />
+                  {totalRekom > 0
+                    ? potongan.map((item) => {
+                        const panjang = (item.nilai / totalRekom) * keliling;
+                        const lingkaran = (
+                          <circle
+                            key={item.label}
+                            cx="85"
+                            cy="85"
+                            r="60"
+                            fill="none"
+                            stroke={item.warna}
+                            strokeWidth="22"
+                            strokeDasharray={`${panjang} ${keliling - panjang}`}
+                            strokeDashoffset={-geser}
+                            transform="rotate(-90 85 85)"
+                          />
+                        );
+                        geser += panjang;
+                        return lingkaran;
+                      })
+                    : null}
+                  <text x="85" y="82" textAnchor="middle" fontSize="28" fontWeight="800" fill="#1d2734">
+                    {totalRekom}
+                  </text>
+                  <text x="85" y="102" textAnchor="middle" fontSize="12" fill="#56637a">
+                    MCU
+                  </text>
+                </svg>
+                <div className={styles.donatLegenda}>
+                  {potongan.map((item) => (
+                    <div key={item.label}>
+                      <i className={styles.titik} style={{ background: item.warna, width: 12, height: 12 }} />
+                      <span>{item.label}</span>
+                      <span>
+                        <b>{item.nilai}</b>{' '}
+                        <small>{totalRekom ? Math.round((item.nilai / totalRekom) * 100) : 0}%</small>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Panel>
+          </div>
         </>
       )}
     </>

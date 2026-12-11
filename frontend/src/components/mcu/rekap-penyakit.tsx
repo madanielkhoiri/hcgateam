@@ -7,61 +7,15 @@
 // atau per bulan. Data medis: hanya dirender untuk HC & Dokter.
 // ==================================================
 
+import { HeartPulse } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import styles from '@/app/hc/mcu/mcu.module.css';
 import { mcuApi, type PeriodePenyakitMcu, type RekapPenyakitMcu } from '@/lib/mcu-api';
 
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
-
-const kartu = {
-  border: '1px solid #c5cfda',
-  background: '#e3e8ef',
-  borderRadius: 16,
-  padding: 20,
-} as const;
-
-const pilihan = {
-  height: 34,
-  padding: '0 10px',
-  border: '1px solid #bac5d1',
-  borderRadius: 9,
-  background: '#ebeff4',
-  color: '#183e69',
-  fontSize: 13,
-  fontWeight: 700,
-} as const;
-
-function TombolPeriode({
-  aktif,
-  onClick,
-  children,
-}: {
-  aktif: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        height: 34,
-        padding: '0 14px',
-        border: 0,
-        borderRadius: 9,
-        cursor: 'pointer',
-        fontSize: 13,
-        fontWeight: 800,
-        color: aktif ? '#ffffff' : '#48647f',
-        background: aktif ? '#f17c16' : '#dae1e9',
-      }}
-    >
-      {children}
-    </button>
-  );
-}
 
 export default function RekapPenyakit() {
   const sekarang = new Date();
@@ -98,8 +52,7 @@ export default function RekapPenyakit() {
   }, [periode, tahun, bulan]);
 
   const daftarTahun = data?.tahunTersedia ?? [tahun];
-  const terbanyak = data?.penyakit[0];
-  const maksimum = terbanyak?.jumlah ?? 1;
+  const maksimum = data?.penyakit[0]?.jumlah ?? 1;
   const labelPeriode =
     periode === 'TAHUN' ? `Tahun ${tahun}` : `${NAMA_BULAN[bulan - 1]} ${tahun}`;
 
@@ -109,40 +62,30 @@ export default function RekapPenyakit() {
   );
 
   return (
-    <section style={{ ...kartu, margin: '0 0 20px' }} aria-label="Penyakit terbanyak">
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
+    <section className={styles.panel} aria-label="Penyakit terbanyak">
+      <div className={styles.panelHead}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#1d2734' }}>
-            Penyakit Terbanyak (Follow Up &amp; UNFIT)
+          <h2>
+            <HeartPulse size={16} /> Penyakit terbanyak
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#4a5768' }}>
-            Nama penyakit diisi Dokter saat menetapkan Follow Up atau UNFIT. Satu karyawan dihitung sekali
-            per penyakit.
-          </p>
+          <p>Dari rekomendasi Dokter (Follow Up &amp; UNFIT), {labelPeriode}.</p>
         </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <TombolPeriode aktif={periode === 'TAHUN'} onClick={() => setPeriode('TAHUN')}>
-            Per Tahun
-          </TombolPeriode>
-          <TombolPeriode aktif={periode === 'BULAN'} onClick={() => setPeriode('BULAN')}>
-            Per Bulan
-          </TombolPeriode>
-
+        <div className={styles.headActions}>
+          <select
+            aria-label="Periode"
+            className={styles.select}
+            value={periode}
+            onChange={(event) => setPeriode(event.target.value as PeriodePenyakitMcu)}
+          >
+            <option value="TAHUN">Per tahun</option>
+            <option value="BULAN">Per bulan</option>
+          </select>
           {periode === 'BULAN' ? (
             <select
               aria-label="Bulan"
+              className={styles.select}
               value={bulan}
               onChange={(event) => setBulan(Number(event.target.value))}
-              style={pilihan}
             >
               {NAMA_BULAN.map((nama, index) => (
                 <option key={nama} value={index + 1}>
@@ -151,12 +94,11 @@ export default function RekapPenyakit() {
               ))}
             </select>
           ) : null}
-
           <select
             aria-label="Tahun"
+            className={styles.select}
             value={tahun}
             onChange={(event) => setTahun(Number(event.target.value))}
-            style={pilihan}
           >
             {daftarTahun.map((item) => (
               <option key={item} value={item}>
@@ -168,109 +110,77 @@ export default function RekapPenyakit() {
       </div>
 
       {galat ? (
-        <p style={{ margin: '16px 0 0', color: '#b02031', fontWeight: 700 }}>{galat}</p>
+        <p style={{ margin: '16px 0', color: '#b02031', fontWeight: 700 }}>{galat}</p>
       ) : memuat && !data ? (
-        <p style={{ margin: '24px 0', color: '#4a5768' }}>Memuat rekap penyakit...</p>
+        <p style={{ margin: '18px 0', color: '#56637a' }}>Memuat rekap penyakit...</p>
       ) : !data || data.totalKasus === 0 ? (
-        <p style={{ margin: '24px 0 8px', color: '#4a5768', fontWeight: 600 }}>
-          Belum ada penyakit tercatat pada {labelPeriode}. Isi nama penyakit di menu Rekomendasi
-          saat Dokter menetapkan Follow Up atau UNFIT.
+        <p style={{ margin: '18px 0', color: '#56637a' }}>
+          Belum ada penyakit tercatat pada {labelPeriode}. Nama penyakit diisi Dokter saat menetapkan Follow Up
+          atau UNFIT.
         </p>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: 24,
-            marginTop: 18,
-            opacity: memuat ? 0.6 : 1,
-          }}
-        >
-          <div>
-            <div style={{ marginBottom: 14 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#4a5768' }}>
-                TERBANYAK, {labelPeriode.toUpperCase()}
+        <div style={{ padding: '8px 0 6px', opacity: memuat ? 0.6 : 1 }}>
+          {data.penyakit.slice(0, 6).map((item) => (
+            <div
+              key={item.nama}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '150px minmax(0, 1fr) 72px',
+                alignItems: 'center',
+                gap: 10,
+                padding: '7px 0',
+              }}
+            >
+              <span>{item.nama}</span>
+              <span style={{ height: 10, overflow: 'hidden', borderRadius: 5, background: '#eef2f6' }}>
+                <i
+                  style={{
+                    display: 'block',
+                    height: '100%',
+                    width: `${Math.max(4, (item.jumlah / maksimum) * 100)}%`,
+                    borderRadius: 5,
+                    background: '#2c3a4b',
+                  }}
+                />
               </span>
-              <div style={{ fontSize: 24, fontWeight: 900, color: '#1d2734' }}>
-                {terbanyak?.nama}
-              </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#f17c16' }}>
-                {terbanyak?.jumlah} karyawan ({terbanyak?.persen}%) dari {data.totalKasus} karyawan
-                Follow Up / UNFIT
+              <span style={{ whiteSpace: 'nowrap' }}>
+                <b>{item.jumlah}</b> <small style={{ color: '#56637a' }}>{item.persen}%</small>
               </span>
             </div>
+          ))}
+          {data.penyakit.length > 6 ? (
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#56637a' }}>
+              +{data.penyakit.length - 6} penyakit lainnya
+            </p>
+          ) : null}
 
-            <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
-              {data.penyakit.slice(0, 10).map((item, index) => (
-                <li key={item.nama}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: '#2c3a4b',
-                    }}
-                  >
-                    <span>
-                      {index + 1}. {item.nama}
-                    </span>
-                    <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                      {item.jumlah} orang &middot; {item.persen}%
-                    </span>
-                  </div>
-                  <div style={{ height: 8, marginTop: 4, borderRadius: 99, background: '#dae1e9' }}>
-                    <div
-                      style={{
-                        width: `${Math.max(4, (item.jumlah / maksimum) * 100)}%`,
-                        height: '100%',
-                        borderRadius: 99,
-                        background: index === 0 ? '#f17c16' : '#f7b77a',
-                      }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {data.penyakit.length > 10 ? (
-              <p style={{ margin: '10px 0 0', fontSize: 12, color: '#4a5768' }}>
-                +{data.penyakit.length - 10} penyakit lainnya
-              </p>
-            ) : null}
-          </div>
-
-          <div style={{ overflowX: 'auto' }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#4a5768' }}>
-              {periode === 'TAHUN' ? 'PENYAKIT TERBANYAK PER BULAN' : 'PENYAKIT TERBANYAK PER TANGGAL'}
-            </span>
-            <table style={{ width: '100%', marginTop: 8, borderCollapse: 'collapse', fontSize: 13 }}>
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#2c3a4b' }}>
+              {periode === 'TAHUN' ? 'Rincian per bulan' : 'Rincian per tanggal'}
+            </summary>
+            <table className={styles.table} style={{ marginTop: 8 }}>
               <thead>
-                <tr style={{ textAlign: 'left', color: '#4a5768' }}>
-                  <th style={{ padding: '6px 8px' }}>{periode === 'TAHUN' ? 'Bulan' : 'Tanggal'}</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Karyawan FU/UNFIT</th>
-                  <th style={{ padding: '6px 8px' }}>Penyakit terbanyak</th>
+                <tr>
+                  <th>{periode === 'TAHUN' ? 'Bulan' : 'Tanggal'}</th>
+                  <th>Karyawan FU/UNFIT</th>
+                  <th>Penyakit terbanyak</th>
                 </tr>
               </thead>
               <tbody>
                 {rincian.map((baris) => (
-                  <tr key={baris.kunci} style={{ borderTop: '1px solid #d0d8e1', color: '#2c3a4b' }}>
-                    <td style={{ padding: '7px 8px', fontWeight: 700 }}>
+                  <tr key={baris.kunci}>
+                    <td>
                       {periode === 'TAHUN'
                         ? NAMA_BULAN[baris.kunci - 1]
                         : `${baris.kunci} ${NAMA_BULAN[bulan - 1]}`}
                     </td>
-                    <td style={{ padding: '7px 8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                      {baris.totalKasus}
-                    </td>
-                    <td style={{ padding: '7px 8px' }}>
-                      {baris.teratas ? `${baris.teratas.nama} (${baris.teratas.jumlah})` : '-'}
-                    </td>
+                    <td>{baris.totalKasus}</td>
+                    <td>{baris.teratas ? `${baris.teratas.nama} (${baris.teratas.jumlah})` : '-'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </details>
         </div>
       )}
     </section>

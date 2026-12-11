@@ -30,7 +30,7 @@ export function NamaRiwayat({
     <Link
       href={`/hc/mcu/riwayat?karyawan=${karyawanId}`}
       title="Lihat riwayat MCU lengkap (jadwal, hasil, rekomendasi, Follow Up, induksi)"
-      style={{ color: 'inherit', textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 3 }}
+      style={{ color: 'inherit', textDecoration: 'none' }}
     >
       <strong>{nama}</strong>
     </Link>
@@ -93,13 +93,12 @@ export function KodeMcu({ kode }: { kode: string | null | undefined }) {
       title="Kode MCU: inisial nama - NRP - tahun"
       style={{
         display: 'inline-block',
-        padding: '2px 8px',
+        padding: '3px 7px',
         borderRadius: 6,
-        background: '#eef3fb',
-        color: '#1e3a8a',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        fontSize: 12,
-        fontWeight: 700,
+        background: '#eef2f6',
+        color: '#1d2734',
+        fontFamily: 'Consolas, ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: 12.5,
         whiteSpace: 'nowrap',
       }}
     >
@@ -171,20 +170,23 @@ export function Panel({
   aksi,
   children,
 }: {
-  judul: string;
+  /** Kosongkan untuk panel di bawah TabMcu (judul sudah di tab). */
+  judul?: ReactNode;
   keterangan?: string;
   aksi?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className={styles.panel}>
-      <div className={styles.panelHead}>
-        <div>
-          <h2>{judul}</h2>
-          {keterangan ? <p>{keterangan}</p> : null}
+      {judul || aksi ? (
+        <div className={styles.panelHead}>
+          <div>
+            {judul ? <h2>{judul}</h2> : null}
+            {keterangan ? <p>{keterangan}</p> : null}
+          </div>
+          {aksi ? <div className={styles.headActions}>{aksi}</div> : null}
         </div>
-        {aksi ? <div className={styles.headActions}>{aksi}</div> : null}
-      </div>
+      ) : null}
 
       {children}
     </section>
@@ -539,4 +541,338 @@ export function PilihCari({
       ) : null}
     </div>
   );
+}
+
+// ==================================================
+// DESAIN 2026 - komponen tampilan tabel & ringkasan
+// ==================================================
+
+/** Inisial maksimal 2 huruf dari nama (mis. "Budi Santoso" -> "BS"). */
+export function inisialNama(nama: string): string {
+  return (
+    nama
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((kata) => kata[0])
+      .join('')
+      .toUpperCase() || '?'
+  );
+}
+
+/** Sel karyawan: lingkaran inisial + nama (bisa diklik ke riwayat) + keterangan kecil. */
+export function KaryawanSel({
+  nama,
+  sub,
+  karyawanId,
+  aktif = true,
+}: {
+  nama: string;
+  sub?: ReactNode;
+  karyawanId?: number;
+  aktif?: boolean;
+}) {
+  return (
+    <span className={styles.who}>
+      <span className={styles.avatar}>{inisialNama(nama)}</span>
+      <span className={styles.whoTeks}>
+        {karyawanId !== undefined ? (
+          <NamaRiwayat karyawanId={karyawanId} nama={nama} aktif={aktif} />
+        ) : (
+          <strong>{nama}</strong>
+        )}
+        {sub ? <small>{sub}</small> : null}
+      </span>
+    </span>
+  );
+}
+
+const HARI_PENDEK = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/** Tanggal "YYYY-MM-DD..." tanpa geser zona waktu. */
+function pecahTanggal(nilai: string) {
+  const [tahun, bulan, hari] = nilai.slice(0, 10).split('-').map(Number);
+  return new Date(tahun, bulan - 1, hari);
+}
+
+/** Tanggal pendek "14 Des 2026" (tanpa tahun bila tanpaTahun). */
+export function tanggalPendek(nilai: string | null | undefined, tanpaTahun = false): string {
+  if (!nilai) return '-';
+  const d = pecahTanggal(nilai);
+  const dasar = `${String(d.getDate()).padStart(2, '0')} ${BULAN_PENDEK[d.getMonth()]}`;
+  return tanpaTahun ? dasar : `${dasar} ${d.getFullYear()}`;
+}
+
+/** Tanggal gaya kalender kecil: kotak bulan/tanggal + "Sab, 12 Des 2026" + keterangan. */
+export function TanggalKalender({ tanggal, sub }: { tanggal: string | null | undefined; sub?: ReactNode }) {
+  if (!tanggal) return <span className={styles.redup}>-</span>;
+  const d = pecahTanggal(tanggal);
+  return (
+    <span className={styles.tgl}>
+      <span className={styles.kal}>
+        <i>{BULAN_PENDEK[d.getMonth()].toUpperCase()}</i>
+        <b>{String(d.getDate()).padStart(2, '0')}</b>
+      </span>
+      <span className={styles.whoTeks}>
+        <strong>
+          {HARI_PENDEK[d.getDay()]}, {String(d.getDate()).padStart(2, '0')} {BULAN_PENDEK[d.getMonth()]} {d.getFullYear()}
+        </strong>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+    </span>
+  );
+}
+
+/** Garis tahapan kecil di bawah status: hijau = selesai, kuning = tahap sekarang. */
+export function TahapStatus({ langkah, total = 4 }: { langkah: number; total?: number }) {
+  return (
+    <span className={styles.tahap} aria-label={`Tahap ${langkah} dari ${total}`}>
+      {Array.from({ length: total }, (_, index) => {
+        const ke = index + 1;
+        const kelas = ke < langkah || langkah >= total ? styles.tahapOk : ke === langkah ? styles.tahapNow : '';
+        return <span key={ke} className={kelas} />;
+      })}
+    </span>
+  );
+}
+
+export type WarnaMcu = 'navy' | 'biru' | 'kuning' | 'merah' | 'tua' | 'hijau' | 'ungu' | 'abu';
+
+const WARNA_GARIS: Record<WarnaMcu, string> = {
+  navy: '#4a5768',
+  biru: '#2f6fe4',
+  kuning: '#e3b008',
+  merah: '#dc2f26',
+  tua: '#7a1a14',
+  hijau: '#0f8f5f',
+  ungu: '#7c4dcc',
+  abu: '#8a97a8',
+};
+const WARNA_LATAR: Partial<Record<WarnaMcu, string>> = {
+  biru: '#eaf1fd',
+  kuning: '#fdf6da',
+  merah: '#fdeceb',
+  tua: '#f7dedb',
+  hijau: '#e8f7ef',
+};
+
+/** Label status berwarna (pil). */
+export function Pil({ warna, children }: { warna: WarnaMcu; children: ReactNode }) {
+  return <span className={`${styles.pil} ${styles[`pil_${warna}`]}`}>{children}</span>;
+}
+
+/** Props baris tabel berwarna penuh + garis di kiri sesuai tingkat (biru/kuning/merah/tua). */
+export function barisWarna(warna: WarnaMcu | null | undefined) {
+  if (!warna || !WARNA_LATAR[warna]) return {};
+  return {
+    className: styles.barisWarna,
+    style: { ['--u' as string]: WARNA_GARIS[warna], ['--ut' as string]: WARNA_LATAR[warna] },
+  };
+}
+
+/** Kartu angka ringkasan dengan ikon dan garis warna di kiri. */
+export function KartuStat({
+  ikon,
+  nilai,
+  label,
+  warna = 'navy',
+  catatan,
+  penting = false,
+}: {
+  ikon: ReactNode;
+  nilai: ReactNode;
+  label: string;
+  warna?: WarnaMcu;
+  catatan?: ReactNode;
+  penting?: boolean;
+}) {
+  const garis = WARNA_GARIS[warna];
+  return (
+    <article
+      className={`${styles.kartuStat} ${penting ? styles.kartuStatPenting : ''}`}
+      style={{ ['--k' as string]: garis }}
+    >
+      <span className={styles.kartuStatIkon}>{ikon}</span>
+      <div>
+        <strong>{nilai}</strong>
+        <p>{label}</p>
+        {catatan ? <small>{catatan}</small> : null}
+      </div>
+    </article>
+  );
+}
+
+export type TabItem = { kunci: string; label: string; jumlah?: number; merah?: boolean };
+
+/** Tab di atas panel (dipakai bersama .panel tepat di bawahnya). */
+export function TabMcu({
+  tabs,
+  aktif,
+  onGanti,
+}: {
+  tabs: TabItem[];
+  aktif: string;
+  onGanti: (kunci: string) => void;
+}) {
+  return (
+    <div className={styles.tabBar} role="tablist">
+      {tabs.map((tab) => (
+        <button
+          key={tab.kunci}
+          type="button"
+          role="tab"
+          aria-selected={tab.kunci === aktif}
+          className={`${styles.tabItem} ${tab.kunci === aktif ? styles.tabAktif : ''}`}
+          onClick={() => onGanti(tab.kunci)}
+        >
+          {tab.label}
+          {tab.jumlah !== undefined ? (
+            <span className={`${styles.tabJumlah} ${tab.merah && tab.jumlah > 0 ? styles.tabJumlahMerah : ''}`}>
+              {tab.jumlah}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export type OpsiChip = { nilai: string; label: string; jumlah?: number; warna?: WarnaMcu };
+
+/** Filter berbentuk tombol pilihan bulat, opsional dengan titik warna & jumlah. */
+export function ChipFilter({
+  opsi,
+  nilai,
+  onGanti,
+}: {
+  opsi: OpsiChip[];
+  nilai: string;
+  onGanti: (nilai: string) => void;
+}) {
+  return (
+    <div className={styles.chips}>
+      {opsi.map((item) => (
+        <button
+          key={item.nilai || 'semua'}
+          type="button"
+          aria-pressed={item.nilai === nilai}
+          className={styles.chip}
+          onClick={() => onGanti(item.nilai)}
+        >
+          {item.warna ? <i className={styles.titik} style={{ background: WARNA_GARIS[item.warna] }} /> : null}
+          {item.label}
+          {item.jumlah !== undefined ? ` ${item.jumlah}` : ''}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Kotak cari dengan ikon kaca pembesar. */
+export function KotakCari({
+  nilai,
+  onGanti,
+  placeholder,
+}: {
+  nilai: string;
+  onGanti: (nilai: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <label className={styles.kotakCari}>
+      <Search size={16} />
+      <input value={nilai} placeholder={placeholder} onChange={(event) => onGanti(event.target.value)} />
+    </label>
+  );
+}
+
+/** Info "Menampilkan a–b dari n" + nomor halaman (1 2 3 … 7). */
+export function PaginasiMcu({
+  halaman,
+  total,
+  ukuran,
+  satuan = 'data',
+  onGanti,
+}: {
+  halaman: number;
+  total: number;
+  ukuran: number;
+  satuan?: string;
+  onGanti: (halaman: number) => void;
+}) {
+  if (total <= 0) return null;
+  const totalHalaman = Math.max(1, Math.ceil(total / ukuran));
+  const awal = (halaman - 1) * ukuran + 1;
+  const akhir = Math.min(total, halaman * ukuran);
+  const nomor = new Set<number>([1, totalHalaman, halaman - 1, halaman, halaman + 1]);
+  const urut = [...nomor].filter((n) => n >= 1 && n <= totalHalaman).sort((a, b) => a - b);
+  const isi: Array<number | 'gap'> = [];
+  urut.forEach((n, index) => {
+    if (index > 0 && n - urut[index - 1] > 1) isi.push('gap');
+    isi.push(n);
+  });
+  return (
+    <div className={styles.paginasi}>
+      <span>
+        Menampilkan {awal}–{akhir} dari {total} {satuan}
+      </span>
+      {totalHalaman > 1 ? (
+        <div className={styles.paginasiNomor}>
+          <button type="button" disabled={halaman <= 1} onClick={() => onGanti(halaman - 1)} aria-label="Sebelumnya">
+            ‹
+          </button>
+          {isi.map((n, index) =>
+            n === 'gap' ? (
+              <span key={`gap-${index}`}>…</span>
+            ) : (
+              <button key={n} type="button" aria-current={n === halaman ? 'page' : undefined} onClick={() => onGanti(n)}>
+                {n}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            disabled={halaman >= totalHalaman}
+            onClick={() => onGanti(halaman + 1)}
+            aria-label="Berikutnya"
+          >
+            ›
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Jumlah hari sejak tanggal (negatif bila di masa depan). */
+export function hariSejak(tanggal: string | null | undefined): number {
+  if (!tanggal) return 0;
+  const hariIni = new Date();
+  hariIni.setHours(0, 0, 0, 0);
+  return Math.floor((hariIni.getTime() - pecahTanggal(tanggal).getTime()) / 86_400_000);
+}
+
+/** Warna lama antrean: biru ≤ 3 hari, kuning ≤ 7 hari, merah lebih lama. */
+export function warnaUmur(hari: number): WarnaMcu {
+  if (hari > 7) return 'merah';
+  if (hari > 3) return 'kuning';
+  return 'biru';
+}
+
+/** Warna keputusan Dokter. */
+export function warnaRekomendasi(status: string | null | undefined): WarnaMcu {
+  if (status === 'FIT') return 'hijau';
+  if (status === 'FOLLOW_UP') return 'kuning';
+  if (status === 'UNFIT') return 'merah';
+  return 'abu';
+}
+
+/** Waktu pendek "16 Sep 2026, 08.00" dari timestamp ISO (zona lokal). */
+export function waktuPendek(nilai: string | null | undefined): string {
+  if (!nilai) return '-';
+  const d = new Date(nilai);
+  if (Number.isNaN(d.getTime())) return '-';
+  const jam = `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${String(d.getDate()).padStart(2, '0')} ${BULAN_PENDEK[d.getMonth()]} ${d.getFullYear()}, ${jam}`;
 }

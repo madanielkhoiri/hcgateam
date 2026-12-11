@@ -7,7 +7,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, History, Search } from 'lucide-react';
+import { Clock3, FileCheck2, FileText, History, Hourglass, RefreshCw, Stethoscope, Timer, Users } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -17,9 +17,18 @@ import {
   Memuat,
   Panel,
   Pesan,
+  KartuStat,
+  KaryawanSel,
+  KotakCari,
+  PaginasiMcu,
+  Pil,
   PilihCari,
+  TanggalKalender,
+  barisWarna,
+  tanggalPendek,
+  warnaRekomendasi,
 } from '@/components/mcu/mcu-ui';
-import { formatTanggal, mcuApi, type Karyawan } from '@/lib/mcu-api';
+import { labelStatus, mcuApi, type Karyawan } from '@/lib/mcu-api';
 import styles from '../mcu.module.css';
 import { useMcu } from '../layout';
 
@@ -211,12 +220,39 @@ function HistoryMcuContent() {
     });
   }, [durasi, filterBulan, filterTahun, cariDurasi]);
 
+  const [halamanDurasi, setHalamanDurasi] = useState(1);
+  const UKURAN_DURASI = 10;
+  const durasiHalaman = durasiTampil.slice((halamanDurasi - 1) * UKURAN_DURASI, halamanDurasi * UKURAN_DURASI);
+
+  // Rata-rata tiap tahapan dari baris yang sedang tampil (nilai kosong diabaikan).
+  const rataRata = useMemo(() => {
+    const rata = (ambil: (item: DurasiBaris) => number | null) => {
+      const nilai = durasiTampil.map(ambil).filter((n): n is number => typeof n === 'number' && n >= 0);
+      return nilai.length ? nilai.reduce((a, b) => a + b, 0) / nilai.length : null;
+    };
+    return {
+      surat: rata((item) => item.pendaftaranKeSurat),
+      upload: rata((item) => item.pelaksanaanKeUpload),
+      rekom: rata((item) => item.uploadKeRekomendasi),
+      karyawan: rata((item) => item.rekomendasiKeKaryawan),
+    };
+  }, [durasiTampil]);
+
+
+
+  const hari = (nilai: number | null) => (nilai === null ? '–' : `${nilai.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hr`);
+
+  const rekomTerakhir = (jadwal: HistoryKaryawan['riwayat'][number]) => {
+    const daftar = jadwal.hasilMcu?.rekomendasi ?? [];
+    return daftar.length ? daftar[daftar.length - 1] : null;
+  };
+
   return (
     <>
       <div className={styles.breadcrumb}>
         <Link href="/hc/mcu">MCU Periodik</Link>
         <span>/</span>
-        <strong>History &amp; Durasi Proses</strong>
+        <strong>History</strong>
       </div>
 
       <div className={styles.pageHead}>
@@ -224,138 +260,88 @@ function HistoryMcuContent() {
           <span className={styles.pageIcon}>
             <History size={26} />
           </span>
-
           <div>
-            <h1>History &amp; Durasi Proses</h1>
-            <p>
-              Riwayat lengkap MCU per karyawan - seluruh rekomendasi, jumlah
-              siklus Follow Up sampai FIT, surat rujukan &amp; pengantar - serta
-              durasi tiap tahapan alur untuk 50 kasus terakhir.
-            </p>
+            <h1>History MCU</h1>
+            <p>Riwayat MCU per karyawan dan lama tiap tahap proses.</p>
           </div>
         </div>
-
-        <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
+        <div style={{ width: 'min(380px, 100%)' }}>
+          <PilihCari
+            nilai={karyawanId}
+            onPilih={(nilai) => {
+              setKaryawanId(nilai);
+              setTahunHistory('');
+            }}
+            disabled={memuatKaryawan}
+            placeholder="Cari nama / NIK karyawan..."
+            kosong="Karyawan tidak ditemukan"
+            opsi={daftarKaryawan.map((item) => ({
+              value: String(item.id),
+              label: item.nama,
+              keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}`,
+            }))}
+          />
         </div>
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
 
-      <Panel judul="Cari Karyawan" keterangan="Pilih karyawan untuk melihat riwayat lengkap MCU-nya.">
-        <div className={styles.filterBar}>
-          <Search size={16} style={{ color: '#4a5768', alignSelf: 'center' }} />
-
-          <div style={{ width: '100%', maxWidth: 420 }}>
-            <PilihCari
-              nilai={karyawanId}
-              onPilih={(nilai) => {
-                setKaryawanId(nilai);
-                setTahunHistory('');
-              }}
-              disabled={memuatKaryawan}
-              placeholder="Ketik nama, NIK, atau departemen karyawan..."
-              kosong="Karyawan tidak ditemukan"
-              opsi={daftarKaryawan.map((item) => ({
-                value: String(item.id),
-                label: item.nama,
-                keterangan: `NIK ${item.nik} · ${item.departemen.namaDepartemen}`,
-              }))}
+      {memuatHistory ? (
+        <Memuat />
+      ) : !karyawanId ? (
+        bolehLihatDurasi ? null : (
+          <Panel>
+            <Kosong
+              judul="Belum ada karyawan dipilih"
+              keterangan="Pilih karyawan di kolom pencarian kanan atas untuk melihat riwayat MCU-nya."
             />
+          </Panel>
+        )
+      ) : history ? (
+        <>
+          <div className={styles.statGrid}>
+            <KartuStat ikon={<Clock3 size={18} />} nilai={history.statistik.totalJadwal} label="Jadwal MCU" warna="navy" />
+            <KartuStat ikon={<Stethoscope size={18} />} nilai={history.statistik.totalRekomendasi} label="Rekomendasi Dokter" warna="biru" />
+            <KartuStat ikon={<RefreshCw size={18} />} nilai={history.statistik.totalSiklusFollowUp} label="Siklus Follow Up" warna="kuning" />
+            <KartuStat ikon={<FileCheck2 size={18} />} nilai={history.statistik.totalFit} label="Hasil FIT" warna="hijau" />
           </div>
-        </div>
 
-        {memuatHistory ? (
-          <Memuat />
-        ) : !karyawanId ? (
-          <Kosong
-            judul="Belum ada karyawan dipilih"
-            keterangan="Pilih karyawan pada dropdown di atas untuk melihat riwayat MCU-nya."
-          />
-        ) : history ? (
-          <>
-            <div className={styles.statGrid} style={{ marginBottom: 18 }}>
-              <article className={styles.statCard}>
-                <div>
-                  <strong>{history.statistik.totalJadwal}</strong>
-                  <p>Total Jadwal MCU</p>
-                </div>
-              </article>
-
-              <article className={styles.statCard}>
-                <div>
-                  <strong>{history.statistik.totalRekomendasi}</strong>
-                  <p>Total Rekomendasi</p>
-                </div>
-              </article>
-
-              <article className={styles.statCard}>
-                <div>
-                  <strong>{history.statistik.totalSiklusFollowUp}</strong>
-                  <p>Siklus Follow Up</p>
-                </div>
-              </article>
-
-              <article className={styles.statCard}>
-                <div>
-                  <strong>{history.statistik.totalFit}</strong>
-                  <p>Total FIT</p>
-                </div>
-              </article>
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <div className={styles.tableNama} style={{ marginBottom: 6 }}>
-                <strong>{history.karyawan.nama}</strong>
-                <span>
-                  {history.karyawan.nik} - {history.karyawan.jabatan ?? '-'} -{' '}
-                  {history.karyawan.departemen.namaDepartemen}
-                </span>
-              </div>
-
-              <div className={styles.rowAksi}>
+          <Panel
+            judul={
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                <KaryawanSel
+                  nama={history.karyawan.nama}
+                  sub={`NIK ${history.karyawan.nik} · ${history.karyawan.jabatan ?? '-'} · ${history.karyawan.departemen.namaDepartemen}`}
+                  karyawanId={history.karyawan.id}
+                />
+              </span>
+            }
+            aksi={
+              <>
                 <BadgeStatus nilai={history.karyawan.statusKerja} />
                 {history.karyawan.statusKesehatanDirumahkan ? (
-                  <BadgeStatus
-                    nilai={history.karyawan.statusKesehatanDirumahkan}
-                  />
+                  <BadgeStatus nilai={history.karyawan.statusKesehatanDirumahkan} />
                 ) : null}
-              </div>
-            </div>
-
-            {history.riwayat.length > 0 ? (
-              <div className={styles.filterBar}>
-                <select
-                  className={styles.select}
-                  style={{ maxWidth: 180 }}
-                  value={tahunHistory}
-                  onChange={(event) => setTahunHistory(event.target.value)}
-                  aria-label="Filter tahun MCU"
-                >
-                  <option value="">Semua Tahun</option>
-                  {tahunRiwayat.map((tahun) => (
-                    <option key={tahun} value={tahun}>
-                      Tahun {tahun}
-                    </option>
-                  ))}
-                </select>
-                <span style={{ fontSize: 12, color: '#4a5768', alignSelf: 'center' }}>
-                  {riwayatTampil.length} dari {history.riwayat.length} jadwal MCU
-                </span>
-              </div>
-            ) : null}
-
+                {history.riwayat.length > 0 ? (
+                  <select
+                    className={styles.select}
+                    value={tahunHistory}
+                    onChange={(event) => setTahunHistory(event.target.value)}
+                    aria-label="Filter tahun MCU"
+                  >
+                    <option value="">Semua Tahun</option>
+                    {tahunRiwayat.map((tahun) => (
+                      <option key={tahun} value={tahun}>
+                        Tahun {tahun}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </>
+            }
+          >
             {history.riwayat.length === 0 ? (
-              <Kosong
-                judul="Belum ada riwayat MCU"
-                keterangan="Karyawan ini belum memiliki jadwal MCU."
-              />
+              <Kosong judul="Belum ada riwayat MCU" keterangan="Karyawan ini belum memiliki jadwal MCU." />
             ) : (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -363,181 +349,211 @@ function HistoryMcuContent() {
                     <tr>
                       <th>Kode MCU</th>
                       <th>Tanggal MCU</th>
-                      <th>Jenis</th>
                       <th>Klinik</th>
                       <th>Surat Pengantar</th>
-                      <th>Siklus Rekomendasi</th>
+                      <th>Rekomendasi</th>
                       <th>Induksi Ulang</th>
                     </tr>
                   </thead>
-
                   <tbody>
-                    {riwayatTampil.map((jadwal) => (
-                      <tr key={jadwal.id}>
-                        <td><KodeMcu kode={jadwal.kodeMcu} /></td>
-                        <td>{formatTanggal(jadwal.tanggalMcu)}</td>
-
-                        <td>
-                          <BadgeStatus nilai={jadwal.jenisMcu} />
-                        </td>
-
-                        <td>{jadwal.klinik?.namaKlinik ?? '-'}</td>
-
-                        <td>
-                          {jadwal.suratPengantar
-                            ? jadwal.suratPengantar.nomorSurat
-                            : '-'}
-                        </td>
-
-                        <td>
-                          {jadwal.hasilMcu?.rekomendasi.length ? (
-                            <div
-                              style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 4,
-                              }}
-                            >
-                              {jadwal.hasilMcu.rekomendasi.map((rekom) => (
-                                <div key={rekom.id}>
-                                  <BadgeStatus
-                                    nilai={rekom.status}
-                                    teks={`Ke-${rekom.siklusKe}: ${rekom.status === 'FIT' ? 'FIT' : rekom.status === 'UNFIT' ? 'UNFIT' : 'Follow Up'}`}
-                                  />
-                                  <div style={{ fontSize: 11, color: '#4a5768' }}>Dokter: {rekom.dokter.name}</div>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span style={{ color: '#4a5768' }}>
-                              Belum ada hasil
-                            </span>
-                          )}
-                        </td>
-
-                        <td>
-                          {jadwal.hasilMcu?.rekomendasi.find(
-                            (rekom) => rekom.induksiUlang,
-                          )?.induksiUlang ? (
-                            <BadgeStatus
-                              nilai={
-                                jadwal.hasilMcu.rekomendasi.find(
-                                  (rekom) => rekom.induksiUlang,
-                                )!.induksiUlang!.status
-                              }
-                            />
-                          ) : (
-                            '-'
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {riwayatTampil.map((jadwal) => {
+                      const akhir = rekomTerakhir(jadwal);
+                      const induksi = jadwal.hasilMcu?.rekomendasi.find((rekom) => rekom.induksiUlang)?.induksiUlang;
+                      return (
+                        <tr key={jadwal.id} {...barisWarna(akhir ? warnaRekomendasi(akhir.status) : null)}>
+                          <td>
+                            <KodeMcu kode={jadwal.kodeMcu} />
+                          </td>
+                          <td>
+                            <TanggalKalender tanggal={jadwal.tanggalMcu} sub={labelStatus(jadwal.jenisMcu)} />
+                          </td>
+                          <td>{jadwal.klinik?.namaKlinik ?? <span className={styles.redup}>-</span>}</td>
+                          <td>
+                            {jadwal.suratPengantar ? (
+                              <>
+                                <Pil warna="hijau">
+                                  <FileText size={12} /> Terbit
+                                </Pil>
+                                <span className={styles.subKecil}>{jadwal.suratPengantar.nomorSurat}</span>
+                              </>
+                            ) : (
+                              <span className={styles.redup}>-</span>
+                            )}
+                          </td>
+                          <td>
+                            {jadwal.hasilMcu?.rekomendasi.length ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                                {jadwal.hasilMcu.rekomendasi.map((rekom) => (
+                                  <div key={rekom.id}>
+                                    <Pil warna={warnaRekomendasi(rekom.status)}>
+                                      {rekom.siklusKe > 1 ? `FU ke-${rekom.siklusKe - 1}` : 'MCU'}:{' '}
+                                      {rekom.status === 'FOLLOW_UP' ? 'Follow Up' : rekom.status}
+                                    </Pil>
+                                    <span className={styles.subKecil}>
+                                      {rekom.dokter.name} · {tanggalPendek(rekom.tanggalSubmit)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className={styles.redup}>Belum ada hasil</span>
+                            )}
+                          </td>
+                          <td>{induksi ? <BadgeStatus nilai={induksi.status} /> : <span className={styles.redup}>-</span>}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
-          </>
-        ) : null}
-      </Panel>
+            <div className={styles.subKecil} style={{ padding: '10px 0' }}>
+              {riwayatTampil.length} dari {history.riwayat.length} jadwal MCU
+            </div>
+          </Panel>
+        </>
+      ) : null}
 
       {bolehLihatDurasi ? (
-      <Panel
-        judul="Durasi Tiap Tahapan Proses"
-        keterangan="50 kasus terakhir - satuan hari, dihitung antar tanggal tiap tahapan."
-      >
-        <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nama atau NIK karyawan..."
-            value={cariDurasi}
-            onChange={(event) => setCariDurasi(event.target.value)}
-          />
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 160 }}
-            value={filterBulan}
-            onChange={(event) => setFilterBulan(event.target.value)}
-          >
-            <option value="">Semua Bulan</option>
-            {Array.from({ length: 12 }, (_, index) => (
-              <option key={index + 1} value={index + 1}>
-                {new Intl.DateTimeFormat('id-ID', {
-                  month: 'long',
-                }).format(new Date(2026, index, 1))}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 130 }}
-            value={filterTahun}
-            onChange={(event) => setFilterTahun(event.target.value)}
-          >
-            <option value="">Semua Tahun</option>
-            {tahunTersedia.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {durasiTampil.length === 0 ? (
-          <Kosong
-            judul="Belum ada data durasi"
-            keterangan="Data akan muncul setelah ada hasil MCU yang diproses."
-          />
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Karyawan</th>
-                  <th>Tanggal MCU</th>
-                  <th className={styles.angka}>Daftar → Surat</th>
-                  <th className={styles.angka}>Pelaksanaan → Upload</th>
-                  <th className={styles.angka}>Upload → Rekomendasi</th>
-                  <th className={styles.angka}>Rekom → Karyawan</th>
-                  <th className={styles.angka}>Total Siklus FU</th>
-                  <th>Status Akhir</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {durasiTampil.map((item) => (
-                  <tr key={item.jadwalId}>
-                    <td>
-                      <div className={styles.tableNama}>
-                        <strong>{item.karyawan.nama}</strong>
-                        <span>{item.departemen}</span>
-                      </div>
-                    </td>
-
-                    <td>{formatTanggal(item.tanggalMcu)}</td>
-                    <td className={styles.angka}>{item.pendaftaranKeSurat ?? '-'} hari</td>
-                    <td className={styles.angka}>{item.pelaksanaanKeUpload ?? '-'} hari</td>
-                    <td className={styles.angka}>{item.uploadKeRekomendasi ?? '-'} hari</td>
-                    <td className={styles.angka}>{item.rekomendasiKeKaryawan ?? '-'} hari</td>
-                    <td className={styles.angka}>{item.totalSiklusFu ?? '-'} hari</td>
-
-                    <td>
-                      {item.statusAkhir ? (
-                        <BadgeStatus nilai={item.statusAkhir} />
-                      ) : (
-                        '-'
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <>
+          <div className={styles.statGrid} style={{ marginTop: 18 }}>
+            <KartuStat ikon={<FileText size={18} />} nilai={hari(rataRata.surat)} label="Rata-rata daftar → surat" warna="navy" />
+            <KartuStat ikon={<Timer size={18} />} nilai={hari(rataRata.upload)} label="Pelaksanaan → upload" warna="biru" />
+            <KartuStat ikon={<Hourglass size={18} />} nilai={hari(rataRata.rekom)} label="Upload → rekomendasi" warna="kuning" />
+            <KartuStat ikon={<Users size={18} />} nilai={hari(rataRata.karyawan)} label="Rekomendasi → karyawan" warna="hijau" />
           </div>
-        )}
-      </Panel>
+
+          <Panel
+            judul={
+              <>
+                <Timer size={16} /> Durasi tiap tahap proses
+              </>
+            }
+            keterangan="50 kasus terakhir, dalam hari. Bar merah = lebih lama dari 5 hari."
+            aksi={
+              <>
+                <select className={styles.select} value={filterBulan} onChange={(event) => {
+                  setFilterBulan(event.target.value);
+                  setHalamanDurasi(1);
+                }}>
+                  <option value="">Semua Bulan</option>
+                  {Array.from({ length: 12 }, (_, index) => (
+                    <option key={index + 1} value={index + 1}>
+                      {new Intl.DateTimeFormat('id-ID', { month: 'long' }).format(new Date(2026, index, 1))}
+                    </option>
+                  ))}
+                </select>
+                <select className={styles.select} value={filterTahun} onChange={(event) => {
+                  setFilterTahun(event.target.value);
+                  setHalamanDurasi(1);
+                }}>
+                  <option value="">Semua Tahun</option>
+                  {tahunTersedia.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </>
+            }
+          >
+            <div className={styles.filterBar}>
+              <KotakCari
+                nilai={cariDurasi}
+                onGanti={(nilai) => {
+                  setCariDurasi(nilai);
+                  setHalamanDurasi(1);
+                }}
+                placeholder="Cari nama atau NIK..." />
+            </div>
+
+            {durasiTampil.length === 0 ? (
+              <Kosong judul="Belum ada data durasi" keterangan="Data akan muncul setelah ada hasil MCU yang diproses." />
+            ) : (
+              <>
+                <div className={styles.tableWrap}>
+                  <table className={`${styles.table} ${styles.tabelDurasi}`}>
+                    <thead>
+                      <tr>
+                        <th>Karyawan</th>
+                        <th>Tanggal MCU</th>
+                        <th>Daftar → Surat</th>
+                        <th>MCU → Upload</th>
+                        <th>Upload → Rekom</th>
+                        <th>Rekom → Karyawan</th>
+                        <th>Siklus FU</th>
+                        <th>Status Akhir</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {durasiHalaman.map((item) => (
+                        <tr key={item.jadwalId}>
+                          <td>
+                            <KaryawanSel nama={item.karyawan.nama} sub={item.departemen} karyawanId={item.karyawan.id} />
+                          </td>
+                          <td>{tanggalPendek(item.tanggalMcu)}</td>
+                          <td>
+                            <BarDurasi hari={item.pendaftaranKeSurat} />
+                          </td>
+                          <td>
+                            <BarDurasi hari={item.pelaksanaanKeUpload} />
+                          </td>
+                          <td>
+                            <BarDurasi hari={item.uploadKeRekomendasi} />
+                          </td>
+                          <td>
+                            <BarDurasi hari={item.rekomendasiKeKaryawan} />
+                          </td>
+                          <td>
+                            {item.jumlahSiklus > 1 ? <Pil warna="ungu">{item.jumlahSiklus - 1}× FU</Pil> : null}
+                            {item.totalSiklusFu !== null ? (
+                              <span className={item.jumlahSiklus > 1 ? styles.subKecil : undefined}>{item.totalSiklusFu} hari</span>
+                            ) : item.jumlahSiklus > 1 ? null : (
+                              <span className={styles.redup}>–</span>
+                            )}
+                          </td>
+                          <td>
+                            {item.statusAkhir ? (
+                              <Pil warna={warnaRekomendasi(item.statusAkhir)}>
+                                {item.statusAkhir === 'FOLLOW_UP' ? 'Follow Up' : labelStatus(item.statusAkhir)}
+                              </Pil>
+                            ) : (
+                              <span className={styles.redup}>–</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginasiMcu
+                  halaman={halamanDurasi}
+                  total={durasiTampil.length}
+                  ukuran={UKURAN_DURASI}
+                  satuan="kasus"
+                  onGanti={setHalamanDurasi}
+                />
+              </>
+            )}
+          </Panel>
+        </>
       ) : null}
     </>
+  );
+}
+
+/** Bar durasi: panjang sebanding jumlah hari (maks 10), merah bila lebih dari 5 hari. */
+function BarDurasi({ hari }: { hari: number | null }) {
+  // Nilai negatif berarti tanggal tahapan tidak urut (data lama) - tidak ditampilkan sebagai durasi.
+  if (hari === null || hari < 0) return <span className={styles.redup}>–</span>;
+  const lebar = Math.min(100, Math.max(6, (hari / 10) * 100));
+  const lama = hari > 5;
+  return (
+    <span className={styles.durasi}>
+      <span>
+        <i style={{ width: `${lebar}%`, background: lama ? '#dc2f26' : '#4a5768' }} />
+      </span>
+      <b style={{ color: lama ? '#a8231b' : '#1d2734', fontSize: 12.5 }}>{hari} hr</b>
+    </span>
   );
 }

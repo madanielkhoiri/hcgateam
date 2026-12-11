@@ -10,6 +10,8 @@
 import Link from 'next/link';
 import {
   ArrowLeft,
+  Check,
+  ClipboardCheck,
   Download,
   FileText,
   Pencil,
@@ -27,12 +29,22 @@ import {
   Panel,
   Pesan,
   PilihBerkas,
-  NamaRiwayat,
   UmurAntrean,
+  ChipFilter,
+  KaryawanSel,
+  KotakCari,
+  PaginasiMcu,
+  Pil,
+  TabMcu,
+  barisWarna,
+  hariSejak,
+  tanggalPendek,
+  warnaRekomendasi,
+  warnaUmur,
+  waktuPendek,
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
-  formatWaktu,
   labelStatus,
   mcuApi,
   unduhBerkas,
@@ -41,7 +53,6 @@ import {
   type RekomendasiSaya,
   type StatusRekomendasi,
 } from '@/lib/mcu-api';
-import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
 import { useMcu } from '../layout';
 import { compressImage } from '@/lib/compress-image';
 import styles from '../mcu.module.css';
@@ -376,6 +387,8 @@ function RekomendasiAdminPage() {
   const [filterTahun, setFilterTahun] = useState('');
   const [halaman, setHalaman] = useState(1);
   const [totalRekomendasi, setTotalRekomendasi] = useState(0);
+  const [tab, setTab] = useState<'antrean' | 'ulang' | 'terbit'>(adalahDokter ? 'antrean' : 'terbit');
+  const [jumlah, setJumlah] = useState<{ semua: number; fit: number; fu: number; unfit: number } | null>(null);
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -391,6 +404,19 @@ function RekomendasiAdminPage() {
       if (filterBulan) parameter.set('bulan', filterBulan);
       if (filterTahun) parameter.set('tahun', filterTahun);
       if (cari.trim()) parameter.set('cari', cari.trim());
+
+      // Jumlah per keputusan (tombol pilihan), mengikuti filter lain.
+      const hitung = (statusRekom?: string) => {
+        const p = new URLSearchParams(parameter);
+        p.delete('status');
+        if (statusRekom) p.set('status', statusRekom);
+        p.set('halaman', '1');
+        p.set('ukuranHalaman', '1');
+        return mcuApi.ambil<HasilHalaman<Rekomendasi>>(`/rekomendasi?${p.toString()}`).then((h) => h.total);
+      };
+      void Promise.all([hitung(), hitung('FIT'), hitung('FOLLOW_UP'), hitung('UNFIT')])
+        .then(([semua, fit, fu, unfit]) => setJumlah({ semua, fit, fu, unfit }))
+        .catch(() => setJumlah(null));
 
       const [hasilRekom, daftarAntrean, daftarAntreanFu] = await Promise.all([
         mcuApi.ambil<HasilHalaman<Rekomendasi>>(`/rekomendasi?${parameter.toString()}`),
@@ -512,7 +538,7 @@ function RekomendasiAdminPage() {
     // null = tetap memakai berkas lama; terisi = berkas pengganti yang baru diupload.
     setFilePdfRekomendasi(null);
     setPdfTambahan(
-      (item.filePdfTambahan ?? []).map((path, index) => ({ path, nama: 'tersimpan' })),
+      (item.filePdfTambahan ?? []).map((path) => ({ path, nama: 'tersimpan' })),
     );
     setSuratRujukanFu(null);
     setFileCof(null);
@@ -672,43 +698,37 @@ function RekomendasiAdminPage() {
       <div className={styles.breadcrumb}>
         <Link href="/hc/mcu">MCU Periodik</Link>
         <span>/</span>
-        <strong>Review Dokter &amp; Rekomendasi</strong>
+        <strong>Rekomendasi Dokter</strong>
       </div>
 
       <div className={styles.pageHead}>
         <div className={styles.pageTitle}>
           <span className={styles.pageIcon}>
-            <Stethoscope size={26} />
+            <ClipboardCheck size={26} />
           </span>
 
           <div>
-            <h1>Review Dokter &amp; Penerbitan Rekomendasi</h1>
-            <p>
-              Dokter menetapkan FIT atau Follow Up. Untuk Follow Up, surat
-              rujukan diterbitkan Dokter di tahap ini juga. Admin Dept kemudian
-              meneruskan status rekomendasi ke akun karyawan.
-            </p>
+            <h1>Rekomendasi Dokter</h1>
+            <p>Review hasil MCU dan hasil Follow Up, lalu tetapkan FIT, Follow Up, atau UNFIT.</p>
           </div>
-        </div>
-
-        <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
         </div>
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
       {sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
 
-      <Panel
-        judul="Antrean Review Hasil MCU"
-        keterangan={`${antrean.length} hasil MCU menunggu keputusan Dokter.`}
-      >
+      <TabMcu
+        tabs={[
+          { kunci: 'antrean', label: 'Antrean Review', jumlah: antrean.length, merah: true },
+          { kunci: 'ulang', label: 'Review Ulang Hasil FU', jumlah: antreanFu.length, merah: true },
+          { kunci: 'terbit', label: 'Sudah Direkomendasi', jumlah: jumlah?.semua },
+        ]}
+        aktif={tab}
+        onGanti={(kunci) => setTab(kunci as 'antrean' | 'ulang' | 'terbit')}
+      />
+
+      {tab === 'antrean' ? (
+      <Panel>
         {memuat ? (
           <Memuat />
         ) : antrean.length === 0 ? (
@@ -723,41 +743,45 @@ function RekomendasiAdminPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Tanggal MCU</th>
-                  <th>Upload hasil</th>
-                  <th>Status</th>
+                  <th>Upload Hasil</th>
+                  <th>Menunggu</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
 
               <tbody>
-                {[...antrean].sort((a, b) => a.tanggalUpload.localeCompare(b.tanggalUpload)).map((item) => (
-                  <tr key={item.id}>
+                {[...antrean].sort((a, b) => a.tanggalUpload.localeCompare(b.tanggalUpload)).map((item) => {
+                  const hari = hariSejak(item.tanggalUpload);
+                  const warna = warnaUmur(hari);
+                  return (
+                  <tr key={item.id} {...barisWarna(warna)}>
                     <td>
-                      <div className={styles.tableNama}>
-                        <NamaRiwayat karyawanId={item.jadwalMcu.karyawan.id} nama={item.jadwalMcu.karyawan.nama} aktif={lihatRiwayat} />
-                        <span>{item.jadwalMcu.karyawan.nik} · {item.jadwalMcu.departemen.namaDepartemen}</span>
-                      </div>
+                      <KaryawanSel
+                        karyawanId={item.jadwalMcu.karyawan.id}
+                        nama={item.jadwalMcu.karyawan.nama}
+                        aktif={lihatRiwayat}
+                        sub={`${item.jadwalMcu.karyawan.nik} · ${item.jadwalMcu.departemen.namaDepartemen}`}
+                      />
                     </td>
 
-                    <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
-                    <td>{formatWaktu(item.tanggalUpload)}</td>
+                    <td>{tanggalPendek(item.jadwalMcu.tanggalMcu)}</td>
+                    <td>{waktuPendek(item.tanggalUpload)}</td>
 
                     <td>
-                      <div className={styles.tableNama}>
-                        <BadgeStatus nilai={item.statusReview} />
-                        <UmurAntrean sejak={item.tanggalUpload} />
-                      </div>
+                      <Pil warna={warna}>{hari <= 0 ? 'Hari ini' : `${hari} hari`}</Pil>
+                      {item.statusReview === 'DIREVIEW' ? <span className={styles.subKecil}>Sedang direview</span> : null}
                     </td>
 
                     <td>
                       <div className={styles.rowAksi}>
                       <button
                         type="button"
-                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                         onClick={() => void bukaFileHasil(item.id, item.jadwalMcu.karyawan.nama)}
+                        title="Lihat file hasil MCU"
+                        aria-label="Lihat file hasil MCU"
                       >
-                        <FileText size={12} />
-                        Lihat File
+                        <FileText size={14} />
                       </button>
                       <button
                         type="button"
@@ -767,22 +791,23 @@ function RekomendasiAdminPage() {
                         }
                         disabled={!adalahDokter}
                       >
+                        <Stethoscope size={14} />
                         Review &amp; Submit
                       </button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Panel>
+      ) : null}
 
-      <Panel
-        judul="Antrean Review Ulang Hasil Follow Up"
-        keterangan={`${antreanFu.length} hasil FU menunggu review ulang - loop berlanjut sampai FIT.`}
-      >
+      {tab === 'ulang' ? (
+      <Panel>
         {memuat ? (
           <Memuat />
         ) : antreanFu.length === 0 ? (
@@ -797,35 +822,37 @@ function RekomendasiAdminPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Siklus FU</th>
-                  <th>Submit hasil</th>
-                  <th>Catatan sebelumnya</th>
+                  <th>Submit Hasil</th>
+                  <th>Catatan Sebelumnya</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
 
               <tbody>
                 {[...antreanFu].sort((a, b) => a.tanggalSubmit.localeCompare(b.tanggalSubmit)).map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} {...barisWarna('kuning')}>
                     <td>
-                      <div className={styles.tableNama}>
-                        <NamaRiwayat karyawanId={item.followUp.karyawan.id} nama={item.followUp.karyawan.nama} aktif={lihatRiwayat} />
-                        <span>{item.followUp.karyawan.nik}</span>
-                      </div>
+                      <KaryawanSel
+                        karyawanId={item.followUp.karyawan.id}
+                        nama={item.followUp.karyawan.nama}
+                        aktif={lihatRiwayat}
+                        sub={item.followUp.karyawan.nik}
+                      />
                     </td>
 
-                    <td>Siklus ke-{item.followUp.siklusKe}</td>
+                    <td><Pil warna="ungu">FU ke-{item.followUp.siklusKe}</Pil></td>
                     <td>
-                      <div className={styles.tableNama}>
-                        <span style={{ color: '#1d2734', fontSize: 13 }}>{formatWaktu(item.tanggalSubmit)}</span>
+                      {waktuPendek(item.tanggalSubmit)}
+                      <span className={styles.subKecil}>
                         <UmurAntrean sejak={item.tanggalSubmit} />
-                      </div>
+                      </span>
                     </td>
 
                     <td
                       style={{
                         maxWidth: 280,
                         whiteSpace: 'normal',
-                        color: '#4a5768',
+                        color: '#56637a',
                       }}
                     >
                       {item.followUp.rekomendasi.catatanMedisTerbatas ?? '-'}
@@ -835,13 +862,14 @@ function RekomendasiAdminPage() {
                       <div className={styles.rowAksi}>
                       <button
                         type="button"
-                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                        className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                         onClick={() =>
                           void bukaFileHasil(item.followUp.rekomendasi.hasilMcuId, item.followUp.karyawan.nama, item.id)
                         }
+                        title="Lihat file hasil Follow Up"
+                        aria-label="Lihat file hasil Follow Up"
                       >
-                        <FileText size={12} />
-                        Lihat File
+                        <FileText size={14} />
                       </button>
                       <button
                         type="button"
@@ -855,6 +883,7 @@ function RekomendasiAdminPage() {
                         }
                         disabled={!adalahDokter}
                       >
+                        <Stethoscope size={14} />
                         Review Ulang
                       </button>
                       </div>
@@ -866,35 +895,15 @@ function RekomendasiAdminPage() {
           </div>
         )}
       </Panel>
+      ) : null}
 
-      <Panel
-        judul="Rekomendasi Terbit"
-        keterangan={`${totalRekomendasi} rekomendasi, ditampilkan ${rekomendasi.length} per halaman.`}
-      >
+      {tab === 'terbit' ? (
+      <Panel>
         <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nama atau NIK karyawan..."
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-          />
+          <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nama atau NIK…" />
 
           <select
             className={styles.select}
-            style={{ maxWidth: 170 }}
-            value={filterStatus}
-            onChange={(event) => setFilterStatus(event.target.value)}
-          >
-            <option value="">Semua Status</option>
-            <option value="FIT">FIT</option>
-            <option value="FOLLOW_UP">Follow Up</option>
-            <option value="UNFIT">UNFIT</option>
-          </select>
-
-          <select
-            className={styles.select}
-            style={{ maxWidth: 160 }}
             value={filterBulan}
             onChange={(event) => setFilterBulan(event.target.value)}
           >
@@ -910,7 +919,6 @@ function RekomendasiAdminPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 130 }}
             value={filterTahun}
             onChange={(event) => setFilterTahun(event.target.value)}
           >
@@ -921,6 +929,17 @@ function RekomendasiAdminPage() {
               </option>
             ))}
           </select>
+
+          <ChipFilter
+            nilai={filterStatus}
+            onGanti={setFilterStatus}
+            opsi={[
+              { nilai: '', label: 'Semua', jumlah: jumlah?.semua },
+              { nilai: 'FIT', label: 'FIT', jumlah: jumlah?.fit, warna: 'hijau' },
+              { nilai: 'FOLLOW_UP', label: 'Follow Up', jumlah: jumlah?.fu, warna: 'kuning' },
+              { nilai: 'UNFIT', label: 'UNFIT', jumlah: jumlah?.unfit, warna: 'merah' },
+            ]}
+          />
         </div>
 
         {memuat ? (
@@ -937,11 +956,12 @@ function RekomendasiAdminPage() {
                 <tr>
                   <th>Karyawan</th>
                   <th>Siklus</th>
-                  <th>Status</th>
+                  <th>Keputusan</th>
                   {bolehLihatPenyakit ? <th>Penyakit</th> : null}
                   <th>Dokter</th>
                   <th>Tanggal Submit</th>
                   <th>Diteruskan</th>
+                  <th>Berkas</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -950,63 +970,47 @@ function RekomendasiAdminPage() {
                 {rekomendasi.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <div className={styles.tableNama}>
-                        <NamaRiwayat
-                          karyawanId={item.hasilMcu.jadwalMcu.karyawan.id}
-                          nama={item.hasilMcu.jadwalMcu.karyawan.nama}
-                          aktif={lihatRiwayat}
-                        />
-                        <span>
-                          {item.hasilMcu.jadwalMcu.departemen.namaDepartemen}
-                        </span>
-                      </div>
+                      <KaryawanSel
+                        karyawanId={item.hasilMcu.jadwalMcu.karyawan.id}
+                        nama={item.hasilMcu.jadwalMcu.karyawan.nama}
+                        aktif={lihatRiwayat}
+                        sub={item.hasilMcu.jadwalMcu.departemen.namaDepartemen}
+                      />
                     </td>
 
-                    <td>Ke-{item.siklusKe}</td>
+                    <td>{item.siklusKe > 1 ? `FU ke-${item.siklusKe - 1}` : 'MCU'}</td>
 
                     <td>
-                      <BadgeStatus nilai={item.status} />
+                      <Pil warna={warnaRekomendasi(item.status)}>{labelStatus(item.status)}</Pil>
                     </td>
 
                     {bolehLihatPenyakit ? (
-                      <td>{item.status !== 'FIT' ? item.penyakit || '-' : '-'}</td>
+                      <td>{item.status !== 'FIT' && item.penyakit ? item.penyakit : <span className={styles.redup}>–</span>}</td>
                     ) : null}
 
                     <td>{item.dokter.name}</td>
-                    <td>{formatWaktu(item.tanggalSubmit)}</td>
+                    <td>{tanggalPendek(item.tanggalSubmit)}</td>
 
                     <td>
                       {item.diteruskanKeKaryawanAt ? (
-                        <BadgeStatus
-                          nilai="SELESAI"
-                          teks={formatTanggal(item.diteruskanKeKaryawanAt)}
-                        />
+                        <Pil warna="hijau">
+                          <Check size={13} /> {tanggalPendek(item.diteruskanKeKaryawanAt)}
+                        </Pil>
                       ) : (
-                        <BadgeStatus nilai="MENUNGGU" teks="Belum diteruskan" />
+                        <Pil warna="kuning">Belum diteruskan</Pil>
                       )}
                     </td>
 
                     <td>
-                      <div className={styles.rowAksi}>
-                        {item.suratRujukanFu ? (
-                          <button
-                            type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
-                            onClick={() => unduhRujukan(item)}
-                          >
-                            <Download size={12} />
-                            Surat Rujukan
-                          </button>
-                        ) : null}
-
+                      <div className={styles.rowAksi} style={{ flexWrap: 'wrap', maxWidth: 220, marginInline: 'auto' }}>
                         {item.filePdfRekomendasi ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
                             onClick={() => unduhPendukung(item, 'rekomendasi')}
                             title="PDF rekomendasi Dokter"
                           >
-                            <Download size={12} />
+                            <FileText size={12} />
                             PDF
                           </button>
                         ) : null}
@@ -1014,37 +1018,55 @@ function RekomendasiAdminPage() {
                           <button
                             key={index}
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
                             onClick={() => unduhPendukung(item, `rekomendasi-${index + 2}`)}
                             title={`PDF rekomendasi Dokter ke-${index + 2}`}
                           >
-                            <Download size={12} />
+                            <FileText size={12} />
                             PDF {index + 2}
                           </button>
                         ))}
+                        {item.suratRujukanFu ? (
+                          <button
+                            type="button"
+                            className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
+                            onClick={() => unduhRujukan(item)}
+                            title="Surat rujukan Follow Up"
+                          >
+                            <FileText size={12} />
+                            Rujukan
+                          </button>
+                        ) : null}
                         {item.fileCof ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
                             onClick={() => unduhPendukung(item, 'cof')}
                             title="Certificate of Fitness"
                           >
-                            <Download size={12} />
+                            <FileText size={12} />
                             COF
                           </button>
                         ) : null}
                         {item.fileSuk ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
                             onClick={() => unduhPendukung(item, 'suk')}
                             title="Surat Keterangan"
                           >
-                            <Download size={12} />
+                            <FileText size={12} />
                             SUK
                           </button>
                         ) : null}
+                        {!item.suratRujukanFu && !item.filePdfRekomendasi && !(item.filePdfTambahan ?? []).length && !item.fileCof && !item.fileSuk ? (
+                          <span className={styles.redup}>–</span>
+                        ) : null}
+                      </div>
+                    </td>
 
+                    <td>
+                      <div className={styles.rowAksi}>
                         {bolehTeruskan && !item.diteruskanKeKaryawanAt ? (
                           <button
                             type="button"
@@ -1052,7 +1074,7 @@ function RekomendasiAdminPage() {
                             onClick={() => teruskan(item)}
                             disabled={proses}
                           >
-                            <Send size={12} />
+                            <Send size={14} />
                             Teruskan
                           </button>
                         ) : null}
@@ -1061,13 +1083,13 @@ function RekomendasiAdminPage() {
                           <>
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                               onClick={() => bukaEdit(item)}
                               disabled={proses}
                               title="Koreksi isi rekomendasi"
+                              aria-label="Koreksi isi rekomendasi"
                             >
-                              <Pencil size={12} />
-                              Edit
+                              <Pencil size={14} />
                             </button>
                             <button
                               type="button"
@@ -1081,6 +1103,9 @@ function RekomendasiAdminPage() {
                             </button>
                           </>
                         ) : null}
+                        {!(bolehTeruskan && !item.diteruskanKeKaryawanAt) && !bolehKoreksi ? (
+                          <span className={styles.redup}>–</span>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -1090,12 +1115,15 @@ function RekomendasiAdminPage() {
           </div>
         )}
 
-        <PaginationBar
+        <PaginasiMcu
           halaman={halaman}
-          totalHalaman={hitungTotalHalaman(totalRekomendasi, UKURAN_HALAMAN)}
+          total={totalRekomendasi}
+          ukuran={UKURAN_HALAMAN}
+          satuan="rekomendasi"
           onGanti={setHalaman}
         />
       </Panel>
+      ) : null}
 
       {reviewTerbuka ? (
         <Dialog

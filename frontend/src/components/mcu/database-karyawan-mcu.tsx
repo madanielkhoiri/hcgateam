@@ -10,8 +10,20 @@
 import Link from 'next/link';
 import { CalendarPlus, Check, History, Pencil, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Kosong, Memuat, Panel, Pesan } from '@/components/mcu/mcu-ui';
-import { PaginationBar, hitungTotalHalaman } from '@/components/pagination/pagination-bar';
+import {
+  ChipFilter,
+  KaryawanSel,
+  Kosong,
+  KotakCari,
+  Memuat,
+  PaginasiMcu,
+  Panel,
+  Pesan,
+  Pil,
+  barisWarna,
+  tanggalPendek,
+  type WarnaMcu,
+} from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
   mcuApi,
@@ -26,13 +38,13 @@ const UKURAN_HALAMAN = 10;
 type TingkatMasa = 'expired' | 'merah' | 'kuning' | 'biru' | 'aman' | 'kosong';
 
 /** Warna masa berlaku MCU: biru ≤3 bulan, kuning ≤2, merah ≤1, merah tua bila sudah expired. */
-const WARNA: Record<TingkatMasa, { latar: string; teks: string; baris?: string }> = {
-  expired: { latar: '#7f1d1d', teks: '#ffffff', baris: '#fbe9e9' },
-  merah: { latar: '#dc2626', teks: '#ffffff', baris: '#fdf1f1' },
-  kuning: { latar: '#facc15', teks: '#3f2d00', baris: '#fefbe8' },
-  biru: { latar: '#2563eb', teks: '#ffffff', baris: '#eff5ff' },
-  aman: { latar: '#e7f6ee', teks: '#0b7a4b' },
-  kosong: { latar: '#eef1f5', teks: '#4a5768' },
+const WARNA_TINGKAT: Record<TingkatMasa, WarnaMcu | null> = {
+  expired: 'tua',
+  merah: 'merah',
+  kuning: 'kuning',
+  biru: 'biru',
+  aman: null,
+  kosong: null,
 };
 
 function tambahBulan(tanggal: Date, bulan: number) {
@@ -62,7 +74,7 @@ export function tingkatMasaMcu(tanggalExpired: string | null): TingkatMasa {
 function keteranganMasa(item: Karyawan, tingkat: TingkatMasa) {
   if (tingkat === 'kosong') return 'Belum ada data MCU';
   const sisa = item.sisaHariExpired ?? 0;
-  if (tingkat === 'expired') return `Expired ${Math.abs(sisa)} hari lalu`;
+  if (tingkat === 'expired') return `${Math.abs(sisa)} hari lalu`;
   if (sisa === 0) return 'Expired hari ini';
   return `${sisa} hari lagi`;
 }
@@ -73,6 +85,7 @@ export function DatabaseKaryawanMcu({
   bolehUbahHp,
   onJadwalkan,
   segarkan,
+  onJumlahPerlu,
 }: {
   departemen: Departemen[];
   /** HC boleh menyaring departemen; Admin Dept otomatis departemennya (dari server). */
@@ -81,6 +94,8 @@ export function DatabaseKaryawanMcu({
   onJadwalkan: (karyawan: Karyawan) => void;
   /** Ubah nilainya untuk memuat ulang (mis. setelah jadwal baru dibuat). */
   segarkan: number;
+  /** Dipanggil dengan jumlah karyawan expired + expired ≤ 3 bulan (kartu "Perlu dijadwalkan"). */
+  onJumlahPerlu?: (jumlah: number) => void;
 }) {
   const [data, setData] = useState<Karyawan[]>([]);
   const [total, setTotal] = useState(0);
@@ -92,6 +107,9 @@ export function DatabaseKaryawanMcu({
   const [cari, setCari] = useState('');
   const [filterDept, setFilterDept] = useState('');
   const [filterMasa, setFilterMasa] = useState('');
+  const [jumlah, setJumlah] = useState<{ semua: number; b3: number; b2: number; b1: number; expired: number } | null>(
+    null,
+  );
 
   const [editHpId, setEditHpId] = useState<number | null>(null);
   const [inputHp, setInputHp] = useState('');
@@ -110,6 +128,18 @@ export function DatabaseKaryawanMcu({
       if (cari.trim()) parameter.set('cari', cari.trim());
       if (filterDept) parameter.set('departemenId', filterDept);
       if (filterMasa) parameter.set('masaMcu', filterMasa);
+      // Jumlah per filter masa berlaku (untuk tombol pilihan), mengikuti cari & departemen.
+      const hitung = (masa?: string) => {
+        const p = new URLSearchParams(parameter);
+        p.delete('masaMcu');
+        if (masa) p.set('masaMcu', masa);
+        p.set('halaman', '1');
+        p.set('ukuranHalaman', '1');
+        return mcuApi.ambil<HasilHalaman<Karyawan>>(`/karyawan?${p.toString()}`).then((h) => h.total);
+      };
+      void Promise.all([hitung(), hitung('3'), hitung('2'), hitung('1'), hitung('expired')])
+        .then(([semua, b3, b2, b1, expired]) => setJumlah({ semua, b3, b2, b1, expired }))
+        .catch(() => setJumlah(null));
       const hasil = await mcuApi.ambil<HasilHalaman<Karyawan>>(`/karyawan?${parameter.toString()}`);
       setData(hasil.data);
       setTotal(hasil.total);
@@ -123,6 +153,10 @@ export function DatabaseKaryawanMcu({
   useEffect(() => {
     void muat();
   }, [muat, segarkan]);
+
+  useEffect(() => {
+    if (jumlah && onJumlahPerlu && !cari.trim() && !filterDept) onJumlahPerlu(jumlah.b3 + jumlah.expired);
+  }, [jumlah, onJumlahPerlu, cari, filterDept]);
 
   function mulaiEditHp(item: Karyawan) {
     setEditHpId(item.id);
@@ -149,26 +183,20 @@ export function DatabaseKaryawanMcu({
   }
 
   return (
-    <Panel
-      judul="Database Karyawan"
-      keterangan={`${total} karyawan aktif, diurutkan dari masa berlaku MCU yang paling dekat habis. Klik Jadwalkan untuk langsung membuat jadwal MCU.`}
-    >
+    <Panel>
       <div className={styles.filterBar}>
-        <input
-          className={styles.input}
-          style={{ maxWidth: 240 }}
-          placeholder="Cari nama atau NIK karyawan..."
-          value={cari}
-          onChange={(event) => {
-            setCari(event.target.value);
+        <KotakCari
+          nilai={cari}
+          onGanti={(nilai) => {
+            setCari(nilai);
             setHalaman(1);
           }}
+          placeholder="Cari nama atau NIK…"
         />
 
         {pilihDepartemen ? (
           <select
             className={styles.select}
-            style={{ maxWidth: 200 }}
             value={filterDept}
             onChange={(event) => {
               setFilterDept(event.target.value);
@@ -184,45 +212,20 @@ export function DatabaseKaryawanMcu({
           </select>
         ) : null}
 
-        <select
-          className={styles.select}
-          style={{ maxWidth: 220 }}
-          value={filterMasa}
-          onChange={(event) => {
-            setFilterMasa(event.target.value);
+        <ChipFilter
+          nilai={filterMasa}
+          onGanti={(nilai) => {
+            setFilterMasa(nilai);
             setHalaman(1);
           }}
-        >
-          <option value="">Semua masa berlaku</option>
-          <option value="expired">Sudah expired</option>
-          <option value="1">Expired ≤ 1 bulan</option>
-          <option value="2">Expired ≤ 2 bulan</option>
-          <option value="3">Expired ≤ 3 bulan</option>
-        </select>
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, margin: '4px 0 12px', justifyContent: 'center' }}>
-        {(
-          [
-            ['biru', '≤ 3 bulan'],
-            ['kuning', '≤ 2 bulan'],
-            ['merah', '≤ 1 bulan'],
-            ['expired', 'Expired'],
-          ] as const
-        ).map(([tingkat, teks]) => (
-          <span key={tingkat} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span
-              style={{
-                width: 12,
-                height: 12,
-                borderRadius: 3,
-                background: WARNA[tingkat].latar,
-                display: 'inline-block',
-              }}
-            />
-            {teks}
-          </span>
-        ))}
+          opsi={[
+            { nilai: '', label: 'Semua', jumlah: jumlah?.semua },
+            { nilai: '3', label: '≤ 3 bln', jumlah: jumlah?.b3, warna: 'biru' },
+            { nilai: '2', label: '≤ 2 bln', jumlah: jumlah?.b2, warna: 'kuning' },
+            { nilai: '1', label: '≤ 1 bln', jumlah: jumlah?.b1, warna: 'merah' },
+            { nilai: 'expired', label: 'Expired', jumlah: jumlah?.expired, warna: 'tua' },
+          ]}
+        />
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
@@ -242,22 +245,19 @@ export function DatabaseKaryawanMcu({
                 <th>Departemen</th>
                 <th>No. HP / WA</th>
                 <th>MCU Terakhir</th>
-                <th>Expired MCU</th>
+                <th>Masa Berlaku</th>
                 <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
               {data.map((item, index) => {
                 const tingkat = tingkatMasaMcu(item.tanggalMcuExpired);
-                const warna = WARNA[tingkat];
+                const warna = WARNA_TINGKAT[tingkat];
                 return (
-                  <tr key={item.id} style={warna.baris ? { background: warna.baris } : undefined}>
+                  <tr key={item.id} {...barisWarna(warna)}>
                     <td>{(halaman - 1) * UKURAN_HALAMAN + index + 1}</td>
                     <td>
-                      <div className={styles.tableNama}>
-                        <strong>{item.nama}</strong>
-                        <span>NIK {item.nik}</span>
-                      </div>
+                      <KaryawanSel nama={item.nama} sub={`NIK ${item.nik}`} />
                     </td>
                     <td>{item.departemen?.namaDepartemen ?? '-'}</td>
                     <td>
@@ -279,83 +279,73 @@ export function DatabaseKaryawanMcu({
                           />
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolIkon}`}
                             onClick={() => void simpanHp(item)}
                             disabled={menyimpanHp}
                             title="Simpan nomor HP"
                           >
-                            <Check size={12} />
+                            <Check size={14} />
                           </button>
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                             onClick={() => setEditHpId(null)}
                             disabled={menyimpanHp}
                             title="Batal"
                           >
-                            <X size={12} />
+                            <X size={14} />
                           </button>
                         </div>
                       ) : (
                         <div style={{ display: 'flex', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
-                          <span>{item.noTelepon || '-'}</span>
+                          {item.noTelepon ? <span>{item.noTelepon}</span> : <span className={styles.redup}>Belum diisi</span>}
                           {bolehUbahHp ? (
                             <button
                               type="button"
-                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                              className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                               onClick={() => mulaiEditHp(item)}
                               title="Ubah nomor HP"
+                              aria-label="Ubah nomor HP"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={14} />
                             </button>
                           ) : null}
                         </div>
                       )}
                     </td>
-                    <td>{item.tanggalMcuTerakhir ? formatTanggal(item.tanggalMcuTerakhir) : '-'}</td>
+                    <td>{item.tanggalMcuTerakhir ? tanggalPendek(item.tanggalMcuTerakhir) : <span className={styles.redup}>–</span>}</td>
                     <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                        <span
-                          style={{
-                            background: warna.latar,
-                            color: warna.teks,
-                            borderRadius: 999,
-                            padding: '2px 10px',
-                            fontSize: 12,
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {tingkat === 'expired'
-                            ? 'Expired'
-                            : item.tanggalMcuExpired
-                              ? formatTanggal(item.tanggalMcuExpired)
-                              : 'Belum ada'}
-                        </span>
-                        <span style={{ fontSize: 11, color: tingkat === 'expired' ? '#7f1d1d' : '#4a5768' }}>
-                          {tingkat === 'expired' && item.tanggalMcuExpired
-                            ? `${formatTanggal(item.tanggalMcuExpired)} · `
-                            : ''}
-                          {keteranganMasa(item, tingkat)}
-                        </span>
-                      </div>
+                      <Pil warna={warna ?? (tingkat === 'aman' ? 'hijau' : 'abu')}>
+                        {tingkat === 'expired'
+                          ? 'Expired'
+                          : item.tanggalMcuExpired
+                            ? tanggalPendek(item.tanggalMcuExpired)
+                            : 'Belum ada'}
+                      </Pil>
+                      <span
+                        className={styles.subKecil}
+                        title={item.tanggalMcuExpired ? `Expired ${formatTanggal(item.tanggalMcuExpired)}` : undefined}
+                      >
+                        {keteranganMasa(item, tingkat)}
+                      </span>
                     </td>
                     <td>
-                      <div className={styles.rowAksi} style={{ justifyContent: 'center' }}>
+                      <div className={styles.rowAksi}>
                         <button
                           type="button"
                           className={`${styles.tombol} ${styles.tombolKecil}`}
                           onClick={() => onJadwalkan(item)}
                         >
-                          <CalendarPlus size={12} />
+                          <CalendarPlus size={14} />
                           Jadwalkan
                         </button>
                         <Link
                           href={`/hc/mcu/riwayat?karyawan=${item.id}`}
-                          className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                          className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                           title="Riwayat MCU karyawan"
+                          aria-label="Riwayat MCU karyawan"
                         >
-                          <History size={12} />
+                          <History size={14} />
                         </Link>
                       </div>
                     </td>
@@ -367,9 +357,11 @@ export function DatabaseKaryawanMcu({
         </div>
       )}
 
-      <PaginationBar
+      <PaginasiMcu
         halaman={halaman}
-        totalHalaman={hitungTotalHalaman(total, UKURAN_HALAMAN)}
+        total={total}
+        ukuran={UKURAN_HALAMAN}
+        satuan="karyawan"
         onGanti={setHalaman}
       />
     </Panel>
