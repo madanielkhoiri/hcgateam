@@ -254,14 +254,18 @@ export function DatabaseKaryawanMcu({
               {ringkasan.map((r) => (
                 <tr key={r.departemenId}>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.namaDeptRingkas}
-                      onClick={() => pilihSel(r.departemenId, '')}
-                      title="Tampilkan semua karyawan departemen ini"
-                    >
-                      {r.namaDepartemen}
-                    </button>
+                    {pilihDepartemen ? (
+                      <button
+                        type="button"
+                        className={styles.namaDeptRingkas}
+                        onClick={() => pilihSel(r.departemenId, '')}
+                        title="Tampilkan semua karyawan departemen ini"
+                      >
+                        {r.namaDepartemen}
+                      </button>
+                    ) : (
+                      <b>{r.namaDepartemen}</b>
+                    )}
                   </td>
                   <td>
                     <b>{r.total}</b>

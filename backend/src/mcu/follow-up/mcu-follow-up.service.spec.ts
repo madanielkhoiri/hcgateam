@@ -287,6 +287,31 @@ describe('McuFollowUpService.reminderFuTerlambat', () => {
       }),
     );
   });
+
+  it('batas baru ikut disimpan agar Admin Dept bisa menjadwalkan ulang', async () => {
+    const { service, update } = buatService();
+    const baru = tambahHari(hariIni(), 14);
+
+    await service.reminderFuTerlambat(1, { batasBaru: baru.toISOString().slice(0, 10) }, aktor(UserRole.HC));
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          batasWaktuFu: expect.any(Date),
+          status: StatusFollowUp.TERLAMBAT_RESCHEDULE,
+        }),
+      }),
+    );
+  });
+
+  it('menolak batas baru di masa lalu', async () => {
+    const { service } = buatService();
+    const lalu = tambahHari(hariIni(), -2).toISOString().slice(0, 10);
+
+    await expect(service.reminderFuTerlambat(1, { batasBaru: lalu }, aktor(UserRole.HC))).rejects.toThrow(
+      'Batas FU baru tidak boleh lebih awal dari hari ini',
+    );
+  });
 });
 
 describe('McuFollowUpService.detail — melewatiBatas', () => {

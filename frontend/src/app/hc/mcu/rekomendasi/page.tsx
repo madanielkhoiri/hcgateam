@@ -9,7 +9,6 @@
 
 import Link from 'next/link';
 import {
-  ArrowLeft,
   Check,
   ClipboardCheck,
   Download,
@@ -21,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BadgeStatus,
   Dialog,
   Field,
   Kosong,
@@ -35,6 +33,7 @@ import {
   KotakCari,
   PaginasiMcu,
   Pil,
+  TanggalKalender,
   TabMcu,
   barisWarna,
   hariSejak,
@@ -44,7 +43,6 @@ import {
   waktuPendek,
 } from '@/components/mcu/mcu-ui';
 import {
-  formatTanggal,
   labelStatus,
   mcuApi,
   unduhBerkas,
@@ -146,22 +144,10 @@ function RekomendasiSayaPage() {
 
           <div>
             <h1>Rekomendasi MCU Saya</h1>
-            <p>
-              Status FIT/Follow Up beserta catatan &amp; PDF rekomendasi yang
-              ditulis Dokter untuk hasil MCU Anda.
-            </p>
+            <p>Keputusan Dokter atas hasil MCU Anda beserta catatan dan PDF-nya.</p>
           </div>
         </div>
 
-        <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-        </div>
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
@@ -180,8 +166,6 @@ function RekomendasiSayaPage() {
               <thead>
                 <tr>
                   <th>Tanggal MCU</th>
-                  <th>Jenis MCU</th>
-                  <th>Siklus</th>
                   <th>Status</th>
                   <th>Rekomendasi Dokter</th>
                   <th>Diteruskan</th>
@@ -192,12 +176,16 @@ function RekomendasiSayaPage() {
               <tbody>
                 {data.rekomendasi.map((item) => (
                   <tr key={item.id}>
-                    <td>{formatTanggal(item.hasilMcu.jadwalMcu.tanggalMcu)}</td>
-                    <td>{item.hasilMcu.jadwalMcu.jenisMcu}</td>
-                    <td>Ke-{item.siklusKe}</td>
+                    <td>
+                      <TanggalKalender
+                        tanggal={item.hasilMcu.jadwalMcu.tanggalMcu}
+                        sub={labelStatus(item.hasilMcu.jadwalMcu.jenisMcu)}
+                      />
+                    </td>
 
                     <td>
-                      <BadgeStatus nilai={item.status} />
+                      <Pil warna={warnaRekomendasi(item.status)}>{labelStatus(item.status)}</Pil>
+                      <span className={styles.subKecil}>{item.siklusKe > 1 ? `FU ke-${item.siklusKe - 1}` : 'MCU'}</span>
                     </td>
 
                     <td style={{ maxWidth: 360 }}>
@@ -212,9 +200,7 @@ function RekomendasiSayaPage() {
                     </td>
 
                     <td>
-                      {item.diteruskanKeKaryawanAt
-                        ? formatTanggal(item.diteruskanKeKaryawanAt)
-                        : '-'}
+                      {item.diteruskanKeKaryawanAt ? tanggalPendek(item.diteruskanKeKaryawanAt) : <span className={styles.redup}>-</span>}
                     </td>
 
                     <td>
@@ -955,11 +941,9 @@ function RekomendasiAdminPage() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
-                  <th>Siklus</th>
                   <th>Keputusan</th>
                   {bolehLihatPenyakit ? <th>Penyakit</th> : null}
                   <th>Dokter</th>
-                  <th>Tanggal Submit</th>
                   <th>Diteruskan</th>
                   <th>Berkas</th>
                   <th>Aksi</th>
@@ -978,18 +962,19 @@ function RekomendasiAdminPage() {
                       />
                     </td>
 
-                    <td>{item.siklusKe > 1 ? `FU ke-${item.siklusKe - 1}` : 'MCU'}</td>
-
                     <td>
                       <Pil warna={warnaRekomendasi(item.status)}>{labelStatus(item.status)}</Pil>
+                      <span className={styles.subKecil}>{item.siklusKe > 1 ? `FU ke-${item.siklusKe - 1}` : 'MCU'}</span>
                     </td>
 
                     {bolehLihatPenyakit ? (
                       <td>{item.status !== 'FIT' && item.penyakit ? item.penyakit : <span className={styles.redup}>–</span>}</td>
                     ) : null}
 
-                    <td>{item.dokter.name}</td>
-                    <td>{tanggalPendek(item.tanggalSubmit)}</td>
+                    <td>
+                      {item.dokter.name}
+                      <span className={styles.subKecil}>{tanggalPendek(item.tanggalSubmit)}</span>
+                    </td>
 
                     <td>
                       {item.diteruskanKeKaryawanAt ? (

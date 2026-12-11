@@ -11,10 +11,15 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, Download, FileSignature, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Download, FileSignature, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BadgeStatus,
+  KaryawanSel,
+  KotakCari,
+  Pil,
+  TanggalKalender,
+  tanggalPendek,
+  waktuPendek,
   Dialog,
   Field,
   Kosong,
@@ -23,8 +28,6 @@ import {
   Pesan,
 } from '@/components/mcu/mcu-ui';
 import {
-  formatTanggal,
-  formatWaktu,
   mcuApi,
   nilaiInputTanggal,
   type Klinik,
@@ -298,24 +301,11 @@ export default function SuratPengantarPage() {
 
           <div>
             <h1>Surat Pengantar MCU</h1>
-            <p>
-              Pilih beberapa jadwal MCU sekaligus ke satu klinik tujuan untuk
-              digabung jadi 1 surat batch (nomor otomatis + PDF). Klinik
-              terkoneksi menerima surat lewat akunnya; klinik non-terkoneksi
-              suratnya diunduh HC lalu dikirim manual.
-            </p>
+            <p>Gabungkan beberapa jadwal MCU ke satu klinik dalam 1 surat (nomor otomatis + PDF).</p>
           </div>
         </div>
 
         <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-
           {adalahHc ? (
             <button
               type="button"
@@ -367,27 +357,26 @@ export default function SuratPengantarPage() {
                 {menunggu.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <div className={styles.tableNama}>
-                        <strong>{item.karyawan.nama}</strong>
-                        <span>{item.karyawan.nik}</span>
-                      </div>
+                      <KaryawanSel nama={item.karyawan.nama} sub={`NIK ${item.karyawan.nik}`} karyawanId={item.karyawan.id} />
                     </td>
 
                     <td>{item.departemen.namaDepartemen}</td>
-                    <td>{formatTanggal(item.tanggalMcu)}</td>
+                    <td>
+                      <TanggalKalender tanggal={item.tanggalMcu} />
+                    </td>
 
                     <td>
                       {item.klinik ? (
                         <>
                           {item.klinik.namaKlinik}
                           {item.klinik.terkoneksi ? (
-                            <div style={{ marginTop: 4 }}>
-                              <BadgeStatus nilai="FIT" teks="Terkoneksi" />
-                            </div>
+                            <span className={styles.subKecil}>
+                              <Pil warna="hijau">Terkoneksi</Pil>
+                            </span>
                           ) : null}
                         </>
                       ) : (
-                        <span style={{ color: '#4a5768' }}>Belum dipilih</span>
+                        <Pil warna="kuning">Belum dipilih</Pil>
                       )}
                     </td>
                   </tr>
@@ -403,17 +392,10 @@ export default function SuratPengantarPage() {
         keterangan={`${suratTampil.length} dari ${surat.length} surat tercatat.`}
       >
         <div className={styles.filterBar}>
-          <input
-            className={styles.input}
-            style={{ maxWidth: 220 }}
-            placeholder="Cari nomor surat atau nama karyawan..."
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-          />
+          <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nomor surat atau nama karyawan…" />
 
           <select
             className={styles.select}
-            style={{ maxWidth: 170 }}
             value={filterStatus}
             onChange={(event) => setFilterStatus(event.target.value)}
           >
@@ -424,7 +406,6 @@ export default function SuratPengantarPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 160 }}
             value={filterBulan}
             onChange={(event) => setFilterBulan(event.target.value)}
           >
@@ -440,7 +421,6 @@ export default function SuratPengantarPage() {
 
           <select
             className={styles.select}
-            style={{ maxWidth: 130 }}
             value={filterTahun}
             onChange={(event) => setFilterTahun(event.target.value)}
           >
@@ -478,36 +458,28 @@ export default function SuratPengantarPage() {
                 {suratTampil.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <strong>{item.nomorSurat}</strong>
+                      <b style={{ fontSize: 12.5 }}>{item.nomorSurat}</b>
                     </td>
 
                     <td>
-                      <div className={styles.tableNama}>
-                        <strong>{item.jadwalMcu.length} karyawan</strong>
-                        <span>
-                          {item.jadwalMcu
-                            .map((jadwal) => jadwal.karyawan.nama)
-                            .join(', ')}
-                        </span>
-                      </div>
+                      <b>{item.jadwalMcu.length} karyawan</b>
+                      <span className={styles.subKecil} title={item.jadwalMcu.map((jadwal) => jadwal.karyawan.nama).join(', ')}>
+                        {item.jadwalMcu
+                          .slice(0, 2)
+                          .map((jadwal) => jadwal.karyawan.nama)
+                          .join(', ')}
+                        {item.jadwalMcu.length > 2 ? ` +${item.jadwalMcu.length - 2} lainnya` : ''}
+                      </span>
                     </td>
 
-                    <td>{item.klinik?.namaKlinik ?? '-'}</td>
-                    <td>{formatTanggal(item.tanggalTerbit)}</td>
+                    <td>{item.klinik?.namaKlinik ?? <span className={styles.redup}>-</span>}</td>
+                    <td>{tanggalPendek(item.tanggalTerbit)}</td>
 
                     <td>
-                      <BadgeStatus nilai={item.status} />
-                      {item.tanggalKirim ? (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            fontSize: 10.5,
-                            color: '#4a5768',
-                          }}
-                        >
-                          {formatWaktu(item.tanggalKirim)}
-                        </div>
-                      ) : null}
+                      <Pil warna={item.status === 'TERKIRIM' ? 'hijau' : 'kuning'}>
+                        {item.status === 'TERKIRIM' ? 'Terkirim' : 'Draft'}
+                      </Pil>
+                      {item.tanggalKirim ? <span className={styles.subKecil}>{waktuPendek(item.tanggalKirim)}</span> : null}
                     </td>
 
                     <td>
@@ -517,22 +489,24 @@ export default function SuratPengantarPage() {
                             href={urlUploads(item.filePdf)}
                             target="_blank"
                             rel="noreferrer"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
+                            title="Buka PDF surat"
+                            aria-label="Buka PDF surat"
                           >
-                            <Download size={12} />
-                            PDF
+                            <Download size={14} />
                           </a>
                         ) : null}
 
                         {adalahHc ? (
                           <button
                             type="button"
-                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}
+                            className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}
                             onClick={() => void cetakUlang(item)}
                             disabled={proses}
+                            title="Cetak ulang PDF surat"
+                            aria-label="Cetak ulang PDF surat"
                           >
-                            <RefreshCw size={12} />
-                            Cetak Ulang
+                            <RefreshCw size={14} />
                           </button>
                         ) : null}
 
@@ -572,6 +546,7 @@ export default function SuratPengantarPage() {
 
       {dialogTerbuka ? (
         <Dialog
+          lebar
           judul="Terbitkan Surat Pengantar"
           keterangan="Centang jadwal MCU yang akan digabung dalam 1 surat. Klinik tujuan otomatis mengikuti klinik di jadwal."
           onTutup={() => setDialogTerbuka(false)}

@@ -602,7 +602,8 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Di atas header & sidebar aplikasi (z-index 170-180) agar tombol tutup tidak tertimpa. */
+  z-index: 400;
   display: grid;
   place-items: center;
   padding: 18px;
@@ -1888,3 +1889,6 @@
 .ltDaftar { margin-top: 4px; border-top: 1px solid #e3e8ef; }
 .ltDaftarHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; }
 .ltDaftarHead strong { font-size: 13.5px; }
+
+/* Dialog lebar untuk form bertabel. */
+.dialog.dialogLebar { width: min(1000px, 100%); }

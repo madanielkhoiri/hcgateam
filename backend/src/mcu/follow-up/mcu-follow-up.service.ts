@@ -81,6 +81,14 @@ export class ReminderFuDto {
   @IsOptional()
   @IsString()
   catatan?: string;
+
+  /**
+   * Batas FU baru (opsional). Tanpa ini Admin Dept tidak bisa menjadwalkan
+   * ulang karena batas lama sudah lewat.
+   */
+  @IsOptional()
+  @IsDateString()
+  batasBaru?: string;
 }
 
 const FU_INCLUDE = {
@@ -718,9 +726,20 @@ export class McuFollowUpService {
       throw new BadRequestException('Follow Up ini sudah ditutup');
     }
 
+    const batasBaru = dto.batasBaru ? tanggalSaja(dto.batasBaru) : null;
+    if (batasBaru) {
+      if (selisihHari(hariIni(), batasBaru) < 0) {
+        throw new BadRequestException('Batas FU baru tidak boleh lebih awal dari hari ini');
+      }
+      if (followUp.tanggalMulaiFu && selisihHari(followUp.tanggalMulaiFu, batasBaru) < 0) {
+        throw new BadRequestException('Batas FU baru tidak boleh sebelum tanggal mulai FU');
+      }
+    }
+
     const diperbarui = await this.prisma.followUp.update({
       where: { id },
       data: {
+        ...(batasBaru ? { batasWaktuFu: batasBaru } : {}),
         status: StatusFollowUp.TERLAMBAT_RESCHEDULE,
         jumlahReminderHc: { increment: 1 },
         reminderTerakhirAt: new Date(),
@@ -744,8 +763,9 @@ export class McuFollowUpService {
           refId: diperbarui.id,
           judul: `Follow Up terlambat: ${diperbarui.karyawan.nama}`,
           pesan:
-            `Batas waktu Follow Up ${formatTanggalIndonesia(diperbarui.batasWaktuFu)} ` +
-            'terlewat tanpa penutupan. Mohon Admin Dept menjadwalkan Follow Up ulang. ' +
+            `Batas waktu Follow Up ${formatTanggalIndonesia(followUp.batasWaktuFu)} ` +
+            'terlewat tanpa penutupan. Mohon Admin Dept menjadwalkan Follow Up ulang' +
+            (batasBaru ? ` paling lambat ${formatTanggalIndonesia(batasBaru)}. ` : '. ') +
             `Reminder ke-${diperbarui.jumlahReminderHc}.` +
             (dto.catatan ? ` Catatan HC: ${dto.catatan.trim()}` : ''),
           ...item,

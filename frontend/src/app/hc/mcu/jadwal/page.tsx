@@ -510,20 +510,21 @@ export default function JadwalMcuPage() {
         <div className={styles.filterBar}>
           <KotakCari nilai={cari} onGanti={setCari} placeholder="Cari nama, NIK, atau kode MCU…" />
 
-          <select
-            className={styles.select}
-            value={filterDept}
-            onChange={(event) => setFilterDept(event.target.value)}
-          >
-            <option value="">Semua Departemen</option>
-            {departemen
-              .filter((item) => !lingkupDepartemen || lingkupDepartemen.some((d) => d.id === item.id))
-              .map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.namaDepartemen}
-              </option>
-            ))}
-          </select>
+          {/* Karyawan hanya melihat jadwalnya sendiri; Admin Dept satu departemen -> filter tidak perlu. */}
+          {lihatRiwayat && !lingkupDepartemen ? (
+            <select
+              className={styles.select}
+              value={filterDept}
+              onChange={(event) => setFilterDept(event.target.value)}
+            >
+              <option value="">Semua Departemen</option>
+              {departemen.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.namaDepartemen}
+                </option>
+              ))}
+            </select>
+          ) : null}
 
           <select
             className={styles.select}

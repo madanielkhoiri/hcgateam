@@ -8,7 +8,7 @@
 // ==================================================
 
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, ClipboardCheck, Eye, FileCheck2, FlaskConical, Replace, Stethoscope, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Eye, FileCheck2, FlaskConical, Replace, Stethoscope, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -38,7 +38,6 @@ import {
 } from '@/components/mcu/mcu-ui';
 import {
   formatTanggal,
-  formatWaktu,
   labelStatus,
   mcuApi,
   unduhBerkas,
@@ -141,23 +140,10 @@ function HasilSayaPage() {
 
           <div>
             <h1>Hasil MCU Saya</h1>
-            <p>
-              Riwayat MCU Anda per tahun. Hasil pemeriksaan lengkap disimpan
-              HC &amp; Dokter; Anda menerima rekomendasi dokter (FIT / Follow Up)
-              di menu Rekomendasi.
-            </p>
+            <p>Riwayat MCU Anda. Rekomendasi Dokter (FIT / Follow Up) ada di menu Rekomendasi.</p>
           </div>
         </div>
 
-        <div className={styles.headActions}>
-          <Link
-            href="/hc/mcu"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <ArrowLeft size={15} />
-            Kembali
-          </Link>
-        </div>
       </div>
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
@@ -193,7 +179,6 @@ function HasilSayaPage() {
                 <tr>
                   <th>Kode MCU</th>
                   <th>Tanggal MCU</th>
-                  <th>Jenis MCU</th>
                   <th>Tanggal Upload</th>
                   <th>Status Review</th>
                   <th>Rekomendasi Dokter</th>
@@ -204,9 +189,10 @@ function HasilSayaPage() {
                 {data.map((item) => (
                   <tr key={item.id}>
                     <td><KodeMcu kode={item.jadwalMcu.kodeMcu} /></td>
-                    <td>{formatTanggal(item.jadwalMcu.tanggalMcu)}</td>
-                    <td>{item.jadwalMcu.jenisMcu}</td>
-                    <td>{formatWaktu(item.tanggalUpload)}</td>
+                    <td>
+                      <TanggalKalender tanggal={item.jadwalMcu.tanggalMcu} sub={labelStatus(item.jadwalMcu.jenisMcu)} />
+                    </td>
+                    <td>{waktuPendek(item.tanggalUpload)}</td>
 
                     <td>
                       <BadgeStatus nilai={item.statusReview} />

@@ -7,7 +7,7 @@
 
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, ChevronDown, FileText, Info, Inbox, Loader2, Search, UploadCloud, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import styles from '@/app/hc/mcu/mcu.module.css';
 import { labelStatus, nadaStatus } from '@/lib/mcu-api';
 
@@ -111,6 +111,25 @@ export function KodeMcu({ kode }: { kode: string | null | undefined }) {
 // PESAN
 // ==================================================
 
+// Pesan error halaman ikut ditampilkan di dalam dialog yang sedang terbuka,
+// supaya pengguna yang menekan Simpan/Submit melihat alasan gagalnya
+// (sebelumnya pesan muncul di halaman di belakang dialog dan tertutup).
+type GalatTerbit = { id: number; isi: ReactNode } | null;
+let galatTerbit: GalatTerbit = null;
+let nomorGalat = 0;
+const pendengarGalat = new Set<() => void>();
+function umumkanGalat(nilai: GalatTerbit) {
+  galatTerbit = nilai;
+  pendengarGalat.forEach((dengar) => dengar());
+}
+function langgananGalat(dengar: () => void) {
+  pendengarGalat.add(dengar);
+  return () => {
+    pendengarGalat.delete(dengar);
+  };
+}
+const DalamDialog = createContext(false);
+
 export function Pesan({
   jenis,
   children,
@@ -118,6 +137,17 @@ export function Pesan({
   jenis: 'error' | 'sukses' | 'info';
   children: ReactNode;
 }) {
+  const dalamDialog = useContext(DalamDialog);
+  useEffect(() => {
+    if (jenis !== 'error' || dalamDialog) return;
+    nomorGalat += 1;
+    const id = nomorGalat;
+    umumkanGalat({ id, isi: children });
+    return () => {
+      if (galatTerbit?.id === id) umumkanGalat(null);
+    };
+  }, [jenis, children, dalamDialog]);
+
   const kelas =
     jenis === 'error'
       ? styles.noticeError
@@ -203,15 +233,40 @@ export function Dialog({
   onTutup,
   children,
   aksi,
+  lebar = false,
 }: {
   judul: string;
   keterangan?: string;
   onTutup: () => void;
   children: ReactNode;
   aksi?: ReactNode;
+  /** Dialog lebar untuk form yang berisi tabel (mis. Terbitkan Surat Pengantar). */
+  lebar?: boolean;
 }) {
+  // Error halaman yang muncul SETELAH dialog dibuka ditampilkan di dalam dialog.
+  const [galatSaatBuka] = useState(() => nomorGalat);
+  const galatHalaman = useSyncExternalStore(langgananGalat, () => galatTerbit, () => null);
+
+  // Tombol Esc menutup dialog (hanya dialog paling atas bila bertumpuk).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const tutupRef = useRef(onTutup);
+  useEffect(() => {
+    tutupRef.current = onTutup;
+  });
+  useEffect(() => {
+    const tekan = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const semua = document.querySelectorAll(`.${styles.overlay}`);
+      if (semua[semua.length - 1] !== overlayRef.current) return;
+      tutupRef.current();
+    };
+    window.addEventListener('keydown', tekan);
+    return () => window.removeEventListener('keydown', tekan);
+  }, []);
+
   return (
     <div
+      ref={overlayRef}
       className={styles.overlay}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -219,7 +274,7 @@ export function Dialog({
         }
       }}
     >
-      <div className={styles.dialog}>
+      <div className={`${styles.dialog} ${lebar ? styles.dialogLebar : ''}`}>
         <div className={styles.dialogHead}>
           <div>
             <h3>{judul}</h3>
@@ -236,7 +291,13 @@ export function Dialog({
           </button>
         </div>
 
-        {children}
+        <DalamDialog.Provider value={true}>
+          {children}
+
+          {galatHalaman && galatHalaman.id > galatSaatBuka ? (
+            <Pesan jenis="error">{galatHalaman.isi}</Pesan>
+          ) : null}
+        </DalamDialog.Provider>
 
         {aksi ? <div className={styles.dialogAksi}>{aksi}</div> : null}
       </div>

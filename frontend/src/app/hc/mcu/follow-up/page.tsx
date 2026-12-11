@@ -72,6 +72,26 @@ function statusFu(item: FollowUp): { teks: string; warna: WarnaMcu } {
   }
 }
 
+/** Tanggal (YYYY-MM-DD, WITA) hari ini ditambah n hari. */
+function tanggalIsoHariIni(tambahHari: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(
+    new Date(Date.now() + tambahHari * 86_400_000),
+  );
+}
+
+/** Tanggal paling awal yang boleh dipilih untuk pelaksanaan FU. */
+function minTanggalFu(item: FollowUp): string {
+  const hariIni = tanggalIsoHariIni(0);
+  const mulai = item.tanggalMulaiFu?.slice(0, 10);
+  return mulai && mulai > hariIni ? mulai : hariIni;
+}
+
+/** Batas FU sudah lewat sehingga tidak ada tanggal yang bisa dipilih. */
+function batasFuTerlewat(item: FollowUp): boolean {
+  const batas = item.batasWaktuFu?.slice(0, 10);
+  return Boolean(batas && batas < minTanggalFu(item));
+}
+
 /** Tanggal rentang: tanpa tahun bila tahun berjalan. */
 function tglRentang(nilai: string): string {
   return tanggalPendek(nilai, nilai.slice(0, 4) === String(new Date().getFullYear()));
@@ -134,6 +154,7 @@ export default function FollowUpPage() {
   const klinikManual = inputKlinik === 'manual';
   const [inputPosBiaya, setInputPosBiaya] = useState<'MANDIRI' | 'DITANGGUNG_HCGA'>('MANDIRI');
   const [inputCatatan, setInputCatatan] = useState('');
+  const [inputBatasBaru, setInputBatasBaru] = useState('');
   const [berkas, setBerkas] = useState<File | null>(null);
 
   const muat = useCallback(async () => {
@@ -297,6 +318,7 @@ export default function FollowUpPage() {
     try {
       await mcuApi.kirim(`/follow-up/${dialogReminder.id}/reminder`, {
         catatan: inputCatatan.trim() || undefined,
+        batasBaru: inputBatasBaru || undefined,
       });
 
       setSukses(
@@ -304,6 +326,7 @@ export default function FollowUpPage() {
       );
       setDialogReminder(null);
       setInputCatatan('');
+      setInputBatasBaru('');
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -480,9 +503,7 @@ export default function FollowUpPage() {
                   <th>Siklus</th>
                   <th>Rentang dari Dokter</th>
                   <th>Jadwal FU</th>
-                  <th>Biaya</th>
                   <th>Status</th>
-                  <th>Reminder</th>
                   <th>Hasil FU</th>
                   <th>Aksi</th>
                 </tr>
@@ -557,16 +578,18 @@ export default function FollowUpPage() {
                         ) : (
                           <span className={styles.redup}>Belum diajukan</span>
                         )}
+                        <span className={styles.subKecil}>
+                          Biaya: {item.posBiaya === 'DITANGGUNG_HCGA' ? 'Perusahaan' : 'Mandiri'}
+                        </span>
                       </td>
-
-                      <td>{item.posBiaya === 'DITANGGUNG_HCGA' ? 'Perusahaan' : 'Mandiri'}</td>
 
                       <td>
                         <Pil warna={status.warna}>{status.teks}</Pil>
-                      </td>
-
-                      <td>
-                        {item.jumlahReminderHc > 0 ? <Pil warna="merah">{item.jumlahReminderHc}x</Pil> : <span className={styles.redup}>–</span>}
+                        {item.jumlahReminderHc > 0 ? (
+                          <span className={styles.subKecil} style={{ color: '#a8231b', fontWeight: 700 }}>
+                            Reminder {item.jumlahReminderHc}x
+                          </span>
+                        ) : null}
                       </td>
 
                       <td>
@@ -656,6 +679,7 @@ export default function FollowUpPage() {
                               onClick={() => {
                                 setDialogReminder(item);
                                 setInputCatatan('');
+                                setInputBatasBaru(tanggalIsoHariIni(14));
                               }}
                             >
                               <AlarmClock size={14} />
@@ -782,7 +806,7 @@ export default function FollowUpPage() {
               <input
                 className={styles.input}
                 type="date"
-                min={inputMulai || undefined}
+                min={inputMulai && inputMulai > tanggalIsoHariIni(0) ? inputMulai : tanggalIsoHariIni(0)}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
@@ -839,23 +863,31 @@ export default function FollowUpPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={simpanTanggal}
-                disabled={proses || !inputTanggal || !inputKlinik || (klinikManual && !inputKlinikManual.trim())}
+                disabled={
+                  proses ||
+                  batasFuTerlewat(dialogTanggal) ||
+                  !inputTanggal ||
+                  !inputKlinik ||
+                  (klinikManual && !inputKlinikManual.trim())
+                }
               >
                 {proses ? 'Menyimpan...' : 'Ajukan & Kabari Klinik'}
               </button>
             </>
           }
         >
+          {batasFuTerlewat(dialogTanggal) ? (
+            <Pesan jenis="error">
+              Batas FU {formatTanggal(dialogTanggal.batasWaktuFu)} sudah terlewat, jadi belum ada tanggal yang bisa
+              dipilih. Minta HC menetapkan batas baru (Reminder FU Ulang / Koreksi rentang FU).
+            </Pesan>
+          ) : null}
           <div className={styles.formGrid}>
             <Field label="Tanggal Pelaksanaan FU (wajib)">
               <input
                 className={styles.input}
                 type="date"
-                min={(() => {
-                  const hariIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
-                  const mulai = dialogTanggal.tanggalMulaiFu?.slice(0, 10);
-                  return mulai && mulai > hariIni ? mulai : hariIni;
-                })()}
+                min={minTanggalFu(dialogTanggal)}
                 max={dialogTanggal.batasWaktuFu?.slice(0, 10)}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
@@ -950,7 +982,7 @@ export default function FollowUpPage() {
       {dialogReminder ? (
         <Dialog
           judul={`Reminder FU Ulang - ${dialogReminder.karyawan.nama}`}
-          keterangan={`Batas ${formatTanggal(dialogReminder.batasWaktuFu)} terlewat. Admin Dept akan diminta menjadwalkan FU ulang.`}
+          keterangan={`Batas ${formatTanggal(dialogReminder.batasWaktuFu)} terlewat. Tetapkan batas baru agar Admin Dept bisa menjadwalkan FU ulang.`}
           onTutup={() => setDialogReminder(null)}
           aksi={
             <>
@@ -967,13 +999,22 @@ export default function FollowUpPage() {
                 type="button"
                 className={`${styles.tombol} ${styles.tombolBahaya}`}
                 onClick={kirimReminder}
-                disabled={proses}
+                disabled={proses || !inputBatasBaru}
               >
                 {proses ? 'Mengirim...' : 'Kirim Reminder'}
               </button>
             </>
           }
         >
+          <Field label="Batas FU baru (wajib)">
+            <input
+              className={styles.input}
+              type="date"
+              min={tanggalIsoHariIni(0)}
+              value={inputBatasBaru}
+              onChange={(event) => setInputBatasBaru(event.target.value)}
+            />
+          </Field>
           <Field label="Catatan HC (opsional)" lebar>
             <textarea
               className={styles.textarea}
