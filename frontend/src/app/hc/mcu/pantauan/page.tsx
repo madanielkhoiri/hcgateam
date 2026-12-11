@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { Activity } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Kosong, Memuat, Panel, Pesan } from '@/components/mcu/mcu-ui';
+import { LeadTimeMcu } from '@/components/mcu/lead-time-mcu';
 import {
   formatTanggal,
   mcuApi,
@@ -70,14 +71,13 @@ export default function PantauanMcuPage() {
             <Activity size={26} />
           </span>
           <div>
-            <h1>Monitoring Proses &amp; Kepatuhan</h1>
-            <p>
-              Proses MCU yang tertahan melewati batas waktu, dan kepatuhan MCU
-              karyawan aktif per departemen.
-            </p>
+            <h1>Monitoring</h1>
+            <p>Lead time MCU, proses yang tertahan, dan kepatuhan MCU per departemen.</p>
           </div>
         </div>
       </div>
+
+      <LeadTimeMcu />
 
       {galat ? <Pesan jenis="error">{galat}</Pesan> : null}
 

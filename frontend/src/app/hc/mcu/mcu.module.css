@@ -1853,3 +1853,38 @@
 .kotakAngkaNol { opacity: .25; }
 .kotakAngkaAktif { outline: 3px solid #1d2734; outline-offset: 2px; opacity: 1; }
 .barisTotal td { background: #f5f7fa; font-weight: 800; border-top: 2px solid #e3e8ef; }
+
+/* ===== Lead Time MCU (Monitoring) ===== */
+.rentangBulan { display: flex; gap: 8px; align-items: center; }
+.rentangBulan label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4a5768; }
+.rentangBulan .input { width: auto; min-height: 34px; padding: 4px 8px; }
+.ltRingkas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0 6px; }
+.ltPersen { display: flex; align-items: baseline; gap: 8px; margin-right: auto; }
+.ltPersen strong { font-size: 26px; font-weight: 800; }
+.ltPersen span { color: #4a5768; font-size: 12.5px; }
+.ltLegenda {
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+  border: 1px solid #e3e8ef; border-radius: 999px; background: #ffffff;
+  color: #2c3a4b; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.ltLegenda i { width: 10px; height: 10px; border-radius: 3px; }
+.ltLegenda b { color: #1d2734; }
+.ltLegenda:hover { border-color: #cdd6e0; }
+.ltLegendaAktif { border-color: #1d2734; box-shadow: 0 0 0 1px #1d2734; }
+.ltGrafik { display: flex; flex-direction: column; gap: 9px; padding: 10px 0 12px; }
+.ltBaris { display: grid; grid-template-columns: 80px 1fr 52px; align-items: center; gap: 12px; }
+.ltBulan { color: #4a5768; font-size: 12.5px; font-weight: 600; text-align: right; }
+.ltTrek { display: flex; height: 28px; overflow: hidden; border-radius: 7px; background: #f5f7fa; }
+.ltSegmen {
+  min-width: 26px; height: 100%; padding: 0 6px; border: 0; cursor: pointer;
+  color: #ffffff; font: inherit; font-size: 12px; font-weight: 800;
+  transition: filter .12s;
+}
+.ltSegmen:hover { filter: brightness(1.08); }
+.ltSegmenAktif { box-shadow: inset 0 0 0 3px #1d2734; }
+.ltKosong { align-self: center; padding-left: 10px; color: #8794a5; font-size: 12px; }
+.ltTotal { color: #1d2734; font-size: 13px; font-weight: 800; }
+.ltTotal small { margin-left: 4px; color: #8794a5; font-size: 11px; font-weight: 600; }
+.ltDaftar { margin-top: 4px; border-top: 1px solid #e3e8ef; }
+.ltDaftarHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; }
+.ltDaftarHead strong { font-size: 13.5px; }

@@ -7,6 +7,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { BATAS_MACET_HARI, BULAN_REMINDER_SEBELUM_EXPIRED } from '../mcu.constants';
 import {
+  JenisMcu,
   StatusFollowUp,
   StatusInduksiUlang,
   StatusKerja,
@@ -296,6 +297,86 @@ export class McuDashboardService {
         jadwalMcuBerikutnya: item.jadwalMcu[0]?.tanggalMcu ?? null,
       };
     });
+  }
+
+  /**
+   * Lead time MCU terhadap expired: tiap jadwal MCU Berkala (tidak dibatalkan)
+   * dibandingkan tanggal MCU-nya dengan expired MCU yang berlaku saat dijadwalkan.
+   * biru = MCU paling lambat H-7, kuning = H-6 s/d hari H, merah = H+1 atau lewat.
+   * Dikelompokkan per bulan tanggal MCU (YYYY-MM) dalam rentang [dari, sampai].
+   */
+  async leadTimeMcu(dari: Date, sampai: Date) {
+    const jadwal = await this.prisma.jadwalMcu.findMany({
+      where: {
+        jenisMcu: JenisMcu.BERKALA,
+        statusPendaftaran: { not: StatusPendaftaran.DIBATALKAN },
+        tanggalMcu: { gte: dari, lte: sampai },
+      },
+      select: {
+        id: true,
+        kodeMcu: true,
+        tanggalMcu: true,
+        tanggalExpiredAcuan: true,
+        statusPendaftaran: true,
+        karyawan: { select: { id: true, nik: true, nama: true } },
+        departemen: { select: { namaDepartemen: true } },
+      },
+      orderBy: [{ tanggalMcu: 'asc' }, { id: 'asc' }],
+    });
+
+    type Kategori = 'biru' | 'kuning' | 'merah';
+    const bulanan = new Map<
+      string,
+      { bulan: string; biru: number; kuning: number; merah: number; tanpaAcuan: number }
+    >();
+    // Semua bulan dalam rentang tetap tampil walau kosong.
+    const indeksAkhir = sampai.getUTCFullYear() * 12 + sampai.getUTCMonth();
+    for (let i = dari.getUTCFullYear() * 12 + dari.getUTCMonth(); i <= indeksAkhir; i += 1) {
+      const kunci = `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+      bulanan.set(kunci, { bulan: kunci, biru: 0, kuning: 0, merah: 0, tanpaAcuan: 0 });
+    }
+
+    const daftar: Array<{
+      jadwalId: number;
+      kodeMcu: string | null;
+      bulan: string;
+      karyawan: { id: number; nik: string; nama: string };
+      departemen: string;
+      tanggalMcu: Date;
+      tanggalExpired: Date;
+      selisihHari: number;
+      kategori: Kategori;
+      statusPendaftaran: StatusPendaftaran;
+    }> = [];
+
+    for (const item of jadwal) {
+      const t = item.tanggalMcu;
+      const kunci = `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
+      const baris = bulanan.get(kunci);
+      if (!baris) continue;
+      if (!item.tanggalExpiredAcuan) {
+        baris.tanpaAcuan += 1;
+        continue;
+      }
+      // Negatif = MCU sebelum expired (H-n), positif = sesudah expired (H+n).
+      const selisih = selisihHari(item.tanggalExpiredAcuan, item.tanggalMcu);
+      const kategori: Kategori = selisih <= -7 ? 'biru' : selisih <= 0 ? 'kuning' : 'merah';
+      baris[kategori] += 1;
+      daftar.push({
+        jadwalId: item.id,
+        kodeMcu: item.kodeMcu,
+        bulan: kunci,
+        karyawan: item.karyawan,
+        departemen: item.departemen.namaDepartemen,
+        tanggalMcu: item.tanggalMcu,
+        tanggalExpired: item.tanggalExpiredAcuan,
+        selisihHari: selisih,
+        kategori,
+        statusPendaftaran: item.statusPendaftaran,
+      });
+    }
+
+    return { bulan: [...bulanan.values()], daftar };
   }
 
   /**

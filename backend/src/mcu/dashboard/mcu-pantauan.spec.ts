@@ -181,3 +181,47 @@ describe('McuLogAksesService', () => {
     await expect(service.daftar({ id: 1, role, username: 'x' }, { cari: 'budi' })).resolves.toEqual([]);
   });
 });
+
+describe('McuDashboardService.leadTimeMcu', () => {
+  const tgl = (s: string) => new Date(`${s}T00:00:00.000Z`);
+  function jadwal(id: number, tanggalMcu: string, expired: string | null) {
+    return {
+      id,
+      kodeMcu: `K-${id}`,
+      tanggalMcu: tgl(tanggalMcu),
+      tanggalExpiredAcuan: expired ? tgl(expired) : null,
+      statusPendaftaran: 'SELESAI',
+      karyawan: { id, nik: String(id), nama: `K${id}` },
+      departemen: { namaDepartemen: 'HCGA' },
+    };
+  }
+
+  it('mengelompokkan per bulan: biru <= H-7, kuning H-6 s/d H, merah >= H+1', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      jadwal(1, '2026-11-01', '2026-11-08'), // H-7 -> biru
+      jadwal(2, '2026-11-05', '2026-11-08'), // H-3 -> kuning
+      jadwal(3, '2026-11-08', '2026-11-08'), // H   -> kuning
+      jadwal(4, '2026-11-20', '2026-11-08'), // H+12 -> merah
+      jadwal(5, '2026-12-02', null), // tanpa acuan
+    ]);
+    const service = new McuDashboardService({ jadwalMcu: { findMany } } as any);
+    const hasil = await service.leadTimeMcu(tgl('2026-10-01'), tgl('2026-12-31'));
+
+    expect(hasil.bulan).toEqual([
+      { bulan: '2026-10', biru: 0, kuning: 0, merah: 0, tanpaAcuan: 0 },
+      { bulan: '2026-11', biru: 1, kuning: 2, merah: 1, tanpaAcuan: 0 },
+      { bulan: '2026-12', biru: 0, kuning: 0, merah: 0, tanpaAcuan: 1 },
+    ]);
+    expect(hasil.daftar.map((d) => [d.jadwalId, d.selisihHari, d.kategori])).toEqual([
+      [1, -7, 'biru'],
+      [2, -3, 'kuning'],
+      [3, 0, 'kuning'],
+      [4, 12, 'merah'],
+    ]);
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      jenisMcu: 'BERKALA',
+      statusPendaftaran: { not: 'DIBATALKAN' },
+      tanggalMcu: { gte: tgl('2026-10-01'), lte: tgl('2026-12-31') },
+    });
+  });
+});

@@ -103,6 +103,36 @@ export class McuDashboardController {
     return this.service.prosesMacet();
   }
 
+  /**
+   * Lead time MCU terhadap expired per bulan — untuk HC (Admin ikut sebagai HC).
+   * `dari` & `sampai` format YYYY-MM; default 5 bulan lalu s/d 2 bulan ke depan.
+   */
+  @Get('pantauan/lead-time')
+  leadTime(@Aktor() aktor: AktorMcu, @Query('dari') dari?: string, @Query('sampai') sampai?: string) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    const bulan = (nilai: string | undefined, geser: number) => {
+      const cocok = /^(\d{4})-(\d{2})$/.exec(nilai ?? '');
+      if (cocok) return { tahun: Number(cocok[1]), bulan: Number(cocok[2]) - 1 };
+      const kini = new Date();
+      const indeks = kini.getFullYear() * 12 + kini.getMonth() + geser;
+      return { tahun: Math.floor(indeks / 12), bulan: indeks % 12 };
+    };
+    const awal = bulan(dari, -5);
+    const akhir = bulan(sampai, 2);
+    let tanggalDari = new Date(Date.UTC(awal.tahun, awal.bulan, 1));
+    let tanggalSampai = new Date(Date.UTC(akhir.tahun, akhir.bulan + 1, 0));
+    if (tanggalDari > tanggalSampai) {
+      [tanggalDari, tanggalSampai] = [
+        new Date(Date.UTC(akhir.tahun, akhir.bulan, 1)),
+        new Date(Date.UTC(awal.tahun, awal.bulan + 1, 0)),
+      ];
+    }
+    // Batasi 24 bulan agar grafik tetap terbaca.
+    const batas = new Date(Date.UTC(tanggalSampai.getUTCFullYear(), tanggalSampai.getUTCMonth() - 23, 1));
+    if (tanggalDari < batas) tanggalDari = batas;
+    return this.service.leadTimeMcu(tanggalDari, tanggalSampai);
+  }
+
   /** Kepatuhan MCU per departemen — untuk HC (Admin ikut sebagai HC). */
   @Get('pantauan/kepatuhan')
   kepatuhan(@Aktor() aktor: AktorMcu) {

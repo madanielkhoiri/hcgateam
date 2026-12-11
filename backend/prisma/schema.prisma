@@ -1599,6 +1599,8 @@ model JadwalMcu {
   suratPengantarId  Int?              @map("surat_pengantar_id")
   statusPendaftaran StatusPendaftaran @default(DRAFT) @map("status_pendaftaran")
   tanggalLock       DateTime          @map("tanggal_lock") @db.Date
+  /// Expired MCU karyawan yang berlaku saat jadwal dibuat - acuan lead time di Monitoring.
+  tanggalExpiredAcuan DateTime?       @map("tanggal_expired_acuan") @db.Date
   catatan           String?           @db.Text
   diubahOlehHcId    Int?              @map("diubah_oleh_hc_id")
   diubahOlehHcAt    DateTime?         @map("diubah_oleh_hc_at")

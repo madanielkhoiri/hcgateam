@@ -327,6 +327,7 @@ export class McuJadwalService {
         klinikId: dto.klinikId ?? null,
         statusPendaftaran: this.statusMenurutTanggal(tanggalMcu),
         tanggalLock: this.hitungTanggalLock(tanggalMcu),
+        tanggalExpiredAcuan: karyawan.tanggalMcuExpired,
         catatan: dto.catatan?.trim() || null,
         dibuatOlehId: aktor.id,
       },
