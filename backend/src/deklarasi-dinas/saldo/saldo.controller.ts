@@ -9,6 +9,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
@@ -54,7 +55,7 @@ function filterFileGambar(
 
   if (!tipeDiizinkan.includes(file.mimetype)) {
     return callback(
-      new Error('File bukti pengembalian harus berupa JPG, PNG, atau WEBP.'),
+      new BadRequestException('File bukti pengembalian harus berupa JPG, PNG, atau WEBP.'),
       false,
     );
   }

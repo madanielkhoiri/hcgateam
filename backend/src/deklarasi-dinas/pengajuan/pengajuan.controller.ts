@@ -12,6 +12,7 @@ import {
   UploadedFiles,
   UseGuards,
   UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   FileFieldsInterceptor,
@@ -68,7 +69,7 @@ function filterFileDokumenDanGambar(
 
   if (!tipeDiizinkan.includes(file.mimetype)) {
     return callback(
-      new Error(
+      new BadRequestException(
         'File harus berupa PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, atau XLSX.',
       ),
       false,

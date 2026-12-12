@@ -10,6 +10,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
@@ -69,7 +70,7 @@ const opsiUploadNota = {
 
     if (!tipeDiizinkan.includes(file.mimetype)) {
       return callback(
-        new Error('File nota harus berupa JPG, PNG, atau WEBP.'),
+        new BadRequestException('File nota harus berupa JPG, PNG, atau WEBP.'),
         false,
       );
     }
