@@ -419,6 +419,22 @@ export class OcrSpaceService {
       return 0;
     }
 
+    /*
+     * OCR sering memecah satu baris struk menjadi dua potong: label di kiri
+     * ("TOTAL") dan nominal di kanan ("Rp 98.000"). Top nominal bisa sedikit
+     * di atas label, sehingga setelah diurutkan ia berada SEBELUM label dan
+     * pencarian ke bawah malah mengambil baris TUNAI. Cek dulu nominal yang
+     * sejajar di kanan label.
+     */
+    const nominalSejajar = this.ambilNominalSejajarKanan(
+      semuaBaris,
+      barisLabel,
+    );
+
+    if (nominalSejajar > 0) {
+      return nominalSejajar;
+    }
+
     const kandidat: {
       nilai: number;
       jarak: number;
@@ -464,6 +480,40 @@ export class OcrSpaceService {
     });
 
     return kandidat[0].nilai;
+  }
+
+  /** Nominal pada potongan baris lain yang sejajar (setinggi) dan berada di kanan label. */
+  private ambilNominalSejajarKanan(
+    semuaBaris: BarisOcr[],
+    barisLabel: BarisOcr,
+  ): number {
+    const tinggiLabel = Math.max(
+      0,
+      ...barisLabel.words.map((word) =>
+        typeof word.Height === 'number' ? word.Height : 0,
+      ),
+    );
+    const toleransi = Math.max(8, (tinggiLabel || 20) * 0.6);
+
+    const sejajar = semuaBaris
+      .filter(
+        (item) =>
+          item !== barisLabel &&
+          Math.abs(item.top - barisLabel.top) <= toleransi &&
+          item.left >= barisLabel.right &&
+          !this.apakahBarisPembayaranAtauInfo(item.lower),
+      )
+      .sort((a, b) => a.left - b.left);
+
+    for (const item of sejajar) {
+      const nominal = this.ambilSemuaNominalDenganPosisi(item.teks);
+
+      if (nominal.length > 0) {
+        return nominal[nominal.length - 1].nilai;
+      }
+    }
+
+    return 0;
   }
 
   private hitungPrioritasNominal(lower: string): number {

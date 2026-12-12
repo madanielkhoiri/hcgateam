@@ -86,7 +86,10 @@ describe('OcrSpaceService.bacaNota — gating awal', () => {
 
   it('menggabungkan ErrorMessage array dengan koma', async () => {
     const service = buatService();
-    mockFetchJson({ IsErroredOnProcessing: true, ErrorMessage: ['Error A', 'Error B'] });
+    mockFetchJson({
+      IsErroredOnProcessing: true,
+      ErrorMessage: ['Error A', 'Error B'],
+    });
 
     const hasil = await service.bacaNota(filePath);
 
@@ -106,7 +109,9 @@ describe('OcrSpaceService.bacaNota — ekstraksi nominal dari teks fallback', ()
 
   it('tidak salah ambil dari SUBTOTAL / TOTAL HARGA, tetap pilih TOTAL final', async () => {
     const service = buatService();
-    mockFetchJson(hasilOcr('SUBTOTAL Rp 90.000\nTOTAL HARGA Rp 95.000\nTOTAL Rp 100.000'));
+    mockFetchJson(
+      hasilOcr('SUBTOTAL Rp 90.000\nTOTAL HARGA Rp 95.000\nTOTAL Rp 100.000'),
+    );
 
     const hasil = await service.bacaNota(filePath);
 
@@ -142,7 +147,11 @@ describe('OcrSpaceService.bacaNota — ekstraksi nominal dari teks fallback', ()
 
   it('kalau tidak ada label sama sekali, fallback ke angka terbesar yang masuk akal (bukan tanggal/telepon)', async () => {
     const service = buatService();
-    mockFetchJson(hasilOcr('Tanggal 05/01/2026\nTelp 081234567890\nBiaya makan siang 75.000'));
+    mockFetchJson(
+      hasilOcr(
+        'Tanggal 05/01/2026\nTelp 081234567890\nBiaya makan siang 75.000',
+      ),
+    );
 
     const hasil = await service.bacaNota(filePath);
 
@@ -162,7 +171,11 @@ describe('OcrSpaceService.bacaNota — ekstraksi nominal dari teks fallback', ()
 describe('OcrSpaceService.bacaNota — aturan khusus Pertamina/SPBU', () => {
   it('mengonversi format koma SPBU (250,00 berarti Rp 250.000) dan diprioritaskan sebelum logika umum', async () => {
     const service = buatService();
-    mockFetchJson(hasilOcr('SPBU PERTAMINA\nPERTAMAX\nTOTAL Rp 250,00\nTUNAI Rp 300,00\nKEMBALI Rp 50,00'));
+    mockFetchJson(
+      hasilOcr(
+        'SPBU PERTAMINA\nPERTAMAX\nTOTAL Rp 250,00\nTUNAI Rp 300,00\nKEMBALI Rp 50,00',
+      ),
+    );
 
     const hasil = await service.bacaNota(filePath);
 
@@ -192,7 +205,11 @@ describe('OcrSpaceService.bacaNota — aturan khusus Pertamina/SPBU', () => {
 
 describe('OcrSpaceService.bacaNota — ekstraksi dari layout overlay (posisi baris)', () => {
   function baris(teks: string, top: number) {
-    return { LineText: teks, MinTop: top, Words: [{ WordText: teks, Left: 0, Top: top, Width: 50, Height: 10 }] };
+    return {
+      LineText: teks,
+      MinTop: top,
+      Words: [{ WordText: teks, Left: 0, Top: top, Width: 50, Height: 10 }],
+    };
   }
 
   it('mengambil nominal dari baris TERPISAH tepat di bawah label TOTAL', async () => {
@@ -210,4 +227,50 @@ describe('OcrSpaceService.bacaNota — ekstraksi dari layout overlay (posisi bar
     expect(hasil.nominal_ocr).toBe(120000);
   });
 
+  it('struk 2 kolom: nominal TOTAL sejajar di kanan (top sedikit di atas label) tidak tertukar dengan TUNAI', async () => {
+    // Hasil OCR.space asli: label & nominal jadi baris terpisah, "Rp 98.000" top 504 < "TOTAL" top 505.
+    const potong = (
+      teks: string,
+      top: number,
+      kata: [string, number, number][],
+    ) => ({
+      LineText: teks,
+      MinTop: top,
+      Words: kata.map(([WordText, Left, Width]) => ({
+        WordText,
+        Left,
+        Top: top,
+        Width,
+        Height: 30,
+      })),
+    });
+    const service = buatService();
+    mockFetchJson(
+      hasilOcr(
+        'RUMAH MAKAN\nTOTAL\nTUNAI\nKEMBALI\nRp 98.000\n100.000\n2.000',
+        [
+          potong('RUMAH MAKAN', 57, [
+            ['RUMAH', 148, 107],
+            ['MAKAN', 276, 109],
+          ]),
+          potong('70.000', 238, [['70.000', 690, 109]]),
+          potong('16.000', 318, [['16.000', 690, 109]]),
+          potong('12.000', 398, [['12.000', 691, 108]]),
+          potong('TOTAL', 505, [['TOTAL', 56, 93]]),
+          potong('TUNAI', 549, [['TUNAI', 56, 91]]),
+          potong('KEMBALI', 593, [['KEMBALI', 56, 129]]),
+          potong('Rp 98.000', 504, [
+            ['Rp', 630, 37],
+            ['98.000', 690, 109],
+          ]),
+          potong('100.000', 548, [['100.000', 671, 128]]),
+          potong('2.000', 592, [['2.000', 709, 90]]),
+        ],
+      ),
+    );
+
+    const hasil = await service.bacaNota(filePath);
+
+    expect(hasil.nominal_ocr).toBe(98000);
+  });
 });
