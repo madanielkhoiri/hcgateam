@@ -12,8 +12,11 @@ import {
   UploadedFiles,
   UseGuards,
   UseInterceptors,
-  BadRequestException,
 } from '@nestjs/common';
+import {
+  galatTipeFoto,
+  TIPE_FOTO_DIIZINKAN,
+} from '../bantuan/tipe-foto.bantuan';
 import {
   FileFieldsInterceptor,
   FileInterceptor,
@@ -58,19 +61,19 @@ function filterFileDokumenDanGambar(
 ) {
   const tipeDiizinkan = [
     'application/pdf',
-    'image/jpeg',
-    'image/png',
-    'image/webp',
+    ...TIPE_FOTO_DIIZINKAN,
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ];
 
-  if (!tipeDiizinkan.includes(file.mimetype)) {
+  if (!tipeDiizinkan.includes(String(file.mimetype ?? '').toLowerCase())) {
     return callback(
-      new BadRequestException(
-        'File harus berupa PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, atau XLSX.',
+      galatTipeFoto(
+        'File',
+        file,
+        'PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, atau XLSX',
       ),
       false,
     );

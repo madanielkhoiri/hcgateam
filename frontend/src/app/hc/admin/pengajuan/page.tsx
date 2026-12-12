@@ -1769,7 +1769,7 @@ export default function HalamanPengajuanAdmin() {
        <input
         id="file_std"
         type="file"
-        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx"
         onChange={(event) => ubahFile(event, "file_std")}
        />
       </label>
@@ -1798,7 +1798,7 @@ export default function HalamanPengajuanAdmin() {
        <input
         id="file_rab"
         type="file"
-        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx"
         onChange={(event) => ubahFile(event, "file_rab")}
        />
       </label>
@@ -1942,7 +1942,7 @@ export default function HalamanPengajuanAdmin() {
       <label className={s.unggah}>
        <UploadCloud aria-hidden="true" />
        {formBuktiTransfer.bukti_transfer ? formBuktiTransfer.bukti_transfer.name : "Pilih file bukti transfer"}
-       <input id="bukti_transfer" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" onChange={ubahFileBuktiTransfer} />
+       <input id="bukti_transfer" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx" onChange={ubahFileBuktiTransfer} />
       </label>
      </Medan>
     </form>

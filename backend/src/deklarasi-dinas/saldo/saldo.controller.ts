@@ -9,8 +9,11 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
-  BadRequestException,
 } from '@nestjs/common';
+import {
+  apakahFotoDiizinkan,
+  galatTipeFoto,
+} from '../bantuan/tipe-foto.bantuan';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
 import { diskStorage } from 'multer';
@@ -48,16 +51,12 @@ function namaFileUnik(prefix: string, namaAsli: string) {
 function filterFileGambar(
   file: {
     mimetype: string;
+    originalname?: string;
   },
   callback: (error: Error | null, acceptFile: boolean) => void,
 ) {
-  const tipeDiizinkan = ['image/jpeg', 'image/png', 'image/webp'];
-
-  if (!tipeDiizinkan.includes(file.mimetype)) {
-    return callback(
-      new BadRequestException('File bukti pengembalian harus berupa JPG, PNG, atau WEBP.'),
-      false,
-    );
+  if (!apakahFotoDiizinkan(file)) {
+    return callback(galatTipeFoto('File bukti pengembalian', file), false);
   }
 
   callback(null, true);

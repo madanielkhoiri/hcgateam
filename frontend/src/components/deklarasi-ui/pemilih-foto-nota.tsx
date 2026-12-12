@@ -11,6 +11,7 @@
 
 import { Camera, Image as IkonGambar, RefreshCw, UploadCloud, Video, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { siapkanFoto } from "@/lib/heic-upload";
 
 const SISI_MAKS = 1800;
 
@@ -122,12 +123,14 @@ export function PemilihFotoNota({ onChange, disabled, fileAwal }: Props) {
     if (urlPratinjau) URL.revokeObjectURL(urlPratinjau);
   }, [urlPratinjau]);
 
-  async function terimaFile(file: File | null | undefined) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      window.alert("File nota harus berupa foto (JPG, PNG, atau WEBP).");
+  async function terimaFile(fileDipilih: File | null | undefined) {
+    if (!fileDipilih) return;
+    const siap = await siapkanFoto(fileDipilih);
+    if ("galat" in siap) {
+      window.alert(siap.galat);
       return;
     }
+    const file = siap.file;
     setAsli(file);
     setRapi(null);
     setPakaiRapi(true);
@@ -173,7 +176,7 @@ export function PemilihFotoNota({ onChange, disabled, fileAwal }: Props) {
       <input
         ref={inputGaleri}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+accept="image/*,.heic,.heif"
         hidden
         onChange={(event) => {
           void terimaFile(event.target.files?.[0]);

@@ -64,6 +64,23 @@ export async function heicKeJpg(file: File): Promise<File> {
   }
 }
 
+export const PESAN_HEIC_GAGAL =
+  'Foto HEIC tidak dapat dibaca di browser ini. Upload langsung dari iPhone (Safari/Chrome) atau ubah foto ke JPG terlebih dahulu.';
+
+/**
+ * Siapkan foto pilihan user sebelum dipakai (preview / upload): HEIC iPhone
+ * diubah ke JPG. Hasil berupa pesan galat bila file bukan foto atau HEIC
+ * yang tidak bisa dibuka browser ini.
+ */
+export async function siapkanFoto(file: File): Promise<{ file: File } | { galat: string }> {
+  const hasil = await heicKeJpg(file);
+  if (apakahHeic(hasil)) return { galat: PESAN_HEIC_GAGAL };
+  if (!hasil.type.startsWith('image/')) {
+    return { galat: 'File harus berupa foto (JPG, PNG, WEBP, atau HEIC dari iPhone).' };
+  }
+  return { file: hasil };
+}
+
 /** FormData baru dengan semua file HEIC sudah menjadi JPG (urutan & nama field tetap). */
 export async function konversiHeicDiFormData(form: FormData): Promise<FormData> {
   const isi = Array.from(form.entries());

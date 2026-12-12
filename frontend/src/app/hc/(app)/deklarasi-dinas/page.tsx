@@ -21,6 +21,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compressImage } from "@/lib/compress-image";
+import { siapkanFoto } from "@/lib/heic-upload";
 import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
 import { JendelaWebcam, PemilihFotoNota } from "@/components/deklarasi-ui/pemilih-foto-nota";
 import { urlFileApi } from "@/lib/uploads-url";
@@ -951,9 +952,15 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  const handleGantiFotoNota = async (
  nota: DataNota,
  nomorNota: number,
- fileBaru: File | undefined
+ fileDipilih: File | undefined
  ) => {
- if (!fileBaru) return;
+ if (!fileDipilih) return;
+ const siap = await siapkanFoto(fileDipilih);
+ if ("galat" in siap) {
+ setPesanError(siap.galat);
+ return;
+ }
+ const fileBaru = siap.file;
  const yakin = window.confirm(
  `Ganti foto Nota ${nomorNota}? Foto lama akan diganti dan nominal dibaca ulang otomatis lewat OCR.`
  );
@@ -1101,11 +1108,13 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  if (inputNota) inputNota.value = "";
  }, 0);
  };
- const bukaUploadDenganFile = (saldo: DataSaldo, file: File) => {
- if (!file.type.startsWith("image/")) {
- setPesanError("File nota harus berupa foto (JPG, PNG, atau WEBP).");
+ const bukaUploadDenganFile = async (saldo: DataSaldo, fileDipilih: File) => {
+ const siap = await siapkanFoto(fileDipilih);
+ if ("galat" in siap) {
+ setPesanError(siap.galat);
  return;
  }
+ const file = siap.file;
  bukaModalUploadNota(saldo);
  setFileAwalNota(file);
  setFileNota(file);
@@ -1243,11 +1252,21 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  };
 
 
- const ubahFileRevisiBatch = (
+ const ubahFileRevisiBatch = async (
  idNota: number,
  event: ChangeEvent<HTMLInputElement>
  ) => {
- const file = event.target.files?.[0] || null;
+ const fileDipilih = event.target.files?.[0] || null;
+ let file: File | null = null;
+ if (fileDipilih) {
+ const siap = await siapkanFoto(fileDipilih);
+ if ("galat" in siap) {
+ setPesanError(siap.galat);
+ event.target.value = "";
+ return;
+ }
+ file = siap.file;
+ }
 
  setFileRevisiBatch((nilaiLama) => ({
  ...nilaiLama,
@@ -1613,11 +1632,22 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  setNominalPengembalianManual("");
  setFileBuktiPengembalian(null);
  };
- const ubahFileBuktiPengembalian = (
+ const ubahFileBuktiPengembalian = async (
  event: ChangeEvent<HTMLInputElement>
  ) => {
- const file = event.target.files?.[0] || null;
- setFileBuktiPengembalian(file);
+ const fileDipilih = event.target.files?.[0] || null;
+ if (!fileDipilih) {
+ setFileBuktiPengembalian(null);
+ return;
+ }
+ const siap = await siapkanFoto(fileDipilih);
+ if ("galat" in siap) {
+ setPesanError(siap.galat);
+ setFileBuktiPengembalian(null);
+ event.target.value = "";
+ return;
+ }
+ setFileBuktiPengembalian(siap.file);
  };
  const uploadBuktiPengembalian = async (
  event: FormEvent<HTMLFormElement>
@@ -2071,18 +2101,18 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   onChange={(event) => {
    const file = event.target.files?.[0];
    event.target.value = "";
-   if (file && saldoTargetFoto.current) bukaUploadDenganFile(saldoTargetFoto.current, file);
+   if (file && saldoTargetFoto.current) void bukaUploadDenganFile(saldoTargetFoto.current, file);
   }}
  />
  <input
   ref={inputGaleriHalaman}
   type="file"
-  accept="image/jpeg,image/png,image/webp"
+  accept="image/*,.heic,.heif"
   hidden
   onChange={(event) => {
    const file = event.target.files?.[0];
    event.target.value = "";
-   if (file && saldoTargetFoto.current) bukaUploadDenganFile(saldoTargetFoto.current, file);
+   if (file && saldoTargetFoto.current) void bukaUploadDenganFile(saldoTargetFoto.current, file);
   }}
  />
  {saldoWebcam && (
@@ -2279,7 +2309,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
         {sedangProsesNotaId === nota.id ? "Memproses..." : "Ganti foto"}
         <input
          type="file"
-         accept="image/jpeg,image/png,image/webp"
+         accept="image/*,.heic,.heif"
          hidden
          disabled={sedangProsesNotaId === nota.id}
          onChange={(event) => {
@@ -2916,9 +2946,9 @@ const indexNotaRevisiDipilih =
 <input
  id={`file_revisi_batch_${nota.id}`}
  type="file"
- accept=".jpg,.jpeg,.png,.webp"
+ accept="image/*,.heic,.heif"
  onChange={(event) =>
- ubahFileRevisiBatch(nota.id, event)
+ void ubahFileRevisiBatch(nota.id, event)
  }
  className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 outline-none file:mr-3 file:border-0 file:bg-red-600 file:px-3 file:py-3 file:text-xs file:font-black file:text-white hover:file:bg-red-700 sm:text-sm sm:file:px-4 sm:file:text-sm"
  />
@@ -3193,8 +3223,8 @@ const indexNotaRevisiDipilih =
  <input
  id="file_bukti_pengembalian"
  type="file"
- accept=".jpg,.jpeg,.png,.webp"
- onChange={ubahFileBuktiPengembalian}
+ accept="image/*,.heic,.heif"
+ onChange={(event) => void ubahFileBuktiPengembalian(event)}
  className="block w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 outline-none file:mr-4 file:border-0 file:bg-purple-700 file:px-4 file:py-3 file:text-sm file:font-black file:text-white hover:file:bg-purple-800"
  />
  <p className="mt-2 text-xs font-semibold text-slate-500">
