@@ -688,7 +688,7 @@ export default function FollowUpPage() {
 
                           {adalahDokter && item.status === 'TERLAKSANA' ? (
                             <Link
-                              href="/hc/mcu/rekomendasi"
+                              href="/hc/mcu/rekomendasi?tab=ulang"
                               className={`${styles.tombol} ${styles.tombolKecil}`}
                               title="Tentukan FIT atau Follow Up lagi dari hasil FU ini (Antrean Review Ulang Hasil Follow Up)"
                             >

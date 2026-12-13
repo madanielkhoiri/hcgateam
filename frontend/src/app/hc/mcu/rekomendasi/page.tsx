@@ -376,6 +376,12 @@ function RekomendasiAdminPage() {
   const [tab, setTab] = useState<'antrean' | 'ulang' | 'terbit'>(adalahDokter ? 'antrean' : 'terbit');
   const [jumlah, setJumlah] = useState<{ semua: number; fit: number; fu: number; unfit: number } | null>(null);
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'ulang') {
+      queueMicrotask(() => setTab('ulang'));
+    }
+  }, []);
+
   const muat = useCallback(async () => {
     setMemuat(true);
     setGalat(null);
