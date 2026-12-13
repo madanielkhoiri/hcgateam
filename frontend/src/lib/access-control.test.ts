@@ -167,6 +167,21 @@ describe("hasAccess", () => {
  expect(hasAccess(user, ACCESS_KEYS.ADMINISTRASI_POSTINGAN)).toBe(false);
  });
 
+ it("Helper GA dengan akses P5M dapat membuka Administrasi dan absensi tanpa akses ke card ADM lain", () => {
+ const user = buatUser({ role: "HELPER_GA", accessKeys: [ACCESS_KEYS.ADMINISTRASI, ACCESS_KEYS.GA_SAFETY_MEETING] });
+ expect(hasAccess(user, ACCESS_KEYS.ADMINISTRASI)).toBe(true);
+ expect(hasAccess(user, ACCESS_KEYS.GA_SAFETY_MEETING)).toBe(true);
+ expect(hasAccess(user, ACCESS_KEYS.ADMINISTRASI_POSTINGAN)).toBe(false);
+ expect(hasAccess(user, ACCESS_KEYS.GA_AKTIVITAS_HARIAN)).toBe(true);
+ });
+
+ it("Helper GA tanpa akses tambahan tetap hanya melihat modul bawaannya", () => {
+ const user = buatUser({ role: "HELPER_GA", accessKeys: [] });
+ expect(hasAccess(user, ACCESS_KEYS.GA)).toBe(true);
+ expect(hasAccess(user, ACCESS_KEYS.ADMINISTRASI)).toBe(false);
+ expect(hasAccess(user, ACCESS_KEYS.GA_SAFETY_MEETING)).toBe(false);
+ });
+
  it("Group Leader GA yang diberi P5M dapat melihat card ADMINISTRASI", () => {
  const user = buatUser({ role: "GRUP_LEADER_GA", accessKeys: [ACCESS_KEYS.GA_SAFETY_MEETING] });
  expect(hasAccess(user, ACCESS_KEYS.ADMINISTRASI)).toBe(true);
