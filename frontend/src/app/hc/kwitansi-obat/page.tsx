@@ -37,9 +37,17 @@ type BarisBlast = {
   cocok: boolean;
   status: "DISETUJUI" | "DITRANSFER" | "DITOLAK";
   nominal: string;
-  tanggalTransfer: string;
+  tanggalStatus: string;
   alasan: string;
 };
+
+const tanggalHariIniInput = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Makassar",
+  }).format(new Date());
 type PreviewImport = {
   totalBaris: number;
   totalKaryawan: number;
@@ -65,7 +73,7 @@ const barisKosong = (key: number): BarisBlast => ({
   cocok: false,
   status: "DISETUJUI",
   nominal: "",
-  tanggalTransfer: "",
+  tanggalStatus: tanggalHariIniInput(),
   alasan: "",
 });
 
@@ -121,6 +129,7 @@ export default function KwitansiObatPage() {
         status,
         nominal: nominal ? Number(nominal) : undefined,
         alasan: alasan || undefined,
+        tanggalStatus: status === "DISETUJUI" ? tanggalHariIniInput() : undefined,
       }),
     });
     const data = await r.json();
@@ -135,11 +144,16 @@ export default function KwitansiObatPage() {
     const raw = window.prompt("Masukkan nominal kwitansi (Rupiah):");
     if (!raw || Number(raw) <= 0) return;
     const nominalValue = Number(raw);
-    const tanggalTransfer =
-      next === "DITRANSFER"
-        ? window.prompt("Masukkan tanggal transfer (YYYY-MM-DD):") || ""
+    const tanggalStatus =
+      next === "DITRANSFER" || next === "DISETUJUI"
+        ? window.prompt(
+            next === "DITRANSFER"
+              ? "Masukkan tanggal transfer (YYYY-MM-DD):"
+              : "Masukkan tanggal persetujuan (YYYY-MM-DD):",
+            tanggalHariIniInput(),
+          ) || ""
         : undefined;
-    if (next === "DITRANSFER" && !tanggalTransfer) return;
+    if ((next === "DITRANSFER" || next === "DISETUJUI") && !tanggalStatus) return;
     const alasanValue =
       next === "DITOLAK"
         ? window.prompt("Masukkan alasan penolakan:") || ""
@@ -154,7 +168,7 @@ export default function KwitansiObatPage() {
         status: next,
         nominal: nominalValue,
         alasan: alasanValue,
-        tanggalTransfer,
+        tanggalStatus,
       }),
     });
     setPesan(
@@ -172,8 +186,10 @@ export default function KwitansiObatPage() {
           ? {
               ...item,
               ...perubahan,
-              ...(perubahan.status !== undefined && perubahan.status !== "DITRANSFER"
-                ? { tanggalTransfer: "" }
+              ...(perubahan.status !== undefined &&
+              (perubahan.status === "DISETUJUI" || perubahan.status === "DITRANSFER") &&
+              !item.tanggalStatus
+                ? { tanggalStatus: tanggalHariIniInput() }
                 : {}),
               ...(perubahan.status !== undefined && perubahan.status !== "DITOLAK"
                 ? { alasan: "" }
@@ -228,7 +244,7 @@ export default function KwitansiObatPage() {
           cocok: item.cocok,
           status: "DISETUJUI",
           nominal: String(item.jumlah),
-          tanggalTransfer: "",
+          tanggalStatus: tanggalHariIniInput(),
           alasan: "",
         })),
       );
@@ -256,7 +272,9 @@ export default function KwitansiObatPage() {
         nrp: item.nrp,
         status: item.status,
         nominal: Number(item.nominal),
-        ...(item.status === "DITRANSFER" ? { tanggalTransfer: item.tanggalTransfer } : {}),
+        ...(item.status === "DISETUJUI" || item.status === "DITRANSFER"
+          ? { tanggalStatus: item.tanggalStatus }
+          : {}),
         ...(item.status === "DITOLAK" ? { alasan: item.alasan } : {}),
       }));
     if (!data.length) {
@@ -272,8 +290,15 @@ export default function KwitansiObatPage() {
       setPesanBlast("Nominal wajib diisi pada semua baris.");
       return;
     }
-    if (barisBlast.some((item) => item.nrp && item.status === "DITRANSFER" && !item.tanggalTransfer)) {
-      setPesanBlast("Tanggal transfer wajib diisi pada semua status Ditransfer.");
+    if (
+      barisBlast.some(
+        (item) =>
+          item.nrp &&
+          (item.status === "DISETUJUI" || item.status === "DITRANSFER") &&
+          !item.tanggalStatus,
+      )
+    ) {
+      setPesanBlast("Tanggal persetujuan/transfer wajib diisi pada semua baris.");
       return;
     }
     if (barisBlast.some((item) => item.nrp && item.status === "DITOLAK" && !item.alasan.trim())) {
@@ -306,12 +331,6 @@ export default function KwitansiObatPage() {
   const bulan = new Intl.DateTimeFormat("id-ID", {
     month: "long",
     year: "numeric",
-  }).format(new Date());
-  const tanggalHariIni = new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Makassar",
   }).format(new Date());
   const bulanLogs = logs.filter(
     (l) => {
@@ -556,11 +575,18 @@ export default function KwitansiObatPage() {
                       />
                     </td>
                     <td style={{ padding: 9, minWidth: 210 }}>
-                      {item.status === "DITRANSFER" ? (
+                      {item.status === "DITRANSFER" || item.status === "DISETUJUI" ? (
                         <input
                           type="date"
-                          value={item.tanggalTransfer}
-                          onChange={(event) => ubahBaris(item.key, { tanggalTransfer: event.target.value })}
+                          value={item.tanggalStatus}
+                          aria-label={
+                            item.status === "DITRANSFER"
+                              ? "Tanggal transfer"
+                              : "Tanggal persetujuan"
+                          }
+                          onChange={(event) =>
+                            ubahBaris(item.key, { tanggalStatus: event.target.value })
+                          }
                           style={{ ...inputStyle, minWidth: 170 }}
                         />
                       ) : item.status === "DITOLAK" ? (
@@ -570,9 +596,7 @@ export default function KwitansiObatPage() {
                           placeholder="Alasan penolakan"
                           style={{ ...inputStyle, minWidth: 210 }}
                         />
-                      ) : (
-                        <span style={{ color: "#0a9b61", fontWeight: 700 }}>{tanggalHariIni}</span>
-                      )}
+                      ) : null}
                     </td>
                     <td style={{ padding: 9 }}>
                       <button

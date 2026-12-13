@@ -38,7 +38,8 @@ export default function DetailRkb() {
     [errorForm, setErrorForm] = useState(""),
     [menyimpan, setMenyimpan] = useState(false),
     [statusDiproses, setStatusDiproses] = useState<number | null>(null),
-    [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null);
+    [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null),
+    [alasanDialog, setAlasanDialog] = useState<{ id: number; keterangan: KeteranganRkb; alasan: string } | null>(null);
   const load = useCallback(async () => {
     try {
       setRkb(await monitoringRkbApi.detail(rkbId));
@@ -79,6 +80,7 @@ export default function DetailRkb() {
       qty: Number(item.qty),
       satuan: item.satuan,
       keterangan: item.keterangan ?? null,
+      alasanKondisi: item.alasanKondisi ?? null,
       ...(item.status ? { status: item.status } : {}),
     }));
     setMenyimpan(true);
@@ -118,12 +120,18 @@ export default function DetailRkb() {
       setStatusDiproses(null);
     }
   }
-  async function setKeteranganBarang(barangId: number, keterangan: KeteranganRkb | null) {
+  async function setKeteranganBarang(barangId: number, keterangan: KeteranganRkb | null, alasanKondisi?: string) {
     setKeteranganDiproses(barangId);
     setError("");
-    try { setRkb(await monitoringRkbApi.ubahKeteranganBarang(rkbId, barangId, keterangan)); }
+    try { setRkb(await monitoringRkbApi.ubahKeteranganBarang(rkbId, barangId, keterangan, alasanKondisi)); setAlasanDialog(null); }
     catch (e) { setError(e instanceof Error ? e.message : "Keterangan barang gagal diubah"); }
     finally { setKeteranganDiproses(null); }
+  }
+  function pilihKeterangan(b: BarangRkb, keterangan: KeteranganRkb | null) {
+    if (!b.id) return;
+    if (keterangan === "TIDAK_SESUAI" || keterangan === "BARANG_TIDAK_ADA") {
+      setAlasanDialog({ id: b.id, keterangan, alasan: b.keterangan === keterangan ? b.alasanKondisi ?? "" : "" });
+    } else void setKeteranganBarang(b.id, keterangan);
   }
   return (
     <main className={styles.page}>
@@ -184,7 +192,7 @@ export default function DetailRkb() {
                     </td>
                     <td>{Number(b.qty).toLocaleString("id-ID")}</td>
                     <td>{b.satuan}</td>
-                    <td><select className={`${styles.statusSelect} ${b.keterangan === "TIDAK_SESUAI" ? styles.notConform : b.keterangan === "SESUAI" ? styles.conform : ""}`} value={b.keterangan ?? ""} disabled={keteranganDiproses === b.id} onChange={(e) => void setKeteranganBarang(b.id!, e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option></select></td>
+                    <td><select className={`${styles.statusSelect} ${b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA" ? styles.notConform : b.keterangan === "SESUAI" ? styles.conform : ""}`} value={b.keterangan ?? ""} disabled={keteranganDiproses === b.id} onChange={(e) => pilihKeterangan(b, e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option><option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option></select>{b.alasanKondisi && <button type="button" className={styles.reasonLink} onClick={() => pilihKeterangan(b, b.keterangan ?? null)} title="Edit alasan">{b.alasanKondisi}</button>}</td>
                     <td>{b.fotoUrl ? <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto ${b.namaBarang}`}/></a> : <span className={styles.noPhoto}>Belum ada</span>}</td>
                     <td>
                       <select
@@ -248,7 +256,8 @@ export default function DetailRkb() {
                 )}
               </div>
               {rows.map((b, i) => (
-                <div className={styles.itemEditGrid} key={i}>
+                <div key={i}>
+                <div className={styles.itemEditGrid}>
                   <input
                     required
                     placeholder="Nama barang"
@@ -264,7 +273,7 @@ export default function DetailRkb() {
                     onChange={(e) => ubah(i, "qty", e.target.value)}
                   />
                   <select required value={b.satuan} onChange={(e) => ubah(i, "satuan", e.target.value)}>{SATUAN_INVENTORY.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select>
-                  <select value={b.keterangan ?? ""} onChange={(e) => ubah(i, "keterangan", e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option></select>
+                  <select value={b.keterangan ?? ""} onChange={(e) => ubah(i, "keterangan", e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option><option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option></select>
                   <label className={styles.photoInput}><span>{b.fotoUrl ? "Ganti foto" : "Foto barang"}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => ubah(i, "fotoFile", e.target.files?.[0] ?? null)}/></label>
                   {!editId && (
                     <button
@@ -278,6 +287,8 @@ export default function DetailRkb() {
                       <Trash2 size={15} />
                     </button>
                   )}
+                </div>
+                {(b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA") && <label className={styles.reasonField}><span>Alasan / keterangan *</span><textarea required value={b.alasanKondisi ?? ""} onChange={(e) => ubah(i, "alasanKondisi", e.target.value)} placeholder={b.keterangan === "BARANG_TIDAK_ADA" ? "Contoh: ada di surat jalan, tetapi barang tidak ditemukan" : "Contoh: jumlah barang yang datang kurang"}/></label>}
                 </div>
               ))}
               {errorForm && <div className={styles.error}>{errorForm}</div>}
@@ -295,6 +306,7 @@ export default function DetailRkb() {
           </section>
         </div>
       )}
+      {alasanDialog && <div className={styles.overlay}><section className={styles.modalSmall}><header className={styles.modalHeader}><h2>{alasanDialog.keterangan === "BARANG_TIDAK_ADA" ? "Barang Tidak Ada" : "Barang Tidak Sesuai"}</h2><button type="button" className={styles.closeButton} onClick={() => setAlasanDialog(null)}><X size={18}/></button></header><form className={styles.form} onSubmit={(e) => { e.preventDefault(); void setKeteranganBarang(alasanDialog.id, alasanDialog.keterangan, alasanDialog.alasan); }}><label className={styles.reasonField}><span>Alasan / keterangan *</span><textarea required autoFocus value={alasanDialog.alasan} onChange={(e) => setAlasanDialog({ ...alasanDialog, alasan: e.target.value })} placeholder={alasanDialog.keterangan === "BARANG_TIDAK_ADA" ? "Contoh: tercantum di surat jalan, tetapi barang tidak ada" : "Contoh: jumlah yang datang kurang"}/></label><footer className={styles.footer}><button type="button" className={styles.secondary} onClick={() => setAlasanDialog(null)}>Batal</button><button type="submit" className={styles.primary} disabled={keteranganDiproses !== null}>Simpan Keterangan</button></footer></form></section></div>}
     </main>
   );
 }

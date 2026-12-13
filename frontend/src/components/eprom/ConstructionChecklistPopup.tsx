@@ -217,9 +217,10 @@ export function ConstructionChecklistPopupV2({
           padding: "11px 15px",
           border: 0,
           borderRadius: 9,
-          background: "#ef7100",
+          background: "#e87516",
           color: "white",
           fontWeight: 800,
+          cursor: "pointer",
         }}
       >
         <Plus size={17} /> Tambah Checklist

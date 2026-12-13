@@ -62,7 +62,7 @@ export function KtaTtaPopup({ tipe, projectName, vendorName, onSubmit, submittin
     setOpen(false);
   }
   return <>
-    <button type="button" onClick={() => setOpen(true)} style={{ display: "inline-flex", gap: 7, alignItems: "center", padding: "11px 15px", border: 0, borderRadius: 9, background: "#0868f6", color: "white", fontWeight: 800 }}><Plus size={17}/> Tambah {tipe}</button>
+    <button type="button" onClick={() => setOpen(true)} style={{ display: "inline-flex", gap: 7, alignItems: "center", padding: "11px 15px", border: 0, borderRadius: 9, background: "#e87516", color: "white", fontWeight: 800, cursor: "pointer" }}><Plus size={17}/> Tambah {tipe}</button>
     {open && <ModalForm title={`Form Observasi ${tipe}`} onClose={() => setOpen(false)}><form onSubmit={submit} style={{ display: "grid", gap: 13, padding: 16 }}>
       <section style={sectionStyle}><h3>A. Informasi Observasi</h3><div style={gridStyle}>
         <Field label="Tanggal dan waktu"><input style={inputStyle} type="datetime-local" required value={data.tanggalWaktu ?? ""} onChange={e=>set("tanggalWaktu",e.target.value)}/></Field>

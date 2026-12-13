@@ -344,7 +344,7 @@ function ApprovalTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       <h2 className={engineerStyles.sectionTitle}>{LABEL_TIPE_KONSTRUKSI[tipe]}</h2>
 
       {tipe === "checklist-tahapan" && (boleh || vendorSaya) && (
-        <div style={{ marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}>
           <ConstructionChecklistPopup
             projectName={project?.namaProject ?? "Project aktif"}
             vendorName={project?.kontrak.vendor.namaVendor ?? "Vendor project"}
@@ -356,6 +356,7 @@ function ApprovalTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       )}
 
       {(boleh || vendorSaya) && tipe !== "checklist-tahapan" && (
+        <EpromCreatePanel label="Tambah Data" title={`Tambah ${LABEL_TIPE_KONSTRUKSI[tipe]}`}>
         <form id="konstruksi-upload" className={engineerStyles.formCard} onSubmit={tambahItem} style={{ marginBottom: 18 }}>
           {namaField && (
             <label>
@@ -377,6 +378,7 @@ function ApprovalTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
             {submitting ? "Mengunggah..." : "Unggah Baru"}
           </button>
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}
@@ -716,10 +718,14 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       )}
 
       {(boleh || vendorSaya) && tipe === "progress-harian" && (
-        <DailyReportForm projectId={projectId} disabled={terkunci} onSaved={muat} />
+        <EpromCreatePanel label="Tambah Laporan" title="Input Laporan Harian" disabled={terkunci}>
+          <DailyReportForm projectId={projectId} disabled={terkunci} onSaved={muat} />
+        </EpromCreatePanel>
       )}
       {(boleh || vendorSaya) && tipe === "inspeksi-area" && (
-        <InspectionForm projectId={projectId} disabled={terkunci} onSaved={muat} />
+        <EpromCreatePanel label="Tambah Inspeksi" title="Input Inspeksi Area" disabled={terkunci}>
+          <InspectionForm projectId={projectId} disabled={terkunci} onSaved={muat} />
+        </EpromCreatePanel>
       )}
 
       {(boleh || vendorSaya) && tipe === "inspeksi-peralatan" && (
@@ -736,6 +742,7 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       )}
 
       {(boleh || vendorSaya) && !formTerstruktur && (
+        <EpromCreatePanel label="Tambah Data" title={`Tambah ${LABEL_TIPE_PROGRESS[tipe]}`} disabled={terkunci}>
         <form className={engineerStyles.formCard} onSubmit={unggah} style={{ marginBottom: 18 }}>
           {mingguan && (
             <>
@@ -807,6 +814,7 @@ function ProgressTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
             </button>
           )}
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}
@@ -1020,7 +1028,9 @@ function PerformaTab({ tipe, projectId, boleh, vendorSaya, project }: TabProps &
       <h2 className={engineerStyles.sectionTitle}>{LABEL_TIPE_PROGRESS[tipe]}</h2>
 
       {(boleh || vendorSaya) && (
-        <div style={{ marginBottom: 18 }}><KtaTtaPopup tipe={tipe.toUpperCase() as "KTA"|"TTA"} projectName={project?.namaProject ?? "Project aktif"} vendorName={project?.kontrak.vendor.namaVendor ?? "Vendor project"} onSubmit={simpanForm} submitting={submitting}/></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}>
+          <KtaTtaPopup tipe={tipe.toUpperCase() as "KTA"|"TTA"} projectName={project?.namaProject ?? "Project aktif"} vendorName={project?.kontrak.vendor.namaVendor ?? "Vendor project"} onSubmit={simpanForm} submitting={submitting}/>
+        </div>
       )}
 
       {itemAkanDitutup && (

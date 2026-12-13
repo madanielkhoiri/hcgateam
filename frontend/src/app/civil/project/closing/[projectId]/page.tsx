@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -180,6 +181,7 @@ function ClosingTab({
       <h2 className={engineerStyles.sectionTitle}>{LABEL_TIPE_CLOSING[tipe]}</h2>
 
       {(boleh || vendorSaya) && (
+        <EpromCreatePanel label="Tambah Dokumen" title={`Tambah ${LABEL_TIPE_CLOSING[tipe]}`}>
         <form className={engineerStyles.formCard} onSubmit={tambahItem} style={{ marginBottom: 18 }}>
           <label>
             File
@@ -198,6 +200,7 @@ function ClosingTab({
             {submitting ? "Mengunggah..." : "Unggah Baru"}
           </button>
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}

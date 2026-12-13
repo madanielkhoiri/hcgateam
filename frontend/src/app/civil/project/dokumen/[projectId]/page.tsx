@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/civil-project/modal";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -153,6 +154,7 @@ export default function DokumenDetailPage() {
         <h2 className={engineerStyles.sectionTitle}>{LABEL_TIPE_DOKUMEN_SURAT[tipe]}</h2>
 
         {(boleh || vendorSaya) && (
+          <EpromCreatePanel label="Tambah Dokumen" title={`Tambah ${LABEL_TIPE_DOKUMEN_SURAT[tipe]}`}>
           <form className={engineerStyles.formCard} onSubmit={tambah} style={{ marginBottom: 18 }}>
             <label>
               Tanggal
@@ -172,6 +174,7 @@ export default function DokumenDetailPage() {
               {submitting ? "Menyimpan..." : "Tambah Dokumen"}
             </button>
           </form>
+          </EpromCreatePanel>
         )}
 
         {error && <p className={engineerStyles.errorText}>{error}</p>}

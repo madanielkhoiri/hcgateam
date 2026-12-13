@@ -65,6 +65,7 @@ export class KwitansiObatController {
         nrp?: string;
         status?: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
         nominal?: number;
+        tanggalStatus?: string;
         tanggalTransfer?: string;
         alasan?: string;
       }>;
@@ -87,6 +88,7 @@ export class KwitansiObatController {
       status: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
       nominal?: number;
       alasan?: string;
+      tanggalStatus?: string;
       tanggalTransfer?: string;
     },
     @Req() req: any,
@@ -101,6 +103,7 @@ export class KwitansiObatController {
       status: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
       nominal?: number;
       alasan?: string;
+      tanggalStatus?: string;
       tanggalTransfer?: string;
     },
     @Req() req: any,
@@ -115,6 +118,7 @@ export class KwitansiObatController {
       status: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
       nominal?: number;
       alasan?: string;
+      tanggalStatus?: string;
       tanggalTransfer?: string;
     },
     @Req() req: any,

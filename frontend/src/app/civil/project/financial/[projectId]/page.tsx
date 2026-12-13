@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, FileText, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/civil-project/modal";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -158,6 +159,7 @@ export default function FinancialDetailPage() {
         <h2 className={engineerStyles.sectionTitle}>Opname Pekerjaan</h2>
 
         {(boleh || vendorSaya) && (
+          <EpromCreatePanel label="Tambah Opname" title="Input Opname Pekerjaan">
           <form className={engineerStyles.formCard} onSubmit={tambah} style={{ marginBottom: 18 }}>
             {revisiItem && (
               <div style={{ width: "100%", color: "#b45309", fontWeight: 700 }}>
@@ -209,6 +211,7 @@ export default function FinancialDetailPage() {
               </button>
             )}
           </form>
+          </EpromCreatePanel>
         )}
 
         {error && <p className={engineerStyles.errorText}>{error}</p>}

@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/civil-project/modal";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -254,6 +255,7 @@ function MeetingTab({
       <h2 className={engineerStyles.sectionTitle}>Meeting</h2>
 
       {(boleh || vendorSaya) && (
+        <EpromCreatePanel label="Tambah Meeting" title="Input Meeting Baru">
         <form className={engineerStyles.formCard} onSubmit={buatMeeting} style={{ marginBottom: 18 }}>
           <label>
             Sumber Data
@@ -286,6 +288,7 @@ function MeetingTab({
             {submitting ? "Menyimpan..." : "Buat Meeting"}
           </button>
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}
@@ -517,6 +520,7 @@ function DokumentasiTab({
       />
 
       {selectedMeetingId && (boleh || vendorSaya) && (
+        <EpromCreatePanel label="Tambah Dokumentasi" title="Unggah Dokumentasi Meeting">
         <form className={engineerStyles.formCard} onSubmit={unggah} style={{ marginBottom: 18 }}>
           <label>
             File dokumentasi
@@ -532,6 +536,7 @@ function DokumentasiTab({
             {submitting ? "Mengunggah..." : "Unggah Foto"}
           </button>
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}
@@ -707,6 +712,7 @@ function MomTab({
       />
 
       {selectedMeetingId && (boleh || vendorSaya) && (
+        <EpromCreatePanel label="Tambah MOM" title="Input MOM Baru">
         <form className={engineerStyles.formCard} onSubmit={tambah} style={{ marginBottom: 18 }}>
           <label>
             PICA (Tindak Lanjut)
@@ -724,6 +730,7 @@ function MomTab({
             {submitting ? "Menyimpan..." : "Tambah MOM"}
           </button>
         </form>
+        </EpromCreatePanel>
       )}
 
       {error && <p className={engineerStyles.errorText}>{error}</p>}

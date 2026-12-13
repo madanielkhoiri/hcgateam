@@ -266,6 +266,7 @@ export default function DaftarRkbProject() {
                         <option value="">Pilih Keterangan</option>
                         <option value="SESUAI">Sesuai</option>
                         <option value="TIDAK_SESUAI">Tidak Sesuai</option>
+                        <option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option>
                       </select>
                       <select
                         className={`${styles.statusSelect} ${styles[classes[b.status ?? "WAITING_APPROVAL"]]}`}
@@ -298,6 +299,7 @@ export default function DaftarRkbProject() {
                         <Trash2 size={15} />
                       </button>
                     </div>
+                    {(b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA") && <label className={styles.reasonField}><span>Alasan / keterangan *</span><textarea required value={b.alasanKondisi ?? ""} onChange={(e) => ubahBarang(i, "alasanKondisi", e.target.value)} placeholder={b.keterangan === "BARANG_TIDAK_ADA" ? "Contoh: tercantum di surat jalan, tetapi barang tidak ada" : "Contoh: jumlah yang datang kurang"}/></label>}
                     {b.cek ? <div style={{ padding: "0 4px", color: "#8a4b00", fontSize: 11, fontWeight: 700 }}>{b.cek}</div> : null}
                     </div>
                   ))}

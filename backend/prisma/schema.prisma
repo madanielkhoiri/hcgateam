@@ -3756,6 +3756,7 @@ enum StatusRkb {
 enum KeteranganRkb {
   SESUAI
   TIDAK_SESUAI
+  BARANG_TIDAK_ADA
 }
 
 model MonitoringRkbProject {
@@ -3796,6 +3797,7 @@ model MonitoringRkbBarang {
   qty        Decimal        @db.Decimal(15, 2)
   satuan     String
   keterangan KeteranganRkb?
+  alasanKondisi String? @map("alasan_kondisi")
   fotoUrl    String?        @map("foto_url")
   status     StatusRkb      @default(WAITING_APPROVAL)
   urutan     Int            @default(0)

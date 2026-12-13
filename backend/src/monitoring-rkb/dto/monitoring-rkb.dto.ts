@@ -20,6 +20,10 @@ export class BarangRkbDto {
   keterangan?: KeteranganRkb;
 
   @IsOptional()
+  @IsString()
+  alasanKondisi?: string;
+
+  @IsOptional()
   @IsEnum(StatusRkb)
   status?: StatusRkb;
 }
@@ -72,4 +76,8 @@ export class UbahKeteranganRkbDto {
   @IsOptional()
   @IsEnum(KeteranganRkb)
   keterangan?: KeteranganRkb | null;
+
+  @IsOptional()
+  @IsString()
+  alasanKondisi?: string;
 }

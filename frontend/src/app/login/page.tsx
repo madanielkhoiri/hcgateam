@@ -1,22 +1,49 @@
 'use client';
 
 import {
-  Building2,
   Check,
   Eye,
   EyeOff,
-  HardHat,
   LockKeyhole,
   LogIn,
   UserRound,
-  UsersRound,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import styles from './login.module.css';
+
+// Three.js + model 3D dimuat terpisah (tidak ikut bundle awal login).
+const ServiceSimulation3D = dynamic(() => import('./ServiceSimulation3D'), { ssr: false });
+
+// Hanya tampilkan simulasi 3D di layar lebar (panel ilustrasi disembunyikan <=820px),
+// perangkat tidak hemat data/hemat daya, dan setelah browser idle.
+function canShow3D() {
+  if (typeof window === 'undefined') return false;
+  if (!window.matchMedia('(min-width: 821px)').matches) return false;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
+  if (nav.connection?.saveData) return false;
+  if (nav.connection?.effectiveType && /(^|-)2g|3g/.test(nav.connection.effectiveType)) return false;
+  if (nav.deviceMemory && nav.deviceMemory < 4) return false;
+  if (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4) return false;
+  return true;
+}
 
 export default function LoginPage() {
   const router = useRouter();
+  const [show3D, setShow3D] = useState(false);
+
+  useEffect(() => {
+    if (!canShow3D()) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setShow3D(true), { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => setShow3D(true), 1200);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -29,15 +56,31 @@ export default function LoginPage() {
   const [showSplash, setShowSplash] = useState(true);
   const [splashLeaving, setSplashLeaving] = useState(false);
 
+  // Splash baru dihitung mundur setelah logo benar-benar termuat (maks tunggu 2.5 dtk),
+  // supaya tidak pindah ke form sebelum logo selesai tampil.
+  const [logoReady, setLogoReady] = useState(false);
+
   useEffect(() => {
+    const img = new window.Image();
+    const done = () => setLogoReady(true);
+    img.onload = done;
+    img.onerror = done;
+    img.src = '/logos/hcga-connect.png';
+    if (img.complete) done();
+    const cap = window.setTimeout(done, 2500);
+    return () => window.clearTimeout(cap);
+  }, []);
+
+  useEffect(() => {
+    if (!logoReady) return;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const leaveTimer = window.setTimeout(() => setSplashLeaving(true), reducedMotion ? 180 : 1900);
-    const hideTimer = window.setTimeout(() => setShowSplash(false), reducedMotion ? 380 : 2550);
+    const leaveTimer = window.setTimeout(() => setSplashLeaving(true), reducedMotion ? 180 : 1500);
+    const hideTimer = window.setTimeout(() => setShowSplash(false), reducedMotion ? 380 : 2100);
     return () => {
       window.clearTimeout(leaveTimer);
       window.clearTimeout(hideTimer);
     };
-  }, []);
+  }, [logoReady]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -240,65 +283,16 @@ export default function LoginPage() {
         </section>
 
         <section className={styles.illustration}>
-          <div className={styles.browserWindow}>
-            <div className={styles.browserHeader}>
-              <span />
-              <span />
-              <span />
+          <div className={styles.simulation} aria-label="Simulasi pelayanan HC, perbaikan GA, dan pembangunan Civil">
+            <div className={styles.threeCanvas}>{show3D && <ServiceSimulation3D />}</div>
+            <div className={`${styles.sceneHeading} ${styles.hcLabel}`}><strong>HC</strong><span>Pelayanan Karyawan</span></div>
+            <div className={`${styles.sceneHeading} ${styles.gaLabel}`}><strong>GA</strong><span>Perbaikan Fasilitas</span></div>
+            <div className={`${styles.sceneHeading} ${styles.civilLabel}`}><strong>CIVIL</strong><span>Pekerjaan Galian Pondasi</span></div>
+
+            <div className={styles.simulationCaption}>
+              <strong>ONE CONNECTION</strong>
+              <span>People &bull; Services &bull; Development</span>
             </div>
-
-            <div className={styles.browserBody}>
-              <div className={styles.browserLines}>
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-
-              <div className={styles.browserSide} />
-            </div>
-          </div>
-
-          <div className={styles.departmentCards}>
-            <article className={styles.hcCard}>
-              <div className={styles.departmentIcon}>
-                <UsersRound size={31} />
-              </div>
-
-              <strong>HC</strong>
-              <div className={styles.departmentLine} />
-              <span>Human Capital</span>
-            </article>
-
-            <article className={styles.gaCard}>
-              <div className={styles.departmentIcon}>
-                <Building2 size={31} />
-              </div>
-
-              <strong>GA</strong>
-              <div className={styles.departmentLine} />
-              <span>General Affair</span>
-            </article>
-
-            <article className={styles.sipilCard}>
-              <div className={styles.departmentIcon}>
-                <HardHat size={31} />
-              </div>
-
-              <strong>CIVIL</strong>
-              <div className={styles.departmentLine} />
-              <span>Civil</span>
-            </article>
-          </div>
-
-          <div className={styles.orbit}>
-            <span className={styles.orbitDotOne} />
-            <span className={styles.orbitDotTwo} />
-            <span className={styles.orbitDotThree} />
-          </div>
-
-          <div className={styles.securityBadge}>
-            <Check size={34} strokeWidth={3} />
           </div>
         </section>
       </section>

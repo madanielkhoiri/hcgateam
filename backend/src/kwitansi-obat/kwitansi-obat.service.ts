@@ -224,6 +224,7 @@ export class KwitansiObatService {
         nrp?: string;
         status?: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
         nominal?: number;
+        tanggalStatus?: string;
         tanggalTransfer?: string;
         alasan?: string;
       }>;
@@ -249,8 +250,12 @@ export class KwitansiObatService {
           `Nominal kwitansi wajib diisi untuk NRP ${nrp}`,
         );
       }
-      const tanggalTransfer = this.tanggalDariInput(item.tanggalTransfer);
-      if (status === 'DITRANSFER' && !tanggalTransfer)
+      const tanggalStatus = this.tanggalDariInput(
+        item.tanggalStatus ?? item.tanggalTransfer,
+      );
+      if (status === 'DISETUJUI' && !tanggalStatus)
+        throw new BadRequestException(`Tanggal persetujuan wajib diisi untuk NRP ${nrp}`);
+      if (status === 'DITRANSFER' && !tanggalStatus)
         throw new BadRequestException(`Tanggal transfer wajib diisi untuk NRP ${nrp}`);
       if (status === 'DITOLAK' && !item.alasan?.trim())
         throw new BadRequestException(`Alasan penolakan wajib diisi untuk NRP ${nrp}`);
@@ -258,7 +263,7 @@ export class KwitansiObatService {
         nrp,
         status: status!,
         nominal,
-        tanggalStatus: tanggalTransfer ?? new Date(),
+        tanggalStatus: tanggalStatus ?? new Date(),
         ...(item.alasan?.trim() ? { alasan: item.alasan.trim() } : {}),
       });
     }
@@ -375,6 +380,7 @@ export class KwitansiObatService {
       status: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
       nominal?: number;
       alasan?: string;
+      tanggalStatus?: string;
       tanggalTransfer?: string;
     },
     dibuatOlehId: number,
@@ -387,12 +393,16 @@ export class KwitansiObatService {
       throw new BadRequestException(
         'Nominal kwitansi wajib diisi',
       );
-    const tanggalTransfer = this.tanggalDariInput(dto.tanggalTransfer);
-    if (dto.status === 'DITRANSFER' && !tanggalTransfer)
+    const tanggalStatusInput = this.tanggalDariInput(
+      dto.tanggalStatus ?? dto.tanggalTransfer,
+    );
+    if (dto.status === 'DISETUJUI' && !tanggalStatusInput)
+      throw new BadRequestException('Tanggal persetujuan wajib diisi');
+    if (dto.status === 'DITRANSFER' && !tanggalStatusInput)
       throw new BadRequestException('Tanggal transfer wajib diisi');
     if (dto.status === 'DITOLAK' && !dto.alasan?.trim())
       throw new BadRequestException('Alasan wajib diisi untuk status ditolak');
-    const tanggalStatus = tanggalTransfer ?? new Date();
+    const tanggalStatus = tanggalStatusInput ?? new Date();
     const pesan = this.buatPesan(karyawan, {
       status: dto.status,
       nominal: Number(dto.nominal),
@@ -424,6 +434,7 @@ export class KwitansiObatService {
       status: 'DISETUJUI' | 'DITRANSFER' | 'DITOLAK';
       nominal?: number;
       alasan?: string;
+      tanggalStatus?: string;
       tanggalTransfer?: string;
     },
   ) {

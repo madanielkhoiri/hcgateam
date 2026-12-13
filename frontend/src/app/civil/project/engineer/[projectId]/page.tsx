@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/civil-project/modal";
+import { EpromCreatePanel } from "@/components/eprom/EpromCreatePanel";
 import { getStoredUser } from "@/lib/access-control";
 import {
   epromApi,
@@ -252,6 +253,7 @@ export default function EngineerDetailPage() {
         <h2 className={styles.sectionTitle}>{LABEL_TIPE_ENGINEER[tab]}</h2>
 
         {(boleh || vendorSaya) && (
+          <EpromCreatePanel label="Tambah Data" title={`Tambah ${LABEL_TIPE_ENGINEER[tab]}`}>
           <form
             className={styles.formCard}
             id="engineer-upload"
@@ -287,6 +289,7 @@ export default function EngineerDetailPage() {
               {submitting ? "Mengunggah..." : "Unggah Baru"}
             </button>
           </form>
+          </EpromCreatePanel>
         )}
 
         {loading && <p className={styles.emptyText}>Memuat...</p>}
