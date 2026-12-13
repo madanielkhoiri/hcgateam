@@ -10,8 +10,8 @@
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, BellRing, Database, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, BellRing, Database, FileUp, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BadgeStatus,
   Dialog,
@@ -30,6 +30,7 @@ import {
   type GenderKaryawan,
   type Karyawan,
 } from '@/lib/mcu-api';
+import { karyawanApi } from '@/lib/karyawan-api';
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
 
@@ -101,6 +102,7 @@ export default function KaryawanMcuPage() {
   const [tambahTerbuka, setTambahTerbuka] = useState(false);
   const [formTambah, setFormTambah] =
     useState<FormTambahKaryawan>(formTambahKosong);
+  const fileImportRef = useRef<HTMLInputElement>(null);
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -196,6 +198,24 @@ export default function KaryawanMcuPage() {
 
       setSukses('Karyawan baru berhasil ditambahkan');
       setTambahTerbuka(false);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function importExcel(file: File) {
+    if (!confirm('Impor file Manpower akan menambahkan NRP baru, memperbarui data karyawan yang sudah ada, dan mengisi Expired Permit sebagai tanggal expired MCU. Tanggal expired kosong tidak menghapus data yang sudah tersimpan. Lanjutkan?')) return;
+    setProses(true);
+    setGalat(null);
+    setSukses(null);
+    try {
+      const hasil = await karyawanApi.importExcel(file);
+      setSukses(
+        `Impor selesai: ${hasil.inserted} karyawan baru, ${hasil.updated} data diperbarui, ${hasil.expiredUpdated ?? 0} tanggal expired MCU diperbarui, ${hasil.unchanged} tidak berubah${hasil.skipped ? `, ${hasil.skipped} baris NRP duplikat dilewati` : ''}.`,
+      );
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -307,6 +327,31 @@ export default function KaryawanMcuPage() {
         </div>
 
         <div className={styles.headActions}>
+          {bolehKelola ? (
+            <>
+              <input
+                ref={fileImportRef}
+                type="file"
+                accept=".xlsx,.xls"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void importExcel(file);
+                  event.currentTarget.value = '';
+                }}
+              />
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolNetral}`}
+                onClick={() => fileImportRef.current?.click()}
+                disabled={proses}
+              >
+                <FileUp size={15} />
+                Import Manpower Excel
+              </button>
+            </>
+          ) : null}
+
           <Link
             href="/hc/mcu"
             className={`${styles.tombol} ${styles.tombolNetral}`}

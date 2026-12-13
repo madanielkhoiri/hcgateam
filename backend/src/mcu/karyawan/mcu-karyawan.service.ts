@@ -77,30 +77,55 @@ export class McuKaryawanService {
 
   async importMasterExcel(buffer: Buffer) {
     const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: false });
-    const sheet = workbook.Sheets['PPA ADW'];
-    if (!sheet) throw new BadRequestException('Sheet PPA ADW tidak ditemukan');
+    const sheet = workbook.Sheets['PPA ADW'] ?? workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) throw new BadRequestException('Sheet Excel tidak ditemukan');
     const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null });
-    const header = rows.findIndex((r) => r.some((v) => String(v ?? '').trim().toUpperCase() === 'NRP'));
+    const normalisasiHeader = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '');
+    const header = rows.findIndex((r) => r.some((v) => ['NRP', 'NIK'].includes(normalisasiHeader(v))) && r.some((v) => ['NAMA', 'NAMAKARYAWAN'].includes(normalisasiHeader(v))));
     if (header < 0) throw new BadRequestException('Header NRP tidak ditemukan');
     const clean = (v: unknown) => String(v ?? '').trim();
-    const headers = new Map(rows[header].map((v, i) => [String(v ?? '').trim().toUpperCase(), i]));
-    const at = (r: unknown[], name: string) => r[headers.get(name) ?? -1];
+    const headers = new Map(rows[header].map((v, i) => [normalisasiHeader(v), i]));
+    const at = (r: unknown[], ...names: string[]) => {
+      const index = names.map(normalisasiHeader).map((name) => headers.get(name)).find((value) => value !== undefined);
+      return index === undefined ? undefined : r[index];
+    };
     const norm = (v: unknown) => clean(v).toUpperCase().replace(/\s+/g, ' ');
     const dept = (v: unknown) => {
       const s = norm(v);
-      if (s.includes('SCM') || s.includes('FAW')) return 'SCM - FAW';
+      if (s === 'FLO' || s.includes('SCM') || s.includes('FAW')) return 'SCM - FAW';
       if (s === 'MNG' || s.includes('MANAGEMENT')) return 'MANAGEMENT';
+      if (s.includes('FLEET')) return 'FLEET OPERATIONS';
       if (s === 'ENG' || s === 'ENGINEER' || s === 'ENGINEERING') return 'ENGINEERING';
       if (s === 'PLT' || s === 'PLANT') return 'PLANT';
       if (s === 'PRO' || s.includes('PRODUKSI')) return 'PRODUKSI';
       if (s === 'HCG' || s === 'HCGA') return 'HCGA';
-      if (s.includes('ICT') || s === 'MD') return 'ICT MD';
+      if (s === 'COE' || s.includes('ICT') || s === 'MD') return 'ICT MD';
       if (s.includes('HCGA') || s === 'HC' || s === 'GA') return 'HCGA';
       if (s.includes('PRODUKSI')) return 'PRODUKSI';
       if (s.includes('SHE')) return 'SHE';
       if (s.includes('ENGINEER')) return 'ENGINEERING';
       if (s.includes('PLANT')) return 'PLANT';
       return null;
+    };
+    const tanggalExcel = (value: unknown): Date | null => {
+      if (value === null || value === undefined || clean(value) === '' || norm(value) === 'NULL') return null;
+      if (value instanceof Date && !Number.isNaN(value.getTime())) return tanggalSaja(value);
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        const parts = XLSX.SSF.parse_date_code(value);
+        if (parts) return tanggalSaja(`${parts.y}-${String(parts.m).padStart(2, '0')}-${String(parts.d).padStart(2, '0')}`);
+      }
+      const text = clean(value);
+      const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(text);
+      if (iso) {
+        const year = Number(iso[1]);
+        const month = Number(iso[2]);
+        const day = Number(iso[3]);
+        const parsed = new Date(Date.UTC(year, month - 1, day));
+        if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null;
+        return tanggalSaja(`${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`);
+      }
+      const parsed = new Date(text);
+      return Number.isNaN(parsed.getTime()) ? null : tanggalSaja(parsed);
     };
     const status = (v: unknown): StatusKerja => {
       const s = norm(v);
@@ -112,12 +137,12 @@ export class McuKaryawanService {
       const s = norm(v);
       return s === 'L' || s === 'MALE' || s.includes('LAKI') ? GenderKaryawan.LAKI_LAKI : s === 'P' || s === 'FEMALE' || s.includes('PEREMPUAN') ? GenderKaryawan.PEREMPUAN : null;
     };
-    const data = rows.slice(header + 1).filter((r) => clean(at(r, 'NRP')) && clean(at(r, 'NAMA')));
-    if (!data.length) throw new BadRequestException('Sheet PPA ADW tidak memiliki data karyawan');
-    const unknown = [...new Set(data.map((r) => clean(at(r, 'DEPT.'))).filter((v) => v && !dept(v)))];
+    const data = rows.slice(header + 1).filter((r) => clean(at(r, 'NRP', 'NIK')) && clean(at(r, 'NAMA KARYAWAN', 'NAMA')));
+    if (!data.length) throw new BadRequestException('Sheet tidak memiliki baris karyawan dengan NRP dan nama');
+    const unknown = [...new Set(data.map((r) => clean(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'))).filter((v) => v && !dept(v)))];
     if (unknown.length) throw new BadRequestException(`Departemen belum dimapping: ${unknown.join(', ')}`);
     const result = await this.prisma.$transaction(async (tx) => {
-      const names = ['ICT MD', 'HCGA', 'MANAGEMENT', 'PRODUKSI', 'SHE', 'ENGINEERING', 'PLANT', 'SCM - FAW'];
+      const names = ['ICT MD', 'HCGA', 'MANAGEMENT', 'PRODUKSI', 'SHE', 'ENGINEERING', 'PLANT', 'SCM - FAW', 'FLEET OPERATIONS'];
       const map = new Map<string, number>();
       for (const name of names) {
         const row = await tx.departemen.upsert({ where: { namaDepartemen: name }, update: { aktif: true }, create: { namaDepartemen: name, aktif: true } });
@@ -128,7 +153,7 @@ export class McuKaryawanService {
       const terdaftar = new Map(
         (
           await tx.karyawan.findMany({
-            select: { id: true, nik: true, nama: true, gender: true, departemenId: true, jabatan: true, email: true, noTelepon: true, statusKerja: true, akunId: true },
+            select: { id: true, nik: true, nama: true, gender: true, departemenId: true, jabatan: true, email: true, noTelepon: true, statusKerja: true, akunId: true, tanggalMcuExpired: true, tanggalMcuBerikutnya: true },
           })
         ).map((item) => [item.nik.trim(), item]),
       );
@@ -137,19 +162,25 @@ export class McuKaryawanService {
       let updated = 0;
       let unchanged = 0;
       let skipped = 0;
+      let expiredUpdated = 0;
       for (const r of data) {
-        const nik = clean(at(r, 'NRP'));
+        const nik = clean(at(r, 'NRP', 'NIK'));
         if (nikDiproses.has(nik)) {
           // NRP yang sama muncul lagi di file yang sama: baris pertama yang dipakai.
           skipped++;
           continue;
         }
         nikDiproses.add(nik);
-        const nama = clean(at(r, 'NAMA'));
+        const nama = clean(at(r, 'NAMA KARYAWAN', 'NAMA'));
         const jabatan = clean(at(r, 'JABATAN')) || null;
         const email = clean(at(r, 'EMAIL')) || null;
-        const noTelepon = clean(at(r, 'NO HP')) || null;
+        const noTelepon = clean(at(r, 'NO HP', 'NO TELEPON', 'TELEPON')) || null;
         const statusKerja = status(at(r, 'STATUS'));
+        const nilaiExpired = at(r, 'EXPRD MINE PERMIT', 'EXPIRED PERMIT', 'TANGGAL MCU EXPIRED', 'EXPIRED MCU');
+        const expired = tanggalExcel(nilaiExpired);
+        if (clean(nilaiExpired) && norm(nilaiExpired) !== 'NULL' && !expired) {
+          throw new BadRequestException(`Tanggal Exprd Mine Permit tidak valid untuk NRP ${nik}: ${clean(nilaiExpired)}`);
+        }
         const lama = terdaftar.get(nik);
         if (lama) {
           const ubah: Prisma.KaryawanUncheckedUpdateInput = {};
@@ -164,10 +195,21 @@ export class McuKaryawanService {
           }
           const g = gender(at(r, 'GENDER'));
           if (g && g !== lama.gender) ubah.gender = g;
-          const d = dept(at(r, 'DEPT.'));
+          const d = dept(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'));
           const idDept = d ? map.get(d) : undefined;
           if (idDept && idDept !== lama.departemenId) ubah.departemenId = idDept;
           if (clean(at(r, 'STATUS')) && statusKerja !== lama.statusKerja) ubah.statusKerja = statusKerja;
+          if (expired) {
+            const berikutnya = kurangBulan(expired, BULAN_REMINDER_SEBELUM_EXPIRED);
+            if (
+              expired.toISOString().slice(0, 10) !== lama.tanggalMcuExpired?.toISOString().slice(0, 10) ||
+              berikutnya.toISOString().slice(0, 10) !== lama.tanggalMcuBerikutnya?.toISOString().slice(0, 10)
+            ) {
+              ubah.tanggalMcuExpired = expired;
+              ubah.tanggalMcuBerikutnya = berikutnya;
+              expiredUpdated++;
+            }
+          }
           if (!Object.keys(ubah).length) {
             unchanged++;
             continue;
@@ -193,11 +235,13 @@ export class McuKaryawanService {
         const akun = akunLama
           ? await tx.user.update({ where: { id: akunLama.id }, data: { name: nama, nrp: nik, email: emailDipakai ? null : email, phoneNumber: nomorDipakai ? null : noTelepon, jabatan, isActive: statusKerja !== StatusKerja.RESIGN, accessKeys: sanitizeAccessKeys([...akunLama.accessKeys, ...aksesDasar]) } })
           : await tx.user.create({ data: { name: nama, username: nik, nrp: nik, passwordHash: await bcrypt.hash(nik, 12), role: UserRole.KARYAWAN, accessKeys: aksesDasar, email: emailDipakai ? null : email, phoneNumber: nomorDipakai ? null : noTelepon, jabatan, isActive: statusKerja !== StatusKerja.RESIGN } });
-        const payload = { nik, nama, gender: gender(at(r, 'GENDER')), departemenId: map.get(dept(at(r, 'DEPT.'))!)!, jabatan, email, noTelepon, statusKerja, akunId: akun.id };
+        const deptName = dept(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'))!;
+        const payload = { nik, nama, gender: gender(at(r, 'GENDER')), departemenId: map.get(deptName)!, jabatan, email, noTelepon, statusKerja, akunId: akun.id, ...(expired ? { tanggalMcuExpired: expired, tanggalMcuBerikutnya: kurangBulan(expired, BULAN_REMINDER_SEBELUM_EXPIRED) } : {}) };
+        if (expired) expiredUpdated++;
         await tx.karyawan.create({ data: payload });
         inserted++;
       }
-      return { inserted, updated, unchanged, skipped, totalRows: data.length, departments: names };
+      return { inserted, updated, unchanged, skipped, expiredUpdated, totalRows: data.length, departments: names };
     }, { maxWait: 30000, timeout: 600000 });
     return result;
   }
