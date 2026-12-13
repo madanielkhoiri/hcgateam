@@ -207,10 +207,23 @@ export function hasAccess(user: PortalUser | null, accessKey: string): boolean {
     return accessKey === ACCESS_KEYS.GA || accessKey === ACCESS_KEYS.GA_MESS;
   }
 
-  // Helper GA: hanya Daily Activity GA dan Peminjaman Alat (card Peminjaman
-  // Alat ditampilkan khusus di halaman GA, lihat isHelperGa).
+  // Helper GA mendapat Daily Activity GA secara otomatis. Akses tambahan
+  // dari Manajemen Akun tetap berlaku, termasuk P5M di Administrasi.
   if (user.role === 'HELPER_GA') {
-    return accessKey === ACCESS_KEYS.GA || accessKey === ACCESS_KEYS.GA_AKTIVITAS_HARIAN;
+    if (accessKey === ACCESS_KEYS.GA || accessKey === ACCESS_KEYS.GA_AKTIVITAS_HARIAN) {
+      return true;
+    }
+    const grantedKeys = user.accessKeys ?? [];
+    if (grantedKeys.includes(accessKey) || grantedKeys.includes('ALL')) {
+      return true;
+    }
+    if (accessKey === ACCESS_KEYS.ADMINISTRASI && grantedKeys.includes(ACCESS_KEYS.GA_SAFETY_MEETING)) {
+      return true;
+    }
+    if (['HC', 'GA', 'CIVIL', 'ADMINISTRASI'].includes(accessKey)) {
+      return grantedKeys.some((key) => key.startsWith(`${accessKey}_`));
+    }
+    return false;
   }
 
   if (user.role === 'ADMIN_DEPT' && accessKey === ACCESS_KEYS.HC_KWITANSI_OBAT) {
