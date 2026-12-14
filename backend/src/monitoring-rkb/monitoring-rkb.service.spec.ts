@@ -3,7 +3,7 @@ import { MonitoringRkbService } from './monitoring-rkb.service';
 
 const dto = (jumlah = 2) => ({
   projectId: 10, tanggal: '2026-10-16', nomorRkb: 'RKB-001', kategori: KategoriRkb.PROJECT, status: StatusRkb.WAITING_APPROVAL,
-  barang: Array.from({ length: jumlah }, (_, i) => ({ namaBarang: `Barang ${i + 1}`, qty: i + 1, satuan: 'PCS' })),
+  barang: Array.from({ length: jumlah }, (_, i) => ({ namaBarang: `Barang ${i + 1}`, qty: i + 1, satuan: 'PC' as const })),
 });
 
 describe('MonitoringRkbService', () => {
@@ -27,8 +27,24 @@ describe('MonitoringRkbService', () => {
   it('mengganti rincian barang saat RKB diedit', async () => {
     const { service, model, item } = setup(); model.findUnique.mockResolvedValue({ id: 4 }); model.update.mockResolvedValue({ id: 4 });
     await service.ubah(4, dto(3));
-    expect(item.deleteMany).toHaveBeenCalledWith({ where: { rkbId: 4 } });
+    expect(item.deleteMany).toHaveBeenCalledWith({ where: { rkbId: 4, riwayat: { equals: [] } } });
     expect(model.update.mock.calls[0][0].data.barang.create).toHaveLength(3);
+  });
+
+  it('menolak penggantian massal jika ada riwayat', async () => {
+    const { service, model, item } = setup();
+    model.findUnique.mockResolvedValue({ id: 4 });
+    item.findFirst.mockResolvedValue({ id: 1 });
+    await expect(service.ubah(4, dto())).rejects.toThrow('riwayat');
+    expect(model.update).not.toHaveBeenCalled();
+  });
+
+  it('menyimpan catatan saat vendor mengganti barang', async () => {
+    const { service, model, item } = setup();
+    model.findUnique.mockResolvedValue({ id: 4 });
+    item.findFirst.mockResolvedValue({ id: 1 });
+    await service.ubahKeteranganBarang(4, 1, 'SESUAI', ' Vendor mengganti ');
+    expect(item.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { keterangan: 'SESUAI', alasanKondisi: 'Vendor mengganti' } });
   });
 
   it('edit header RKB tidak menghapus barang yang sudah ada', async () => {

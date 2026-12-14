@@ -1,8 +1,9 @@
 "use client";
 
+import { Stats } from "./shared";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Edit3, Plus, Search, Trash2, X } from "lucide-react";
+import { Edit3, Trash2, X } from "lucide-react";
 import { monitoringRkbApi, type KategoriRkb, type ProjectRkb } from "@/lib/monitoring-rkb-api";
 import styles from "./monitoring-rkb.module.css";
 
@@ -13,8 +14,6 @@ const KATEGORI: Array<{ value: KategoriRkb; label: string }> = [
   { value: "FURNITURE", label: "Furniture" },
   { value: "BANGUNAN", label: "Bangunan" },
 ];
-
-const labelKategori = (value: KategoriRkb) => KATEGORI.find((item) => item.value === value)?.label ?? value;
 
 export default function DaftarProjectRkb() {
   const [data, setData] = useState<ProjectRkb[]>([]);
@@ -36,16 +35,35 @@ export default function DaftarProjectRkb() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+  }, []);
 
-  const hasilFilter = useMemo(() => data.filter((item) => {
-    const kategoriCocok = filterKategori === "SEMUA" || item.kategori === filterKategori;
-    const pencarianCocok = item.namaProject.toLowerCase().includes(cari.trim().toLowerCase());
-    return kategoriCocok && pencarianCocok;
-  }), [data, filterKategori, cari]);
+  const hasilFilter = useMemo(
+    () =>
+      data.filter((item) => {
+        const kategoriCocok = filterKategori === "SEMUA" || item.kategori === filterKategori;
+        const pencarianCocok = [item.namaProject, ...item.rkb.map((r) => r.nomorRkb)]
+          .join(" ")
+          .toLowerCase()
+          .includes(cari.trim().toLowerCase());
+        return kategoriCocok && pencarianCocok;
+      }),
+    [data, filterKategori, cari],
+  );
 
-  function tambah() { setEditId(null); setNama(""); setKategori("PROJECT"); setModal(true); }
-  function edit(project: ProjectRkb) { setEditId(project.id); setNama(project.namaProject); setKategori(project.kategori); setModal(true); }
+  function tambah() {
+    setEditId(null);
+    setNama("");
+    setKategori("PROJECT");
+    setModal(true);
+  }
+  function edit(project: ProjectRkb) {
+    setEditId(project.id);
+    setNama(project.namaProject);
+    setKategori(project.kategori);
+    setModal(true);
+  }
 
   async function simpan(event: React.FormEvent) {
     event.preventDefault();
@@ -65,41 +83,160 @@ export default function DaftarProjectRkb() {
 
   async function hapus(project: ProjectRkb) {
     if (!confirm(`Hapus ${project.namaProject} beserta seluruh data RKB di dalamnya?`)) return;
-    try { await monitoringRkbApi.hapusProject(project.id); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Data gagal dihapus"); }
+    try {
+      await monitoringRkbApi.hapusProject(project.id);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Data gagal dihapus");
+    }
   }
 
-  return <main className={styles.page}>
-    <header className={styles.header}>
-      <div><h1>Daftar RKB</h1><p>Data dipisahkan berdasarkan kategori agar lebih mudah dicari dan dipantau.</p></div>
-      <button className={styles.primary} onClick={tambah}><Plus size={16}/> Tambah RKB</button>
-    </header>
-    <section className={styles.listFilters}>
-      <label className={styles.searchBox}><Search size={16}/><input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama..."/></label>
-      <select value={filterKategori} onChange={(e) => setFilterKategori(e.target.value as "SEMUA" | KategoriRkb)}>
-        <option value="SEMUA">Semua kategori</option>
-        {KATEGORI.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-      </select>
-    </section>
-    {error && <div className={styles.error}>{error}</div>}
-    <div className={styles.categoryList}>{KATEGORI.map((kelompok) => {
-      const projects = hasilFilter.filter((item) => item.kategori === kelompok.value);
-      if (!projects.length && filterKategori !== kelompok.value) return null;
-      return <section className={styles.categorySection} key={kelompok.value}>
-        <div className={styles.categoryHeading}><div><span className={`${styles.categoryDot} ${styles[`dot${kelompok.value}`]}`}/><h2>{kelompok.label}</h2></div><strong>{projects.length} data</strong></div>
-        {projects.length ? <div className={styles.rkbGrid}>{projects.map((project) => <article className={styles.rkbCard} key={project.id}>
-          <Link className={styles.cardLink} href={`/ga/monitoring-rkb/${project.id}`}><div className={styles.cardTop}><span className={`${styles.pill} ${styles[`pill${project.kategori}`]}`}>{labelKategori(project.kategori)}</span></div><h2>{project.namaProject}</h2><div className={styles.cardMetric}><strong>{project.rkb.length}</strong><span>Nomor RKB</span><ChevronRight size={20}/></div></Link>
-          <div className={styles.cardActions}><button className={styles.iconButton} onClick={() => edit(project)}><Edit3 size={15}/> Edit</button><button className={styles.danger} onClick={() => void hapus(project)}><Trash2 size={15}/></button></div>
-        </article>)}</div> : <div className={styles.categoryEmpty}>Belum ada data {kelompok.label}.</div>}
-      </section>;
-    })}</div>
-    {hasilFilter.length === 0 && filterKategori === "SEMUA" && <div className={styles.empty}>Data tidak ditemukan.</div>}
-    {modal && <div className={styles.overlay}><section className={styles.modalSmall}>
-      <header className={styles.modalHeader}><h2>{editId ? "Edit RKB" : "Tambah RKB"}</h2><button className={styles.closeButton} onClick={() => setModal(false)}><X size={18}/></button></header>
-      <form className={styles.form} onSubmit={simpan}><div className={styles.formGrid}>
-        <label className={styles.field}><span>Nama</span><input required value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Contoh: TPS 3R"/></label>
-        <label className={styles.field}><span>Kategori</span><select value={kategori} onChange={(e) => setKategori(e.target.value as KategoriRkb)}>{KATEGORI.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-      </div><footer className={styles.footer}><button type="button" className={styles.secondary} onClick={() => setModal(false)}>Batal</button><button className={styles.primary} disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</button></footer></form>
-    </section></div>}
-  </main>;
+  const requests = hasilFilter.flatMap((p) => p.rkb);
+  const goods = requests.flatMap((r) => r.barang);
+  return (
+    <main>
+      <header className="heading">
+        <div>
+          <div className="eyebrow">Pengadaan & Monitoring</div>
+          <h1>Daftar RKB</h1>
+          <p>Pantau semua permintaan barang, progres, dan temuan dari satu tempat.</p>
+        </div>
+        <button className="primary" onClick={tambah}>
+          ＋ Tambah RKB
+        </button>
+      </header>
+      {error && <div className={styles.error}>{error}</div>}
+      <Stats
+        items={[
+          ["Total RKB", requests.length, "blue"],
+          ["Total barang", goods.length],
+          ["Barang tidak sesuai", goods.filter((b) => b.keterangan === "TIDAK_SESUAI").length, "amber"],
+          ["Barang tidak ada", goods.filter((b) => b.keterangan === "BARANG_TIDAK_ADA").length, "red"],
+        ]}
+      />
+      <div className="filterbar">
+        <input
+          placeholder="Cari nama proyek atau nomor RKB"
+          value={cari}
+          onChange={(e) => setCari(e.target.value)}
+        />
+        <select
+          aria-label="Kategori"
+          value={filterKategori}
+          onChange={(e) => setFilterKategori(e.target.value as typeof filterKategori)}
+        >
+          <option value="SEMUA">Semua kategori</option>
+          {KATEGORI.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {KATEGORI.map((c) => {
+        const list = hasilFilter.filter((p) => p.kategori === c.value);
+        if (!list.length) return null;
+        return (
+          <section className="section" key={c.value}>
+            <div className="section-title">
+              <h2>
+                <i
+                  className={
+                    c.value === "PROJECT" ? "dot" : c.value === "MAINTENANCE" ? "dot orange" : "dot teal"
+                  }
+                />
+                {c.label}
+              </h2>
+              <small>{list.length} proyek</small>
+            </div>
+            <div className="cards">
+              {list.map((project) => (
+                <article key={project.id} className="card">
+                  <div className="item-title">
+                    <span
+                      className={
+                        c.value === "PROJECT"
+                          ? "pill"
+                          : c.value === "MAINTENANCE"
+                            ? "pill amber"
+                            : "pill teal"
+                      }
+                    >
+                      {c.value}
+                    </span>
+                    <div className={styles.actions}>
+                      <button aria-label="Edit" className={styles.iconButton} onClick={() => edit(project)}>
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        aria-label="Hapus"
+                        className={styles.danger}
+                        onClick={() => void hapus(project)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  <h3>{project.namaProject}</h3>
+                  <p>{project.rkb[0]?.nomorRkb || "Belum ada nomor RKB"}</p>
+                  <div className="card-bottom">
+                    <strong>
+                      {project.rkb.length} nomor RKB · {project.rkb.flatMap((r) => r.barang).length} barang
+                    </strong>
+                    <Link className="link-button" href={"/ga/monitoring-rkb/" + project.id}>
+                      Lihat detail →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {!hasilFilter.length && !error && <div className={styles.empty}>Data tidak ditemukan.</div>}
+      {modal && (
+        <div className={styles.overlay}>
+          <section className={styles.modalSmall}>
+            <header className={styles.modalHeader}>
+              <h2>{editId ? "Edit RKB" : "Tambah RKB"}</h2>
+              <button className={styles.closeButton} onClick={() => setModal(false)}>
+                <X size={18} />
+              </button>
+            </header>
+            <form className={styles.form} onSubmit={simpan}>
+              <div className={styles.formGrid}>
+                <label className={styles.field}>
+                  <span>Nama</span>
+                  <input
+                    required
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder="Contoh: TPS 3R"
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Kategori</span>
+                  <select value={kategori} onChange={(e) => setKategori(e.target.value as KategoriRkb)}>
+                    {KATEGORI.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <footer className={styles.footer}>
+                <button type="button" className={styles.secondary} onClick={() => setModal(false)}>
+                  Batal
+                </button>
+                <button className={styles.primary} disabled={saving}>
+                  {saving ? "Menyimpan..." : "Simpan"}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
 }

@@ -3,9 +3,10 @@ import { getAccessToken } from './access-control';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 export type KategoriRkb = 'PROJECT' | 'MAINTENANCE' | 'ATK' | 'FURNITURE' | 'BANGUNAN';
 export type StatusRkb = 'WAITING_APPROVAL' | 'WAITING_SUPPLY' | 'CLOSE';
-export type KeteranganRkb = 'SESUAI' | 'TIDAK_SESUAI';
+export type KeteranganRkb = 'SESUAI' | 'TIDAK_SESUAI' | 'BARANG_TIDAK_ADA';
 export const SATUAN_INVENTORY = ['BATANG','BOTOL','BUAH','CM','DERIJEN','DUS','KARUNG','KG','KOLI','KOTAK','LEMBAR','LITER','LUSI','M2','M3','METER','MM','PAC','PC','RET','RIM','ROLL','SAK','SET','TABUNG','TUBE','UNIT'] as const;
-export type BarangRkb = { id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; fotoUrl?: string | null; status?: StatusRkb };
+export type PerubahanKondisi = { tanggal: string | null; kondisi: KeteranganRkb | null; catatan: string | null };
+export type BarangRkb = { spesifikasi?: string | null; riwayat?: PerubahanKondisi[]; id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; fotoUrl?: string | null; status?: StatusRkb };
 export type ProjectRkb = { id:number; namaProject:string; kategori:KategoriRkb; rkb:MonitoringRkb[]; createdAt:string; updatedAt:string };
 export type MonitoringRkb = { id: number; projectId:number; tanggal: string; nomorRkb: string; kategori: KategoriRkb; status: StatusRkb; barang: BarangRkb[]; project?:ProjectRkb; createdAt: string; updatedAt: string };
 /** Hasil baca gambar/PDF RKB (belum disimpan). */
@@ -74,7 +75,7 @@ export const monitoringRkbApi = {
     return response.json() as Promise<HasilImporRkb>;
   },
   ubahStatusBarang: (id: number, barangId: number, status: StatusRkb) => request<MonitoringRkb>(`/${id}/barang/${barangId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-  ubahKeteranganBarang: (id: number, barangId: number, keterangan: KeteranganRkb | null) => request<MonitoringRkb>(`/${id}/barang/${barangId}/keterangan`, { method: 'PATCH', body: JSON.stringify({ keterangan }) }),
+  ubahKeteranganBarang: (id: number, barangId: number, keterangan: KeteranganRkb | null, alasanKondisi?: string) => request<MonitoringRkb>(`/${id}/barang/${barangId}/keterangan`, { method: 'PATCH', body: JSON.stringify({ keterangan, alasanKondisi }) }),
   hapusBarang: (id: number, barangId: number) => request<{ message: string }>(`/${id}/barang/${barangId}`, { method: 'DELETE' }),
   daftarProject: () => request<ProjectRkb[]>('/projects'),
   detailProject: (id:number) => request<ProjectRkb>(`/projects/${id}`),

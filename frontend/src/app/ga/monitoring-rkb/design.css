@@ -1,0 +1,552 @@
+.rkbRoot > div {
+  --sidebar-width: 245px;
+  background: #edf4f8;
+  color: #102e4a;
+  font:
+    14px Inter,
+    Segoe UI,
+    Arial,
+    sans-serif;
+}
+.rkbRoot aside > div:first-child > div:first-child {
+  width: 39px;
+  height: 39px;
+  background: linear-gradient(140deg, #0567e8, #0caa97) !important;
+  border-radius: 12px;
+}
+.rkbRoot aside nav a {
+  font-size: 14px;
+  padding: 12px 13px;
+  gap: 9px;
+  font-weight: 650;
+  color: #516b82;
+}
+.rkbRoot aside nav a > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  background: #ecf3f8;
+  color: #2d5a79;
+  font-size: 11px;
+}
+.rkbRoot button,
+.rkbDesign summary {
+  cursor: pointer;
+}
+.rkbDesign .eyebrow {
+  color: #0c8d90;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.rkbDesign .heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 21px;
+}
+.rkbDesign .heading h1 {
+  font-size: 27px;
+  margin: 6px 0;
+}
+.rkbDesign .heading p {
+  margin: 0;
+  color: #6d859a;
+}
+.rkbDesign .primary {
+  border: 0;
+  border-radius: 10px;
+  background: #0868e8;
+  color: #fff;
+  padding: 12px 17px;
+  font-weight: 750;
+  box-shadow: 0 7px 14px #0868e828;
+}
+.rkbDesign .secondary {
+  border: 1px solid #cbdfe8;
+  border-radius: 10px;
+  background: #fff;
+  color: #214c69;
+  padding: 11px 15px;
+  font-weight: 700;
+}
+.rkbDesign .stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 13px;
+  margin-bottom: 18px;
+}
+.rkbDesign .stat {
+  padding: 17px 18px;
+  background: #fff;
+  border: 1px solid #d7e5ee;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px #18385708;
+}
+.rkbDesign .stat small {
+  display: block;
+  color: #7890a4;
+  font-weight: 700;
+}
+.rkbDesign .stat strong {
+  display: block;
+  font-size: 27px;
+  margin-top: 6px;
+}
+.rkbDesign .stat .blue {
+  color: #0868e8;
+}
+.rkbDesign .stat .amber {
+  color: #d48a0a;
+}
+.rkbDesign .stat .red {
+  color: #c34b50;
+}
+.rkbDesign .filterbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #d7e5ee;
+  padding: 13px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+.rkbDesign .filterbar input,
+.rkbDesign .filterbar select {
+  height: 41px;
+  padding: 0 13px;
+  border: 1px solid #d3e1e9;
+  border-radius: 9px;
+  background: #fff;
+  color: #25445f;
+}
+.rkbDesign .filterbar input {
+  flex: 1;
+  min-width: 120px;
+}
+.rkbDesign .filterbar select {
+  min-width: 170px;
+}
+.rkbDesign .section {
+  background: #fff;
+  border: 1px solid #d8e5ed;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 15px;
+}
+.rkbDesign .section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e5eef3;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.rkbDesign .section-title h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.rkbDesign .section-title small {
+  color: #8498aa;
+}
+.rkbDesign .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #0868e8;
+}
+.rkbDesign .dot.orange {
+  background: #eb9a24;
+}
+.rkbDesign .dot.teal {
+  background: #0a9f86;
+}
+.rkbDesign .cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.rkbDesign .card {
+  border: 1px solid #d7e5ec;
+  border-radius: 13px;
+  padding: 18px;
+  background: linear-gradient(145deg, #fff, #f9fcfd);
+}
+.rkbDesign .pill {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  background: #e8f1ff;
+  color: #0760ce;
+}
+.rkbDesign .pill.teal {
+  background: #e2f7ef;
+  color: #087c5c;
+}
+.rkbDesign .pill.red {
+  background: #ffeaeb;
+  color: #ba353f;
+}
+.rkbDesign .pill.amber {
+  background: #fff2d9;
+  color: #9a6200;
+}
+.rkbDesign .card h3 {
+  font-size: 18px;
+  margin: 14px 0 4px;
+}
+.rkbDesign .card p {
+  margin: 0;
+  color: #7990a3;
+  font-size: 12px;
+}
+.rkbDesign .card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  border-top: 1px solid #e7eff3;
+  padding-top: 13px;
+}
+.rkbDesign .card-bottom strong {
+  font-size: 13px;
+}
+.rkbDesign .link-button {
+  border: 0;
+  background: none;
+  color: #056cd8;
+  font-weight: 750;
+}
+.rkbDesign .breadcrumbs {
+  color: #7890a5;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.rkbDesign .detail-bar {
+  background: linear-gradient(110deg, #0c4575, #078e91);
+  border-radius: 16px;
+  color: #fff;
+  padding: 22px 25px;
+  margin-bottom: 18px;
+}
+.rkbDesign .detail-bar h1 {
+  font-size: 23px;
+  margin: 7px 0;
+}
+.rkbDesign .detail-bar span {
+  opacity: 0.8;
+}
+.rkbDesign .detail-bar button {
+  float: right;
+  background: #ffffff1f;
+  border: 1px solid #ffffff5c;
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 13px;
+}
+.rkbDesign .detail-card {
+  background: #fff;
+  border: 1px solid #d8e5ed;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.rkbDesign .detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 21px;
+}
+.rkbDesign .detail-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.rkbDesign .detail-head p {
+  margin: 5px 0 0;
+  color: #8195a6;
+  font-size: 12px;
+}
+.rkbDesign .table-wrap {
+  overflow: auto;
+}
+.rkbDesign table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 800px;
+}
+.rkbDesign th {
+  background: #f2f7f9;
+  color: #607d94;
+  text-align: left;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 14px 15px;
+}
+.rkbDesign td {
+  padding: 13px 15px;
+  border-top: 1px solid #e6eef2;
+  vertical-align: middle;
+}
+.rkbDesign td small {
+  display: block;
+  margin-top: 3px;
+  color: #869aae;
+}
+.rkbDesign td:first-child,
+.rkbDesign th:first-child {
+  text-align: center;
+}
+.rkbDesign .item-name {
+  font-weight: 700;
+}
+.rkbDesign .photo {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  background: #eaf1f4;
+  display: grid;
+  place-items: center;
+  color: #7191a0;
+}
+.rkbDesign .condition {
+  height: 37px;
+  border: 1px solid #cddfe7;
+  border-radius: 8px;
+  padding: 0 8px;
+  min-width: 166px;
+  color: #35546b;
+  background: #fff;
+}
+.rkbDesign .condition.ok {
+  background: #e7f7ef;
+  border-color: #b4e3c9;
+  color: #087a4f;
+}
+.rkbDesign .condition.bad {
+  background: #fff0de;
+  border-color: #f2c685;
+  color: #9d6100;
+}
+.rkbDesign .condition.missing {
+  background: #fff0f0;
+  border-color: #efbabd;
+  color: #b73946;
+}
+.rkbDesign .status-note {
+  font-size: 11px;
+  color: #8094a6;
+  margin: 12px 20px 20px;
+}
+.rkbDesign .modal-demo {
+  margin-top: 18px;
+  background: #fff;
+  border: 1px solid #d8e5ed;
+  border-radius: 16px;
+  padding: 20px;
+}
+.rkbDesign .modal-demo h3 {
+  margin: 0 0 5px;
+}
+.rkbDesign .modal-demo p {
+  margin: 0 0 17px;
+  color: #7990a3;
+  font-size: 12px;
+}
+.rkbDesign .form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 13px;
+}
+.rkbDesign .form-grid label {
+  display: grid;
+  gap: 7px;
+  color: #36546d;
+  font-weight: 700;
+  font-size: 12px;
+}
+.rkbDesign .form-grid input,
+.rkbDesign .form-grid select {
+  height: 40px;
+  border: 1px solid #d1e0e7;
+  border-radius: 8px;
+  padding: 0 11px;
+  background: #fff;
+}
+.rkbDesign .form-grid .wide {
+  grid-column: span 2;
+}
+.rkbDesign .upload {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: #f6fafc;
+  border: 1px dashed #8bb8c5;
+  border-radius: 8px;
+  color: #0c8390;
+}
+.rkbDesign .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.rkbDesign .insights {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+.rkbDesign .insight {
+  background: #fff;
+  border: 1px solid #d8e5ed;
+  border-radius: 15px;
+  padding: 19px;
+}
+.rkbDesign .insight h3 {
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+.rkbDesign .bar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: #49647c;
+}
+.rkbDesign .bar-row span {
+  min-width: 100px;
+}
+.rkbDesign .bar-bg {
+  height: 12px;
+  flex: 1;
+  border-radius: 20px;
+  background: #edf3f5;
+  overflow: hidden;
+}
+.rkbDesign .bar-fill {
+  height: 100%;
+  background: #db9852;
+  border-radius: 20px;
+}
+.rkbDesign .bar-fill.red {
+  background: #d85a63;
+}
+.rkbDesign .mini-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rkbDesign .mini-cats span {
+  background: #f1f7f8;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #4b6b7b;
+}
+.rkbDesign .table-title {
+  font-size: 16px;
+  font-weight: 750;
+  padding: 18px 20px;
+}
+.rkbDesign .item-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.rkbDesign .item-box {
+  border: 1px solid #d8e5ed;
+  border-radius: 13px;
+  padding: 15px;
+}
+.rkbDesign .form-grid > *,
+.rkbDesign .form-grid :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.rkbDesign .upload {
+  position: relative;
+  overflow: hidden;
+}
+.rkbDesign .upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rkbDesign .history {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #087e78;
+}
+.rkbDesign .history > div {
+  margin: 8px 0;
+  padding-left: 9px;
+  border-left: 2px solid #86ceca;
+  color: #25415b;
+  min-width: 155px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rkbDesign .detail-head input {
+  border: 1px solid #d8e5ed;
+  padding: 10px;
+  border-radius: 10px;
+}
+.rkbDesign .condition {
+  max-width: 175px;
+}
+.rkbDesign .card-bottom,
+.rkbDesign .filterbar,
+.rkbDesign .detail-head,
+.rkbDesign .heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rkbDesign .card h3,
+.rkbDesign .detail-bar h1 {
+  overflow-wrap: anywhere;
+}
+.rkbDesign .table-wrap {
+  overflow: auto;
+}
+.rkbDesign tr:target {
+  background: #effbfa;
+}
+@media (max-width: 1100px) {
+  .rkbDesign .cards,
+  .rkbDesign .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .rkbDesign :is(.cards, .insights, .form-grid, .filterbar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rkbDesign .form-grid .wide {
+    grid-column: auto;
+  }
+  .rkbDesign .filterbar :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+  .rkbDesign .detail-bar button {
+    float: none;
+    display: block;
+    margin: 0 0 12px;
+  }
+  .rkbDesign .heading h1,
+  .rkbDesign .detail-bar h1 {
+    font-size: 21px;
+  }
+}

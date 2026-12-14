@@ -7,6 +7,10 @@ export class BarangRkbDto {
   @IsNotEmpty()
   namaBarang: string;
 
+  @IsOptional()
+  @IsString()
+  spesifikasi?: string;
+
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
@@ -18,6 +22,10 @@ export class BarangRkbDto {
   @IsOptional()
   @IsEnum(KeteranganRkb)
   keterangan?: KeteranganRkb;
+
+  @IsOptional()
+  @IsString()
+  alasanKondisi?: string;
 
   @IsOptional()
   @IsEnum(StatusRkb)
@@ -72,4 +80,8 @@ export class UbahKeteranganRkbDto {
   @IsOptional()
   @IsEnum(KeteranganRkb)
   keterangan?: KeteranganRkb | null;
+
+  @IsOptional()
+  @IsString()
+  alasanKondisi?: string;
 }

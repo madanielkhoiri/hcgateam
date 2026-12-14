@@ -44,7 +44,7 @@ export class MonitoringRkbService {
           kategori: project.kategori,
           status: this.ringkasStatus((dto.barang ?? []).map((item) => item.status ?? dto.status)),
           createdById,
-          barang: { create: (dto.barang ?? []).map((item, urutan) => ({ namaBarang: item.namaBarang.trim(), qty: item.qty, satuan: item.satuan, keterangan: item.keterangan, status: item.status ?? dto.status, urutan })) },
+          barang: { create: (dto.barang ?? []).map((item, urutan) => ({ namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null, qty: item.qty, satuan: item.satuan, keterangan: item.keterangan, alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi), status: item.status ?? dto.status, urutan })) },
         },
         include: includeBarang,
       });
@@ -57,13 +57,21 @@ export class MonitoringRkbService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         if (dto.barang !== undefined) {
-          await tx.monitoringRkbBarang.deleteMany({ where: { rkbId: id } });
+          await tx.monitoringRkbBarang.deleteMany({ where: { rkbId: id, riwayat: { equals: [] } } });
+          if (await tx.monitoringRkbBarang.findFirst({ where: { rkbId: id } })) {
+            throw new BadRequestException('Ubah barang satu per satu agar riwayat tetap tersimpan');
+          }
         }
         return tx.monitoringRkb.update({
           where: { id },
           data: {
             tanggal: new Date(dto.tanggal), projectId: dto.projectId, nomorRkb: dto.nomorRkb.trim(), kategori: project.kategori, status: dto.status,
-            ...(dto.barang !== undefined ? { barang: { create: dto.barang.map((item, urutan) => ({ namaBarang: item.namaBarang.trim(), qty: item.qty, satuan: item.satuan, keterangan: item.keterangan, status: item.status ?? dto.status, urutan })) } } : {}),
+            ...(dto.barang !== undefined ? { barang: { create: dto.barang.map((item, urutan) => ({
+              namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null,
+              qty: item.qty, satuan: item.satuan, keterangan: item.keterangan,
+              alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi),
+              status: item.status ?? dto.status, urutan,
+            })) } } : {}),
           },
           include: includeBarang,
         });
@@ -118,16 +126,17 @@ export class MonitoringRkbService {
     return { message: 'Project RKB berhasil dihapus' };
   }
 
-  async tambahBarang(rkbId: number, barang: { namaBarang: string; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; status?: StatusRkb }[]) {
+  async tambahBarang(rkbId: number, barang: { namaBarang: string; spesifikasi?: string; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; status?: StatusRkb }[]) {
     const rkb = await this.detail(rkbId);
     if (barang.length === 0) throw new BadRequestException('Minimal satu barang harus diisi');
     await this.prisma.monitoringRkbBarang.createMany({
       data: barang.map((item, index) => ({
         rkbId,
-        namaBarang: item.namaBarang.trim(),
+        namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null,
         qty: item.qty,
         satuan: item.satuan,
         keterangan: item.keterangan,
+        alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi),
         status: item.status ?? StatusRkb.WAITING_APPROVAL,
         urutan: rkb.barang.length + index,
       })),
@@ -136,13 +145,14 @@ export class MonitoringRkbService {
     return this.detail(rkbId);
   }
 
-  async ubahBarang(rkbId: number, barangId: number, barang: { namaBarang: string; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; status?: StatusRkb }) {
+  async ubahBarang(rkbId: number, barangId: number, barang: { namaBarang: string; spesifikasi?: string; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; status?: StatusRkb }) {
     await this.detail(rkbId);
     const lama = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!lama) throw new NotFoundException('Barang RKB tidak ditemukan');
     await this.prisma.monitoringRkbBarang.update({
       where: { id: barangId },
-      data: { namaBarang: barang.namaBarang.trim(), qty: barang.qty, satuan: barang.satuan, keterangan: barang.keterangan, ...(barang.status ? { status: barang.status } : {}) },
+      data: { namaBarang: barang.namaBarang.trim(), qty: barang.qty, satuan: barang.satuan, spesifikasi: barang.spesifikasi?.trim(),
+        ...(barang.keterangan !== undefined ? { keterangan: barang.keterangan, alasanKondisi: this.alasanUntuk(barang.keterangan, barang.alasanKondisi) } : {}), ...(barang.status ? { status: barang.status } : {}) },
     });
     return this.detail(rkbId);
   }
@@ -182,12 +192,20 @@ export class MonitoringRkbService {
     return this.detail(rkbId);
   }
 
-  async ubahKeteranganBarang(rkbId: number, barangId: number, keterangan: KeteranganRkb | null) {
+  async ubahKeteranganBarang(rkbId: number, barangId: number, keterangan: KeteranganRkb | null, alasanKondisi?: string) {
     await this.detail(rkbId);
     const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!barang) throw new NotFoundException('Barang RKB tidak ditemukan');
-    await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { keterangan } });
+    await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { keterangan, alasanKondisi: this.alasanUntuk(keterangan, alasanKondisi) } });
     return this.detail(rkbId);
+  }
+
+  private alasanUntuk(keterangan?: KeteranganRkb | null, alasan?: string | null): string | null {
+    if (keterangan === KeteranganRkb.SESUAI) return alasan?.trim() || null;
+    if (keterangan !== KeteranganRkb.TIDAK_SESUAI && keterangan !== KeteranganRkb.BARANG_TIDAK_ADA) return null;
+    const isi = alasan?.trim();
+    if (!isi) throw new BadRequestException('Keterangan alasan wajib diisi untuk barang tidak sesuai atau tidak ada');
+    return isi;
   }
 
   private ringkasStatus(statuses: StatusRkb[]) {

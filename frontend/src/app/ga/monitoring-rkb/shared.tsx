@@ -1,0 +1,153 @@
+import { SATUAN_INVENTORY, type BarangRkb, type KeteranganRkb } from "@/lib/monitoring-rkb-api";
+export const kondisi: Record<KeteranganRkb, string> = {
+  SESUAI: "Sesuai",
+  TIDAK_SESUAI: "Tidak sesuai",
+  BARANG_TIDAK_ADA: "Barang tidak ada",
+};
+export function Stats({ items }: { items: [string, number, string?][] }) {
+  return (
+    <div className="stats">
+      {items.map(([title, value, color]) => (
+        <div key={title} className="stat">
+          <small>{title}</small>
+          <strong className={color}>{value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function Riwayat({ item }: { item: BarangRkb }) {
+  if (!item.riwayat?.length) return null;
+  return (
+    <details className="history">
+      <summary>Riwayat ({item.riwayat.length})</summary>
+      {item.riwayat
+        .slice()
+        .reverse()
+        .map((entry, i) => (
+          <div key={i}>
+            <small>
+              {entry.tanggal
+                ? new Date(entry.tanggal).toLocaleString("id-ID", {
+                    timeZone: "Asia/Makassar",
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }) + " WITA"
+                : "Data awal"}
+            </small>
+            <b>{entry.kondisi ? kondisi[entry.kondisi] : "Belum diperiksa"}</b>
+            {entry.catatan && <div>{entry.catatan}</div>}
+          </div>
+        ))}
+    </details>
+  );
+}
+type Row = BarangRkb & { fotoFile?: File | null };
+export function BarangFields({
+  b,
+  i,
+  ubah,
+  remove,
+  edit = false,
+}: {
+  b: Row;
+  i: number;
+  ubah: (i: number, k: keyof Row, v: string | File | null) => void;
+  remove?: () => void;
+  edit?: boolean;
+}) {
+  return (
+    <div className="item-box">
+      {!edit && (
+        <div className="item-title">
+          <strong>Barang {i + 1}</strong>
+          {remove && (
+            <button type="button" onClick={remove}>
+              Hapus baris
+            </button>
+          )}
+        </div>
+      )}
+      <div className="form-grid">
+        <label>
+          Nama barang
+          <input required value={b.namaBarang} onChange={(e) => ubah(i, "namaBarang", e.target.value)} />
+        </label>
+        <label>
+          Jumlah
+          <input
+            required
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={b.qty || ""}
+            onChange={(e) => ubah(i, "qty", e.target.value)}
+          />
+        </label>
+        <label>
+          Satuan
+          <select required value={b.satuan} onChange={(e) => ubah(i, "satuan", e.target.value)}>
+            {SATUAN_INVENTORY.map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </label>
+        <label className="wide">
+          Spesifikasi / keterangan
+          <input value={b.spesifikasi ?? ""} onChange={(e) => ubah(i, "spesifikasi", e.target.value)} />
+        </label>
+        <label>
+          Foto barang
+          <span className="upload">
+            <span>{b.fotoFile?.name || (b.fotoUrl ? "Ganti foto" : "＋ Pilih foto")}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                ubah(i, "fotoFile", e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
+            />
+          </span>
+        </label>
+        {b.fotoFile && (
+          <button type="button" onClick={() => ubah(i, "fotoFile", null)}>
+            Batal pilih foto
+          </button>
+        )}
+        {!edit && (
+          <>
+            <label>
+              Kondisi
+              <select
+                value={b.keterangan ?? ""}
+                onChange={(e) => {
+                  ubah(i, "keterangan", e.target.value || null);
+                  ubah(i, "alasanKondisi", null);
+                }}
+              >
+                <option value="">Pilih kondisi</option>
+                {Object.entries(kondisi).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="wide">
+              Status RKB
+              <select
+                value={b.status ?? "WAITING_APPROVAL"}
+                onChange={(e) => ubah(i, "status", e.target.value)}
+              >
+                <option value="WAITING_APPROVAL">Waiting Approval</option>
+                <option value="WAITING_SUPPLY">Waiting Supply</option>
+                <option value="CLOSE">Close</option>
+              </select>
+            </label>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
