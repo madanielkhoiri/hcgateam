@@ -1,10 +1,11 @@
 "use client";
 import { useParams } from "next/navigation";
-import { Edit3, Package, Plus, Trash2, X } from "lucide-react";
+import { Stats, BarangFields, Riwayat } from "../../../shared";
+import Link from "next/link";
+import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   monitoringRkbApi,
-  SATUAN_INVENTORY,
   type BarangRkb,
   type KeteranganRkb,
   type MonitoringRkb,
@@ -15,7 +16,13 @@ import { urlUploads } from "@/lib/uploads-url";
 
 import { formatTanggal } from "@/lib/format-tanggal";
 type BarangForm = BarangRkb & { fotoFile?: File | null };
-const kosong = (): BarangForm => ({ namaBarang: "", qty: 1, satuan: "UNIT", keterangan: null, fotoFile: null });
+const kosong = (): BarangForm => ({
+  namaBarang: "",
+  qty: 1,
+  satuan: "UNIT",
+  keterangan: null,
+  fotoFile: null,
+});
 const label: Record<StatusRkb, string> = {
   WAITING_APPROVAL: "Waiting Approval",
   WAITING_SUPPLY: "Waiting Supply",
@@ -28,6 +35,7 @@ const statusClass: Record<StatusRkb, string> = {
 };
 
 export default function DetailRkb() {
+  const [filter, setFilter] = useState("");
   const p = useParams<{ id: string; rkbId: string }>(),
     rkbId = Number(p.rkbId);
   const [rkb, setRkb] = useState<MonitoringRkb | null>(null),
@@ -39,7 +47,11 @@ export default function DetailRkb() {
     [menyimpan, setMenyimpan] = useState(false),
     [statusDiproses, setStatusDiproses] = useState<number | null>(null),
     [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null),
-    [alasanDialog, setAlasanDialog] = useState<{ id: number; keterangan: KeteranganRkb; alasan: string } | null>(null);
+    [alasanDialog, setAlasanDialog] = useState<{
+      id: number;
+      keterangan: KeteranganRkb;
+      alasan: string;
+    } | null>(null);
   const load = useCallback(async () => {
     try {
       setRkb(await monitoringRkbApi.detail(rkbId));
@@ -64,11 +76,7 @@ export default function DetailRkb() {
     setModal(true);
   }
   function ubah(i: number, k: keyof BarangForm, v: string | File | null) {
-    setRows((x) =>
-      x.map((b, n) =>
-        n === i ? { ...b, [k]: k === "qty" ? Number(v) : v } : b,
-      ),
-    );
+    setRows((x) => x.map((b, n) => (n === i ? { ...b, [k]: k === "qty" ? Number(v) : v } : b)));
   }
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
@@ -79,9 +87,10 @@ export default function DetailRkb() {
       namaBarang: item.namaBarang,
       qty: Number(item.qty),
       satuan: item.satuan,
-      keterangan: item.keterangan ?? null,
-      alasanKondisi: item.alasanKondisi ?? null,
-      ...(item.status ? { status: item.status } : {}),
+      spesifikasi: item.spesifikasi ?? "",
+      ...(editId
+        ? {}
+        : { keterangan: item.keterangan, alasanKondisi: item.alasanKondisi, status: item.status }),
     }));
     setMenyimpan(true);
     setErrorForm("");
@@ -92,9 +101,13 @@ export default function DetailRkb() {
       } else {
         const hasil = await monitoringRkbApi.tambahBarang(rkbId, payload);
         const itemBaru = hasil.barang.slice(-rows.length);
-        await Promise.all(rows.map((item, index) => item.fotoFile && itemBaru[index]?.id
-          ? monitoringRkbApi.unggahFotoBarang(rkbId, itemBaru[index].id!, item.fotoFile)
-          : Promise.resolve()));
+        await Promise.all(
+          rows.map((item, index) =>
+            item.fotoFile && itemBaru[index]?.id
+              ? monitoringRkbApi.unggahFotoBarang(rkbId, itemBaru[index].id!, item.fotoFile)
+              : Promise.resolve(),
+          ),
+        );
       }
       setModal(false);
       await load();
@@ -120,17 +133,34 @@ export default function DetailRkb() {
       setStatusDiproses(null);
     }
   }
-  async function setKeteranganBarang(barangId: number, keterangan: KeteranganRkb | null, alasanKondisi?: string) {
+  async function setKeteranganBarang(
+    barangId: number,
+    keterangan: KeteranganRkb | null,
+    alasanKondisi?: string,
+  ) {
     setKeteranganDiproses(barangId);
     setError("");
-    try { setRkb(await monitoringRkbApi.ubahKeteranganBarang(rkbId, barangId, keterangan, alasanKondisi)); setAlasanDialog(null); }
-    catch (e) { setError(e instanceof Error ? e.message : "Keterangan barang gagal diubah"); }
-    finally { setKeteranganDiproses(null); }
+    try {
+      setRkb(await monitoringRkbApi.ubahKeteranganBarang(rkbId, barangId, keterangan, alasanKondisi));
+      setAlasanDialog(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Keterangan barang gagal diubah");
+    } finally {
+      setKeteranganDiproses(null);
+    }
   }
   function pilihKeterangan(b: BarangRkb, keterangan: KeteranganRkb | null) {
     if (!b.id) return;
-    if (keterangan === "TIDAK_SESUAI" || keterangan === "BARANG_TIDAK_ADA") {
-      setAlasanDialog({ id: b.id, keterangan, alasan: b.keterangan === keterangan ? b.alasanKondisi ?? "" : "" });
+    if (
+      keterangan === "TIDAK_SESUAI" ||
+      keterangan === "BARANG_TIDAK_ADA" ||
+      (keterangan === "SESUAI" && b.keterangan)
+    ) {
+      setAlasanDialog({
+        id: b.id,
+        keterangan,
+        alasan: b.keterangan === keterangan ? (b.alasanKondisi ?? "") : "",
+      });
     } else void setKeteranganBarang(b.id, keterangan);
   }
   return (
@@ -138,95 +168,148 @@ export default function DetailRkb() {
       {error && <div className={styles.error}>{error}</div>}
       {rkb && (
         <>
-          <header className={styles.detailHeader}>
-            <div>
-              <span className={styles.eyebrow}>{rkb.project?.namaProject}</span>
-              <h1>{rkb.nomorRkb}</h1>
-              <p>
-                {formatTanggal(new Date(rkb.tanggal))}
-              </p>
-            </div>
-            <button className={styles.primary} onClick={tambah}>
-              <Plus size={16} /> Tambah Barang
+          <nav className="breadcrumbs">
+            <Link href="/ga/monitoring-rkb">Daftar RKB</Link> /{" "}
+            <Link href={"/ga/monitoring-rkb/" + p.id}>{rkb.project?.namaProject}</Link> / Detail RKB
+          </nav>
+          <header className="detail-bar">
+            <button className="primary" onClick={tambah}>
+              ＋ Tambah Barang
             </button>
+            <span>
+              {rkb.project?.kategori} · {rkb.project?.namaProject}
+            </span>
+            <h1>{rkb.nomorRkb}</h1>
+            <span>
+              {formatTanggal(new Date(rkb.tanggal))} · {rkb.barang.length} barang
+            </span>
           </header>
-          <section className={styles.summary}>
-            <article>
-              <span>Total Barang</span>
-              <strong>{rkb.barang.length}</strong>
-            </article>
-            <article>
-              <span>Project</span>
-              <strong className={styles.summaryText}>
-                {rkb.project?.namaProject}
-              </strong>
-            </article>
-          </section>
-          <section className={styles.tableWrap}>
-            <div className={styles.sectionHead}>
-              <Package size={20} />
+          <Stats
+            items={[
+              ["Total barang", rkb.barang.length, "blue"],
+              ["Sesuai", rkb.barang.filter((b) => b.keterangan === "SESUAI").length],
+              ["Tidak sesuai", rkb.barang.filter((b) => b.keterangan === "TIDAK_SESUAI").length, "amber"],
+              [
+                "Barang tidak ada",
+                rkb.barang.filter((b) => b.keterangan === "BARANG_TIDAK_ADA").length,
+                "red",
+              ],
+            ]}
+          />
+          <section className="detail-card">
+            <div className="detail-head">
               <div>
                 <h2>Daftar Barang</h2>
-                <p>Barang untuk nomor {rkb.nomorRkb}</p>
+                <p>Pilih kondisi setiap barang langsung dari tabel.</p>
               </div>
+              <input placeholder="Cari barang" value={filter} onChange={(e) => setFilter(e.target.value)} />
             </div>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>No</th>
-                  <th>Nama Barang</th>
-                  <th>QTY</th>
-                  <th>Satuan</th>
-                  <th>Keterangan</th>
-                  <th>Foto</th>
-                  <th>Status</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rkb.barang.map((b, i) => (
-                  <tr key={b.id}>
-                    <td>{i + 1}</td>
-                    <td>
-                      <strong>{b.namaBarang}</strong>
-                    </td>
-                    <td>{Number(b.qty).toLocaleString("id-ID")}</td>
-                    <td>{b.satuan}</td>
-                    <td><select className={`${styles.statusSelect} ${b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA" ? styles.notConform : b.keterangan === "SESUAI" ? styles.conform : ""}`} value={b.keterangan ?? ""} disabled={keteranganDiproses === b.id} onChange={(e) => pilihKeterangan(b, e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option><option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option></select>{b.alasanKondisi && <button type="button" className={styles.reasonLink} onClick={() => pilihKeterangan(b, b.keterangan ?? null)} title="Edit alasan">{b.alasanKondisi}</button>}</td>
-                    <td>{b.fotoUrl ? <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto ${b.namaBarang}`}/></a> : <span className={styles.noPhoto}>Belum ada</span>}</td>
-                    <td>
-                      <select
-                        className={`${styles.statusSelect} ${styles[statusClass[b.status ?? "WAITING_APPROVAL"]]}`}
-                        value={b.status ?? "WAITING_APPROVAL"}
-                        disabled={statusDiproses === b.id}
-                        onChange={(e) => void setStatusBarang(b.id!, e.target.value as StatusRkb)}
-                      >
-                        {Object.entries(label).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                      </select>
-                    </td>
-                    <td>
-                      <div className={styles.actions}>
-                        <button
-                          className={styles.iconButton}
-                          onClick={() => edit(b)}
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          className={styles.danger}
-                          onClick={() => void hapus(b)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nama Barang</th>
+                    <th>QTY</th>
+                    <th>Satuan</th>
+                    <th>Kondisi</th>
+                    <th>Foto</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {rkb.barang.length === 0 && (
-              <div className={styles.empty}>Belum ada barang.</div>
-            )}
+                </thead>
+                <tbody>
+                  {rkb.barang
+                    .filter((b) => b.namaBarang.toLowerCase().includes(filter.toLowerCase()))
+                    .map((b, i) => (
+                      <tr id={"barang-" + b.id} key={b.id}>
+                        <td>{i + 1}</td>
+                        <td>
+                          <strong>{b.namaBarang}</strong>
+                          <small>{b.spesifikasi}</small>
+                          <Riwayat item={b} />
+                        </td>
+                        <td>{Number(b.qty).toLocaleString("id-ID")}</td>
+                        <td>{b.satuan}</td>
+                        <td>
+                          <select
+                            className={
+                              "condition " +
+                              (b.keterangan === "SESUAI"
+                                ? "ok"
+                                : b.keterangan === "TIDAK_SESUAI"
+                                  ? "bad"
+                                  : b.keterangan
+                                    ? "missing"
+                                    : "")
+                            }
+                            value={b.keterangan ?? ""}
+                            disabled={keteranganDiproses === b.id}
+                            onChange={(e) =>
+                              pilihKeterangan(b, e.target.value ? (e.target.value as KeteranganRkb) : null)
+                            }
+                          >
+                            <option value="">Pilih kondisi</option>
+                            <option value="SESUAI">Sesuai</option>
+                            <option value="TIDAK_SESUAI">Tidak Sesuai</option>
+                            <option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option>
+                          </select>
+                          {b.alasanKondisi && (
+                            <button
+                              type="button"
+                              className={styles.reasonLink}
+                              onClick={() => pilihKeterangan(b, b.keterangan ?? null)}
+                              title="Edit alasan"
+                            >
+                              {b.alasanKondisi}
+                            </button>
+                          )}
+                        </td>
+                        <td>
+                          {b.fotoUrl ? (
+                            <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
+                              <img
+                                loading="lazy"
+                                decoding="async"
+                                className={styles.itemPhoto}
+                                src={urlUploads(b.fotoUrl)}
+                                alt={`Foto ${b.namaBarang}`}
+                              />
+                            </a>
+                          ) : (
+                            <span className={styles.noPhoto}>Belum ada</span>
+                          )}
+                        </td>
+                        <td>
+                          <select
+                            className={`${styles.statusSelect} ${styles[statusClass[b.status ?? "WAITING_APPROVAL"]]}`}
+                            value={b.status ?? "WAITING_APPROVAL"}
+                            disabled={statusDiproses === b.id}
+                            onChange={(e) => void setStatusBarang(b.id!, e.target.value as StatusRkb)}
+                          >
+                            {Object.entries(label).map(([value, text]) => (
+                              <option key={value} value={value}>
+                                {text}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <div className={styles.actions}>
+                            <button className={styles.iconButton} onClick={() => edit(b)}>
+                              <Edit3 size={15} />
+                            </button>
+                            <button className={styles.danger} onClick={() => void hapus(b)}>
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            {rkb.barang.length === 0 && <div className={styles.empty}>Belum ada barang.</div>}
           </section>
         </>
       )}
@@ -235,10 +318,7 @@ export default function DetailRkb() {
           <section className={styles.modal}>
             <header className={styles.modalHeader}>
               <h2>{editId ? "Edit Barang" : "Tambah Barang"}</h2>
-              <button
-                className={styles.closeButton}
-                onClick={() => setModal(false)}
-              >
+              <button className={styles.closeButton} onClick={() => setModal(false)}>
                 <X size={18} />
               </button>
             </header>
@@ -257,56 +337,98 @@ export default function DetailRkb() {
               </div>
               {rows.map((b, i) => (
                 <div key={i}>
-                <div className={styles.itemEditGrid}>
-                  <input
-                    required
-                    placeholder="Nama barang"
-                    value={b.namaBarang}
-                    onChange={(e) => ubah(i, "namaBarang", e.target.value)}
+                  <BarangFields
+                    b={b}
+                    i={i}
+                    ubah={ubah}
+                    edit={!!editId}
+                    remove={rows.length > 1 ? () => setRows((v) => v.filter((_, n) => n !== i)) : undefined}
                   />
-                  <input
-                    required
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    value={b.qty}
-                    onChange={(e) => ubah(i, "qty", e.target.value)}
-                  />
-                  <select required value={b.satuan} onChange={(e) => ubah(i, "satuan", e.target.value)}>{SATUAN_INVENTORY.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select>
-                  <select value={b.keterangan ?? ""} onChange={(e) => ubah(i, "keterangan", e.target.value ? e.target.value as KeteranganRkb : null)}><option value="">Pilih Keterangan</option><option value="SESUAI">Sesuai</option><option value="TIDAK_SESUAI">Tidak Sesuai</option><option value="BARANG_TIDAK_ADA">Barang Tidak Ada</option></select>
-                  <label className={styles.photoInput}><span>{b.fotoUrl ? "Ganti foto" : "Foto barang"}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => ubah(i, "fotoFile", e.target.files?.[0] ?? null)}/></label>
-                  {!editId && (
-                    <button
-                      type="button"
-                      className={styles.remove}
-                      disabled={rows.length === 1}
-                      onClick={() =>
-                        setRows((v) => v.filter((_, n) => n !== i))
-                      }
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                  {!editId && (b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA") && (
+                    <label className={styles.reasonField}>
+                      <span>Alasan / keterangan *</span>
+                      <textarea
+                        required
+                        value={b.alasanKondisi ?? ""}
+                        onChange={(e) => ubah(i, "alasanKondisi", e.target.value)}
+                        placeholder={
+                          b.keterangan === "BARANG_TIDAK_ADA"
+                            ? "Contoh: ada di surat jalan, tetapi barang tidak ditemukan"
+                            : "Contoh: jumlah barang yang datang kurang"
+                        }
+                      />
+                    </label>
                   )}
-                </div>
-                {(b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA") && <label className={styles.reasonField}><span>Alasan / keterangan *</span><textarea required value={b.alasanKondisi ?? ""} onChange={(e) => ubah(i, "alasanKondisi", e.target.value)} placeholder={b.keterangan === "BARANG_TIDAK_ADA" ? "Contoh: ada di surat jalan, tetapi barang tidak ditemukan" : "Contoh: jumlah barang yang datang kurang"}/></label>}
                 </div>
               ))}
               {errorForm && <div className={styles.error}>{errorForm}</div>}
               <footer className={styles.footer}>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => setModal(false)}
-                >
+                <button type="button" className={styles.secondary} onClick={() => setModal(false)}>
                   Batal
                 </button>
-                <button className={styles.primary} disabled={menyimpan}>{menyimpan ? "Menyimpan..." : "Simpan Barang"}</button>
+                <button className={styles.primary} disabled={menyimpan}>
+                  {menyimpan ? "Menyimpan..." : "Simpan Barang"}
+                </button>
               </footer>
             </form>
           </section>
         </div>
       )}
-      {alasanDialog && <div className={styles.overlay}><section className={styles.modalSmall}><header className={styles.modalHeader}><h2>{alasanDialog.keterangan === "BARANG_TIDAK_ADA" ? "Barang Tidak Ada" : "Barang Tidak Sesuai"}</h2><button type="button" className={styles.closeButton} onClick={() => setAlasanDialog(null)}><X size={18}/></button></header><form className={styles.form} onSubmit={(e) => { e.preventDefault(); void setKeteranganBarang(alasanDialog.id, alasanDialog.keterangan, alasanDialog.alasan); }}><label className={styles.reasonField}><span>Alasan / keterangan *</span><textarea required autoFocus value={alasanDialog.alasan} onChange={(e) => setAlasanDialog({ ...alasanDialog, alasan: e.target.value })} placeholder={alasanDialog.keterangan === "BARANG_TIDAK_ADA" ? "Contoh: tercantum di surat jalan, tetapi barang tidak ada" : "Contoh: jumlah yang datang kurang"}/></label><footer className={styles.footer}><button type="button" className={styles.secondary} onClick={() => setAlasanDialog(null)}>Batal</button><button type="submit" className={styles.primary} disabled={keteranganDiproses !== null}>Simpan Keterangan</button></footer></form></section></div>}
+      {alasanDialog && (
+        <div className={styles.overlay}>
+          <section className={styles.modalSmall}>
+            <header className={styles.modalHeader}>
+              <h2>
+                {alasanDialog.keterangan === "SESUAI"
+                  ? "Barang sudah sesuai"
+                  : alasanDialog.keterangan === "BARANG_TIDAK_ADA"
+                    ? "Barang Tidak Ada"
+                    : "Barang Tidak Sesuai"}
+              </h2>
+              <button type="button" className={styles.closeButton} onClick={() => setAlasanDialog(null)}>
+                <X size={18} />
+              </button>
+            </header>
+            <form
+              className={styles.form}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void setKeteranganBarang(alasanDialog.id, alasanDialog.keterangan, alasanDialog.alasan);
+              }}
+            >
+              <label className={styles.reasonField}>
+                <span>
+                  {alasanDialog.keterangan === "SESUAI"
+                    ? "Catatan penggantian (opsional)"
+                    : "Alasan / keterangan *"}
+                </span>
+                <textarea
+                  required={alasanDialog.keterangan !== "SESUAI"}
+                  autoFocus
+                  value={alasanDialog.alasan}
+                  onChange={(e) => setAlasanDialog({ ...alasanDialog, alasan: e.target.value })}
+                  placeholder={
+                    alasanDialog.keterangan === "SESUAI"
+                      ? "Contoh: vendor mengganti barang dan jumlah sudah lengkap"
+                      : alasanDialog.keterangan === "BARANG_TIDAK_ADA"
+                        ? "Contoh: tercantum di surat jalan, tetapi barang tidak ada"
+                        : "Contoh: jumlah yang datang kurang"
+                  }
+                />
+              </label>
+              {error && <p role="alert">{error}</p>}
+              <footer className={styles.footer}>
+                <button type="button" className={styles.secondary} onClick={() => setAlasanDialog(null)}>
+                  Batal
+                </button>
+                <button type="submit" className={styles.primary} disabled={keteranganDiproses !== null}>
+                  Simpan Keterangan
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

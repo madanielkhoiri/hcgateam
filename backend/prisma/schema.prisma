@@ -3798,6 +3798,8 @@ model MonitoringRkbBarang {
   satuan     String
   keterangan KeteranganRkb?
   alasanKondisi String? @map("alasan_kondisi")
+  spesifikasi   String?
+  riwayat       Json @default("[]")
   fotoUrl    String?        @map("foto_url")
   status     StatusRkb      @default(WAITING_APPROVAL)
   urutan     Int            @default(0)

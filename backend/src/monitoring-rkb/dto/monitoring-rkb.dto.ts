@@ -7,6 +7,10 @@ export class BarangRkbDto {
   @IsNotEmpty()
   namaBarang: string;
 
+  @IsOptional()
+  @IsString()
+  spesifikasi?: string;
+
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
