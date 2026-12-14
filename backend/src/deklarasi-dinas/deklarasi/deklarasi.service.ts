@@ -586,10 +586,8 @@ export class DeklarasiService {
     const bolehTahapHc =
       role === UserRole.ADMIN ||
       role === UserRole.SUPER_ADMIN;
-    const bolehTahapFa = role === UserRole.FA;
     const bolehTahapGl = role === UserRole.GRUP_LEADER_RND;
     const bolehTahapSh = role === UserRole.SECTION_HEAD;
-    const bolehTahapPjo = role === UserRole.PJO;
 
     if (data.status === 'DIVERIFIKASI') {
       if (!bolehTahapHc) {
@@ -611,7 +609,7 @@ export class DeklarasiService {
       });
     }
 
-    // Approval bertingkat: GL R&D -> Section Head -> FA (akhir).
+    // Approval bertingkat: GL R&D -> Section Head (akhir).
     if (data.status === 'DISETUJUI' && deklarasi.status === 'MENUNGGU_GL') {
       if (!bolehTahapGl) {
         throw new BadRequestException(
@@ -634,68 +632,32 @@ export class DeklarasiService {
           'Tahap ini menunggu approval Section Head.',
         );
       }
-      return this.prisma.deklarasi.update({
-        where: { id: idDeklarasi },
-        data: {
-          status: 'MENUNGGU_PJO',
-          alasanDitolak: null,
-          ...(await this.jejakPenyetuju(aktor, 'sh')),
-        },
-      });
-    }
-
-    if (data.status === 'DISETUJUI' && deklarasi.status === 'MENUNGGU_PJO') {
-      if (!bolehTahapPjo) {
-        throw new BadRequestException(
-          'Tahap ini menunggu approval Project Manager (PJO).',
-        );
-      }
-      return this.prisma.deklarasi.update({
-        where: { id: idDeklarasi },
-        data: {
-          status: 'MENUNGGU_FA',
-          alasanDitolak: null,
-          ...(await this.jejakPenyetuju(aktor, 'pjo')),
-        },
-      });
-    }
-
-    if (data.status === 'DISETUJUI') {
-      if (!bolehTahapFa) {
-        throw new BadRequestException('Persetujuan akhir hanya dapat dilakukan FA.');
-      }
-      if (deklarasi.status !== 'MENUNGGU_FA' && deklarasi.status !== 'DIVERIFIKASI') {
-        throw new BadRequestException(
-          'Deklarasi harus melewati Admin HC, GL R&D, Section Head, dan PJO sebelum diproses FA.',
-        );
-      }
-
       deklarasi = await this.prisma.deklarasi.update({
         where: { id: idDeklarasi },
         data: {
           status: 'DISETUJUI',
           alasanDitolak: null,
           tanggalDisetujui: new Date(),
-          ...(await this.jejakPenyetuju(aktor, 'disetujui')),
-        }
+          ...(await this.jejakPenyetuju(aktor, 'sh')),
+        },
       });
-
-      await this.updateStatusSaldoSetelahDeklarasiDisetujui(
-        deklarasi.idSaldo,
-      );
-
+      await this.updateStatusSaldoSetelahDeklarasiDisetujui(deklarasi.idSaldo);
       await this.databaseSettlementService.sinkronkanDariDeklarasi(deklarasi);
+      return deklarasi;
+    }
+
+    if (data.status === 'DISETUJUI') {
+      throw new BadRequestException('Persetujuan akhir hanya dilakukan Section Head setelah GL R&D.');
     }
 
     if (data.status === 'DITOLAK') {
-      // Admin HC & FA boleh menolak di tahap mana pun selama masih proses;
+      // Admin HC boleh menolak di tahap mana pun selama masih proses;
       // GL R&D / Section Head hanya di tahapnya sendiri.
       const bolehTolak =
-        ((bolehTahapHc || bolehTahapFa) &&
+        (bolehTahapHc &&
           STATUS_DALAM_PROSES.includes(deklarasi.status)) ||
         (bolehTahapGl && deklarasi.status === 'MENUNGGU_GL') ||
-        (bolehTahapSh && deklarasi.status === 'MENUNGGU_SH') ||
-        (bolehTahapPjo && deklarasi.status === 'MENUNGGU_PJO');
+        (bolehTahapSh && deklarasi.status === 'MENUNGGU_SH');
       if (!bolehTolak) {
         throw new BadRequestException(
           'Deklarasi tidak dapat ditolak pada tahap ini.',

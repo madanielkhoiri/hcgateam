@@ -178,7 +178,7 @@ export default function HalamanDetailDeklarasi() {
  const tahapGl = penggunaLogin?.role === "GRUP_LEADER_RND";
  const tahapSh = penggunaLogin?.role === "SECTION_HEAD";
  const tahapPjo = penggunaLogin?.role === "PJO";
- // Penyetuju deklarasi: Admin HC -> GL R&D -> Section Head -> PJO -> FA.
+ // Penyetuju deklarasi: Admin HC -> GL R&D -> Section Head.
  const apakahAdminFa =
    penggunaLogin?.role === "SUPER_ADMIN" ||
    penggunaLogin?.role === "ADMIN" ||
@@ -191,7 +191,10 @@ export default function HalamanDetailDeklarasi() {
 
  // Backend hanya mengizinkan edit deklarasi / hapus nota saat DRAFT atau DITOLAK.
  const bolehEditDeklarasi =
- !!deklarasi && ["DRAFT", "DITOLAK"].includes(deklarasi.status);
+ !!deklarasi &&
+ !apakahAdminFa &&
+ Number(deklarasi.id_pengguna) === Number(penggunaLogin?.id) &&
+ ["DRAFT", "DITOLAK"].includes(deklarasi.status);
 
  const keAdminPanel = apakahAdminFa && !tahapGl && !tahapPjo;
  const halamanKembali = keAdminPanel ? "/hc/admin" : "/hc";
@@ -203,28 +206,23 @@ export default function HalamanDetailDeklarasi() {
 
  const bolehSetujui =
  !!deklarasi &&
- ((tahapFa && ["MENUNGGU_FA", "DIVERIFIKASI"].includes(deklarasi.status)) ||
- (tahapGl && deklarasi.status === "MENUNGGU_GL") ||
- (tahapSh && deklarasi.status === "MENUNGGU_SH") ||
- (tahapPjo && deklarasi.status === "MENUNGGU_PJO"));
+ ((tahapGl && deklarasi.status === "MENUNGGU_GL") ||
+ (tahapSh && deklarasi.status === "MENUNGGU_SH"));
  const teksTombolSetujui = tahapGl
  ? "Approve (GL R&D)"
  : tahapSh
  ? "Approve (Section Head)"
- : tahapPjo
- ? "Approve (Project Manager)"
  : "Setujui deklarasi";
 
  const bolehTolak =
  !!deklarasi &&
- (((tahapHc || tahapFa) &&
+ ((tahapHc &&
  ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA"].includes(deklarasi.status)) ||
  (tahapGl && deklarasi.status === "MENUNGGU_GL") ||
- (tahapSh && deklarasi.status === "MENUNGGU_SH") ||
- (tahapPjo && deklarasi.status === "MENUNGGU_PJO"));
+ (tahapSh && deklarasi.status === "MENUNGGU_SH"));
 
  const bolehKoreksiNota =
- (tahapHc || tahapFa) &&
+ tahapHc &&
  deklarasi &&
  ["DIAJUKAN", "DIVERIFIKASI", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA", "DITOLAK"].includes(deklarasi?.status);
 
@@ -2333,9 +2331,8 @@ export default function HalamanDetailDeklarasi() {
  </div>
 
  <p className="mt-2 text-sm leading-6 text-[#4b5b72]">
- Admin / FA dapat setujui atau tolak setiap nota berdasarkan
- nomor nota, kategori, nominal, dan Upload Jam. Koreksi OCR
- manual ada di baris nota.
+ Admin/Admin HC memeriksa nota. GL R&D dan FA dapat melihat
+ rincian nota tanpa mengubah status atau fotonya.
  </p>
  </div>
 
@@ -2353,7 +2350,7 @@ export default function HalamanDetailDeklarasi() {
  </p>
  </div>
  ) : (
- <div className="grid gap-4">
+ <div className="grid gap-3 lg:grid-cols-2">
  {daftarNotaUrut.map((nota, index) => {
  const nomorNota = index + 1;
  const urlGambar = urlFile(nota.path_file);
@@ -2363,13 +2360,13 @@ export default function HalamanDetailDeklarasi() {
  return (
  <div
  key={nota.id}
- className="rounded-2xl border border-[#d3dce7] bg-[#edf1f6] p-4"
+ className="rounded-2xl border border-[#d3dce7] bg-[#f9fbfe] p-4"
  >
- <div className="flex flex-col gap-4 md:flex-row">
+ <div className="flex items-start gap-3">
  <button
  type="button"
  onClick={() => setGambarPreview(urlGambar)}
- className="h-44 w-full shrink-0 overflow-hidden rounded-2xl border border-[#d3dce7] bg-[#f3f6fa] md:w-32"
+ className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#d3dce7] bg-[#f3f6fa]"
  >
  <img
  src={urlGambar}
@@ -2419,12 +2416,12 @@ export default function HalamanDetailDeklarasi() {
  </div>
 
  {bolehKoreksiNota && (
- <div className="mt-3 rounded-2xl border border-[#dccb9c] bg-[#ecdfbf] p-3">
- <div className="mb-2 text-xs font-black uppercase tracking-[0.14em] text-[#6e4a00]">
- Koreksi OCR Manual
- </div>
+ <details className="mt-3 rounded-2xl border border-[#dccb9c] bg-[#ecdfbf] p-3">
+ <summary className="cursor-pointer text-xs font-black uppercase tracking-[0.14em] text-[#6e4a00]">
+ Koreksi nominal
+ </summary>
 
- <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+ <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
  <input
  type="text"
  inputMode="numeric"
@@ -2462,28 +2459,28 @@ export default function HalamanDetailDeklarasi() {
  Isi nominal final yang benar. Contoh:
  357500 atau 357.500.
  </div>
- </div>
+ </details>
  )}
 
  <div className="mt-3 text-sm font-black text-[#172235]">
  {ambilNamaFile(nota.path_file)}
  </div>
 
- <div className="mt-4 grid gap-3 md:grid-cols-2">
- <div className="rounded-2xl bg-[#f3f6fa] p-4">
+ <div className="mt-3 grid grid-cols-2 gap-2">
+ <div className="rounded-xl bg-[#f3f6fa] p-2.5">
  <div className="text-xs font-black uppercase tracking-[0.14em] text-[#4b5b72]">
  Nominal OCR
  </div>
- <div className="mt-1 text-lg font-black text-[#172235]">
+ <div className="mt-1 text-sm font-black text-[#172235]">
  {formatRupiah(nota.nominal_ocr)}
  </div>
  </div>
 
- <div className="rounded-2xl bg-[#f3f6fa] p-4">
+ <div className="rounded-xl bg-[#f3f6fa] p-2.5">
  <div className="text-xs font-black uppercase tracking-[0.14em] text-[#4b5b72]">
  Nominal Final
  </div>
- <div className="mt-1 text-lg font-black text-[#172235]">
+ <div className="mt-1 text-sm font-black text-[#172235]">
  {formatRupiah(nota.nominal_final)}
  </div>
  </div>
@@ -2501,14 +2498,12 @@ export default function HalamanDetailDeklarasi() {
  </div>
  )}
 
- <div className="mt-4 rounded-2xl bg-[#f3f6fa] p-4">
- <div className="mb-2 text-xs font-black uppercase tracking-[0.14em] text-[#4b5b72]">
- Hasil OCR
- </div>
+ <details className="mt-3 rounded-xl bg-[#f3f6fa] p-3">
+ <summary className="cursor-pointer text-xs font-black text-[#2457a8]">Lihat rincian OCR</summary>
  <div className="max-h-32 overflow-y-auto whitespace-pre-line text-sm leading-6 text-[#2a3a52]">
  {nota.hasil_ocr_text || "-"}
  </div>
- </div>
+ </details>
 
  {bolehKoreksiNota && (
  <div className="mt-4 flex flex-col gap-2 sm:flex-row">

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -240,6 +241,18 @@ export class NotaService {
     return { hasilOcrText, nominalOcr, statusVerifikasi };
   }
   // <--- end --->
+
+  async pastikanPemilikNota(idNota: number, idPengguna: number) {
+    const nota = await this.ambilNotaAtauGagal(idNota);
+    await this.pastikanPemilikDeklarasi(nota.idDeklarasi, idPengguna);
+  }
+
+  async pastikanPemilikDeklarasi(idDeklarasi: number, idPengguna: number) {
+    const deklarasi = await this.ambilDeklarasiAtauGagal(idDeklarasi);
+    if (Number(deklarasi.idPengguna) !== Number(idPengguna)) {
+      throw new ForbiddenException('Hanya pemilik deklarasi yang dapat mengganti foto nota.');
+    }
+  }
 
   private async validasiUbahNota(
     idNota: number,
@@ -491,6 +504,9 @@ export class NotaService {
     aktor: { role: UserRole },
   ) {
     wajibPenyetujuDeklarasi(aktor.role);
+    if (aktor.role !== UserRole.ADMIN && aktor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException('Hanya Admin HC yang dapat memverifikasi atau menolak nota.');
+    }
 
     let nota = await this.ambilNotaAtauGagal(idNota);
 

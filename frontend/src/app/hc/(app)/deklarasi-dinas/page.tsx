@@ -19,7 +19,7 @@ import {
  Image as IkonGaleri,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChangeEvent, FormEvent, Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compressImage } from "@/lib/compress-image";
 import { siapkanFoto } from "@/lib/heic-upload";
 import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
@@ -2306,7 +2306,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
         }`}
         title="Ganti foto nota, nominal dibaca ulang otomatis"
        >
-        {sedangProsesNotaId === nota.id ? "Memproses..." : "Ganti foto"}
+        {sedangProsesNotaId === nota.id ? "Memproses..." : nota.status_verifikasi === "DITOLAK" ? "Upload Revisi" : "Ganti foto"}
         <input
          type="file"
          accept="image/*,.heic,.heif"
@@ -2460,11 +2460,11 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
         const file = event.dataTransfer.files?.[0];
         if (file && bisaUploadNota) bukaUploadDenganFile(saldo, file);
        }}
-       className={`hidden min-h-[300px] flex-1 flex-col items-center justify-center gap-3 rounded-[18px] border-2 border-dashed p-[22px] text-center transition lg:flex ${
+       className={`hidden min-h-[180px] flex-1 flex-col items-center justify-center gap-2 rounded-[18px] border-2 border-dashed p-4 text-center transition lg:flex ${
         saldoDiatasDrop === saldo.id ? "border-[#2457a8] bg-[#eaf2ff]" : "border-[#a9c0e0] bg-[#f5f8fc]"
        } ${bisaUploadNota ? "" : "opacity-60"}`}
       >
-       <UploadCloud className="h-10 w-10 text-[#2457a8]" strokeWidth={1.8} />
+       <UploadCloud className="h-8 w-8 text-[#2457a8]" strokeWidth={1.8} />
        <strong className="text-base font-black text-[#1a2638]">
         {bisaUploadNota ? (modeRevisi ? "Tarik foto nota revisi ke sini" : "Tarik foto nota ke sini") : "Nota tidak bisa ditambah"}
        </strong>
@@ -2513,14 +2513,13 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
      </div>
     ) : (
      <>
-      {/* HP: baris nota */}
-      <div className="lg:hidden">
+      <div className="grid gap-3 md:grid-cols-2">
        {daftarNota.map((nota, index) => {
         const nomorNota = index + 1;
         const status = statusTampilNota(nota);
         const terbuka = notaTerbuka === nota.id;
         return (
-         <div key={nota.id} className="border-b border-[#e1e8f1] last:border-b-0">
+         <div key={nota.id} className="rounded-2xl border border-[#dce5ef] bg-[#f7faff] p-3">
           <button
            type="button"
            onClick={() => setNotaTerbuka(terbuka ? null : nota.id)}
@@ -2549,63 +2548,10 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
        })}
       </div>
 
-      {/* PC: tabel nota */}
-      <table className="hidden w-full border-collapse text-center text-[13.5px] lg:table">
-       <thead>
-        <tr className="text-xs font-black text-[#6b7b92]">
-         {["Nota", "Kategori", "Keterangan", "Nominal", "Status", "Aksi"].map((judul) => (
-          <th key={judul} className="border-b border-[#e1e8f1] px-2 py-2.5 text-center font-black">{judul}</th>
-         ))}
-        </tr>
-       </thead>
-       <tbody>
-        {daftarNota.map((nota, index) => {
-         const nomorNota = index + 1;
-         const status = statusTampilNota(nota);
-         const terbuka = notaTerbuka === nota.id;
-         return (
-          <Fragment key={nota.id}>
-           <tr className={nota.status_verifikasi === "DITOLAK" ? "bg-[#fbf1ef]" : ""}>
-            <td className="border-b border-[#eef2f7] px-2 py-3">
-             <button type="button" onClick={() => bukaFile(nota.path_file)} aria-label={`Lihat foto nota ${nomorNota}`} className="mx-auto block">
-              {fotoKecilNota(nota, "h-11 w-9")}
-             </button>
-            </td>
-            <td className="border-b border-[#eef2f7] px-2 py-3 font-black text-[#1a2638]">{formatKategori(nota.kategori_nota)}</td>
-            <td className="border-b border-[#eef2f7] px-2 py-3 text-[#4b5b72]">
-             {keteranganNota(nota)}
-             {nota.status_verifikasi === "DITOLAK" && (
-              <div className="mt-1 text-xs font-bold text-[#7a1d16]">Alasan ditolak: {nota.alasan_koreksi || "-"}</div>
-             )}
-            </td>
-            <td className="border-b border-[#eef2f7] px-2 py-3 font-black text-[#1a2638]">{formatRupiah(nota.nominal_final || nota.nominal_ocr)}</td>
-            <td className="border-b border-[#eef2f7] px-2 py-3">
-             <span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${status.kelas}`}>{status.teks}</span>
-            </td>
-            <td className="border-b border-[#eef2f7] px-2 py-3">
-             <button
-              type="button"
-              onClick={() => setNotaTerbuka(terbuka ? null : nota.id)}
-              className="!text-[13.5px] !font-black !text-[#2457a8] hover:underline"
-             >
-              {terbuka ? "Tutup" : status.teks === "Cek nominal" ? "Periksa" : "Ubah"}
-             </button>
-            </td>
-           </tr>
-           {terbuka && (
-            <tr>
-             <td colSpan={6} className="border-b border-[#eef2f7] px-2 py-2">{panelAksiNota(nota, nomorNota)}</td>
-            </tr>
-           )}
-          </Fragment>
-         );
-        })}
-       </tbody>
-      </table>
      </>
     )}
     <p className="mt-auto hidden pt-4 text-center text-xs font-semibold text-[#6b7b92] lg:block">
-     Setelah diajukan: Admin HC → GL R&amp;D → Section Head → PJO → FA
+     Setelah diajukan: Admin HC → GL R&amp;D → Section Head
     </p>
    </section>
   </div>
@@ -2615,7 +2561,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
    <div className="mt-6 flex flex-col gap-2 lg:hidden">
     {tombolAjukan("h-[50px] w-full rounded-[14px] text-[15px]")}
     <span className="text-center text-[11.5px] font-semibold text-[#6b7b92]">
-     Setelah diajukan: Admin HC → GL R&amp;D → Section Head → PJO → FA
+     Setelah diajukan: Admin HC → GL R&amp;D → Section Head
     </span>
    </div>
   )}

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -97,6 +98,9 @@ export class NotaController {
     @Req() req: any,
   ) {
     await this.akses.wajibAksesNota(req.user, Number(idNota));
+    if (req.user.role !== 'ADMIN' && req.user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Hanya Admin HC yang dapat mengoreksi nominal nota.');
+    }
     return this.notaService.isiNominalOcrSementara(
       Number(idNota),
       Number(nominal),
@@ -134,7 +138,12 @@ export class NotaController {
     @Body('jumlah_item_settlement') jumlahItemSettlement: string | undefined,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    await this.akses.denganBuangFile(file, () => this.akses.wajibAksesNota(req.user, Number(idNota)));
+    await this.akses.denganBuangFile(file, async () => {
+      if (req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN') {
+        throw new ForbiddenException('Admin tidak dapat mengganti foto nota.');
+      }
+      await this.notaService.pastikanPemilikNota(Number(idNota), Number(req.user.id));
+    });
     return this.notaService.ubahNota(Number(idNota), file, {
       kategoriNota,
       barangJasa,
@@ -162,7 +171,12 @@ export class NotaController {
     @Body('jumlah_item_settlement') jumlahItemSettlement: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    await this.akses.denganBuangFile(file, () => this.akses.wajibAksesDeklarasi(req.user, Number(idDeklarasi)));
+    await this.akses.denganBuangFile(file, async () => {
+      if (req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN') {
+        throw new ForbiddenException('Admin tidak dapat mengunggah foto nota.');
+      }
+      await this.notaService.pastikanPemilikDeklarasi(Number(idDeklarasi), Number(req.user.id));
+    });
     return this.notaService.simpanNotaUpload(
       Number(idDeklarasi),
       file,
@@ -188,6 +202,7 @@ export class NotaController {
   @Delete(':idNota')
   async hapusNota(@Param('idNota') idNota: string, @Req() req: any) {
     await this.akses.wajibAksesNota(req.user, Number(idNota));
+    await this.notaService.pastikanPemilikNota(Number(idNota), Number(req.user.id));
     return this.notaService.hapusNota(Number(idNota));
   }
   // <--- end --->

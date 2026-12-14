@@ -118,7 +118,7 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
     );
   });
 
-  it('GL R&D meneruskan ke Section Head, lalu Section Head ke FA', async () => {
+  it('GL R&D meneruskan ke Section Head, lalu Section Head menyetujui akhir', async () => {
     const gl = buat('MENUNGGU_GL');
     await gl.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, {
       id: 11,
@@ -134,24 +134,15 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
       role: UserRole.SECTION_HEAD,
     });
     expect(sh.update.mock.calls[0][0].data).toEqual(
-      expect.objectContaining({ status: 'MENUNGGU_PJO', shOlehId: 12, tanggalSh: expect.any(Date) }),
-    );
-
-    const pjo = buat('MENUNGGU_PJO');
-    await pjo.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, {
-      id: 13,
-      role: UserRole.PJO,
-    });
-    expect(pjo.update.mock.calls[0][0].data).toEqual(
-      expect.objectContaining({ status: 'MENUNGGU_FA', pjoOlehId: 13, pjoNama: 'Rina GL', tanggalPjo: expect.any(Date) }),
+      expect.objectContaining({ status: 'DISETUJUI', shOlehId: 12, tanggalSh: expect.any(Date), tanggalDisetujui: expect.any(Date) }),
     );
   });
 
-  it('FA tidak bisa melompati PJO', async () => {
-    const a = buat('MENUNGGU_PJO');
+  it('FA tidak memiliki tahap persetujuan', async () => {
+    const a = buat('MENUNGGU_SH');
     await expect(
       a.service.ubahStatusDeklarasi(1, { status: 'DISETUJUI' } as any, { id: 9, role: UserRole.FA }),
-    ).rejects.toThrow('Project Manager');
+    ).rejects.toThrow('Section Head');
     expect(a.update).not.toHaveBeenCalled();
   });
 
@@ -179,12 +170,12 @@ describe('DeklarasiService — jejak persetujuan untuk cap APPROVED', () => {
   });
 
   it('penolakan mengosongkan jejak persetujuan lama', async () => {
-    const { service, update } = buat('MENUNGGU_FA');
+    const { service, update } = buat('MENUNGGU_SH');
     (service as any).updateStatusSaldoSaatDeklarasiDitolak = jest.fn();
     await service.ubahStatusDeklarasi(
       1,
       { status: 'DITOLAK', alasan_ditolak: 'Nota kurang' } as any,
-      { id: 9, role: UserRole.FA },
+      { id: 9, role: UserRole.ADMIN },
     );
     expect(update.mock.calls[0][0].data).toEqual(
       expect.objectContaining({
