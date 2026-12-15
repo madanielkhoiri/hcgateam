@@ -1,9 +1,7 @@
 // ==================================================
 // FILE: backend/src/surat-tugas-dinas/surat-tugas-dinas.service.ts
-// FUNGSI: CRUD + alur persetujuan 2 tahap Surat Tugas Dinas (R & D).
-// Tidak ada pemilihan penyetuju saat membuat surat - siapapun cukup
-// mengisi form, lalu SH menyetujui dulu (tanda tangan SH tercetak),
-// baru PJO menyetujui (tanda tangan PJO tercetak, surat final).
+// FUNGSI: CRUD + alur persetujuan Surat Tugas Dinas (R & D).
+// Persetujuan digital selesai di Section Head; PJO menandatangani manual.
 // ==================================================
 
 import {
@@ -63,7 +61,7 @@ export class SuratTugasDinasService {
     );
   }
 
-  /** Tahap SH: role Section Head yang berwenang. Tahap PJO: role PJO yang berwenang. */
+  /** Persetujuan digital STD hanya dilakukan pada tahap Section Head. */
   private bolehSetujuiTahap(
     aktor: AktorSurat,
     status: StatusSuratTugas,
@@ -74,10 +72,6 @@ export class SuratTugasDinasService {
 
     if (status === StatusSuratTugas.MENUNGGU_SH) {
       return aktor.role === UserRole.SECTION_HEAD;
-    }
-
-    if (status === StatusSuratTugas.MENUNGGU_PJO) {
-      return aktor.role === UserRole.PJO;
     }
 
     return false;
@@ -114,11 +108,11 @@ export class SuratTugasDinasService {
         }
       : undefined;
 
-    // "MENUNGGU" = masih di tahap SH atau PJO (tab Menunggu di daftar STD).
+    // Status MENUNGGU_PJO hanya dipertahankan untuk kompatibilitas data lama.
     const filterStatus: Prisma.SuratTugasDinasWhereInput = statusValid
       ? { status: statusValid }
       : status === 'MENUNGGU'
-        ? { status: { in: [StatusSuratTugas.MENUNGGU_SH, StatusSuratTugas.MENUNGGU_PJO] } }
+        ? { status: StatusSuratTugas.MENUNGGU_SH }
         : {};
 
     const where: Prisma.SuratTugasDinasWhereInput = {
@@ -178,19 +172,21 @@ export class SuratTugasDinasService {
   /** Surat yang sedang menunggu keputusan aktor ini (menu Perlu Persetujuan). */
   private filterMenungguSaya(aktor: AktorSurat): Prisma.SuratTugasDinasWhereInput {
     if (this.isAdmin(aktor)) {
-      return { status: { in: [StatusSuratTugas.MENUNGGU_SH, StatusSuratTugas.MENUNGGU_PJO] } };
+      return { status: StatusSuratTugas.MENUNGGU_SH };
     }
     if (aktor.role === UserRole.SECTION_HEAD) return { status: StatusSuratTugas.MENUNGGU_SH };
-    if (aktor.role === UserRole.PJO) return { status: StatusSuratTugas.MENUNGGU_PJO };
     return { id: -1 };
   }
 
   async detail(id: number, aktor: AktorSurat) {
-    const surat = await this.ambilAtauGagal(id);
+    let surat = await this.ambilAtauGagal(id);
 
     if (!this.bolehLihatSemua(aktor) && surat.dibuatOlehId !== aktor.id) {
       throw new ForbiddenException('Anda tidak dapat mengakses surat ini');
     }
+
+    // Regenerasi PDF untuk surat MENUNGGU_PJO lama yang statusnya dimigrasikan.
+    if (!surat.filePdf) surat = await this.cetakUlang(id);
 
     return surat;
   }
@@ -565,35 +561,21 @@ export class SuratTugasDinasService {
   async setujui(id: number, aktor: AktorSurat) {
     const surat = await this.ambilAtauGagal(id);
     this.wajibBolehSetujuiTahap(aktor, surat.status);
-    const persetujuanFinal = surat.status === StatusSuratTugas.MENUNGGU_PJO;
-
-    if (surat.status === StatusSuratTugas.MENUNGGU_SH) {
-      await this.prisma.suratTugasDinas.update({
-        where: { id },
-        data: {
-          status: StatusSuratTugas.MENUNGGU_PJO,
-          disetujuiShOlehId: aktor.id,
-          disetujuiShPada: new Date(),
-        },
-      });
-    } else if (surat.status === StatusSuratTugas.MENUNGGU_PJO) {
-      await this.prisma.suratTugasDinas.update({
-        where: { id },
-        data: {
-          status: StatusSuratTugas.DISETUJUI,
-          disetujuiPjoOlehId: aktor.id,
-          disetujuiPjoPada: new Date(),
-        },
-      });
-    } else {
+    if (surat.status !== StatusSuratTugas.MENUNGGU_SH) {
       throw new BadRequestException('Surat sudah diproses sebelumnya');
     }
 
-    const hasil = await this.cetakUlang(id);
+    await this.prisma.suratTugasDinas.update({
+      where: { id },
+      data: {
+        status: StatusSuratTugas.DISETUJUI,
+        disetujuiShOlehId: aktor.id,
+        disetujuiShPada: new Date(),
+      },
+    });
 
-    if (persetujuanFinal) {
-      await this.kirimNotifikasiDisetujuiKeKaryawan(hasil);
-    }
+    const hasil = await this.cetakUlang(id);
+    await this.kirimNotifikasiDisetujuiKeKaryawan(hasil);
 
     return hasil;
   }
@@ -602,10 +584,7 @@ export class SuratTugasDinasService {
     const surat = await this.ambilAtauGagal(id);
     this.wajibBolehSetujuiTahap(aktor, surat.status);
 
-    if (
-      surat.status !== StatusSuratTugas.MENUNGGU_SH &&
-      surat.status !== StatusSuratTugas.MENUNGGU_PJO
-    ) {
+    if (surat.status !== StatusSuratTugas.MENUNGGU_SH) {
       throw new BadRequestException('Surat sudah diproses sebelumnya');
     }
 
@@ -627,11 +606,8 @@ export class SuratTugasDinasService {
     status: StatusSuratTugas,
   ): void {
     if (!this.bolehSetujuiTahap(aktor, status)) {
-      const tahap =
-        status === StatusSuratTugas.MENUNGGU_SH ? 'Section Head (SH)' : 'PJO';
-
       throw new ForbiddenException(
-        `Hanya ${tahap} yang dapat memproses surat pada tahap ini`,
+        'Hanya Section Head (SH) yang dapat memproses persetujuan surat ini',
       );
     }
   }
@@ -713,7 +689,7 @@ export class SuratTugasDinasService {
             '',
             `Yth. ${sapaanKaryawan(master?.gender)} *${penerima.nama}*,`,
             '',
-            'Surat Tugas Dinas Anda telah disetujui oleh PJO dan sudah tersedia di akun HCGA CONNECT Anda.',
+            'Surat Tugas Dinas Anda telah disetujui oleh Section Head dan sudah tersedia di akun HCGA CONNECT Anda.',
             '',
             `*Nomor Surat:* ${surat.nomor}`,
             `*Tujuan/Lokasi:* ${surat.tujuanLokasi}`,

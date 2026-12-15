@@ -570,6 +570,11 @@ export class DeklarasiService {
     aktor: { id?: number; role: UserRole },
   ) {
     wajibPenyetujuDeklarasi(aktor.role);
+    if (aktor.role === UserRole.PJO) {
+      throw new ForbiddenException(
+        'PJO tidak memiliki tahap persetujuan digital pada Deklarasi Dinas; tanda tangan dilakukan manual.',
+      );
+    }
 
     let deklarasi = await this.prisma.deklarasi.findUnique({
       where: {
@@ -717,10 +722,6 @@ export class DeklarasiService {
       (deklarasi) => deklarasi.status === 'MENUNGGU_SH',
     ).length;
 
-    const totalMenungguPjo = daftarDeklarasi.filter(
-      (deklarasi) => deklarasi.status === 'MENUNGGU_PJO',
-    ).length;
-
     const totalMenungguFa = daftarDeklarasi.filter(
       (deklarasi) => deklarasi.status === 'MENUNGGU_FA',
     ).length;
@@ -749,8 +750,6 @@ export class DeklarasiService {
       total_menunggu_gl: totalMenungguGl,
 
       total_menunggu_sh: totalMenungguSh,
-
-      total_menunggu_pjo: totalMenungguPjo,
 
       total_menunggu_fa: totalMenungguFa,
 

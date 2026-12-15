@@ -36,7 +36,7 @@ const WARNA_ALUR = {
   merah: "bg-[#f1dcd9] text-[#7a1d16]",
 };
 
-type Angka = { bulanIni: number; menungguSh: number; menungguPjo: number; disetujui: number };
+type Angka = { bulanIni: number; menungguSh: number; disetujui: number; ditolak: number };
 
 export function StdDaftar({ akomodasi }: { akomodasi: boolean }) {
   const [tab, setTab] = useState("");
@@ -107,11 +107,11 @@ export function StdDaftar({ akomodasi }: { akomodasi: boolean }) {
     Promise.all([
       hitung({ bulan: String(sekarang.getMonth() + 1), tahun: String(sekarang.getFullYear()) }),
       hitung({ status: "MENUNGGU_SH" }),
-      hitung({ status: "MENUNGGU_PJO" }),
       hitung({ status: "DISETUJUI" }),
+      hitung({ status: "DITOLAK" }),
     ])
-      .then(([bulanIni, menungguSh, menungguPjo, disetujui]) => {
-        if (aktif) setAngka({ bulanIni, menungguSh, menungguPjo, disetujui });
+      .then(([bulanIni, menungguSh, disetujui, ditolak]) => {
+        if (aktif) setAngka({ bulanIni, menungguSh, disetujui, ditolak });
       })
       .catch(() => {
         if (aktif) setAngka(null);
@@ -146,8 +146,8 @@ export function StdDaftar({ akomodasi }: { akomodasi: boolean }) {
   const kartu = [
     { label: "Bulan ini", nilai: angka?.bulanIni, warna: "text-[#5b6b82]" },
     { label: "Menunggu SH", nilai: angka?.menungguSh, warna: "text-[#6e4a00]" },
-    { label: "Menunggu PJO", nilai: angka?.menungguPjo, warna: "text-[#6e4a00]" },
     { label: "Disetujui", nilai: angka?.disetujui, warna: "text-[#1d5e3a]" },
+    { label: "Ditolak", nilai: angka?.ditolak, warna: "text-[#7a1d16]" },
   ];
 
   const kolom = akomodasi
@@ -263,7 +263,7 @@ export function StdDaftar({ akomodasi }: { akomodasi: boolean }) {
                             <Link href={`/hc/tugas-dinas/buat-akomodasi/baru?asal=${item.id}`} className="!text-[#2457a8] no-underline hover:underline">Buat akomodasi</Link>
                           </>
                         ) : null}
-                        {item.status === "MENUNGGU_SH" || item.status === "MENUNGGU_PJO" ? (
+                        {item.status === "MENUNGGU_SH" ? (
                           <>
                             {" · "}
                             <Link href={`${dasarForm}?edit=${item.id}`} className="!text-[#2457a8] no-underline hover:underline">Edit</Link>
@@ -290,8 +290,8 @@ export function StdDaftar({ akomodasi }: { akomodasi: boolean }) {
 
         <span className="text-center text-xs font-semibold text-[#5b6b82]">
           {akomodasi
-            ? "STD Akomodasi dibuat dari STD yang sudah disetujui SH & PJO, lalu disetujui ulang oleh SH & PJO."
-            : "STD yang sudah disetujui SH & PJO bisa langsung dibuatkan STD Akomodasi dari tombol “Buat akomodasi”."}
+            ? "STD Akomodasi dibuat dari STD yang sudah disetujui SH, lalu menunggu persetujuan SH. PJO menandatangani manual."
+            : "STD yang sudah disetujui SH bisa langsung dibuatkan STD Akomodasi. Tanda tangan PJO dilakukan manual pada dokumen."}
         </span>
       </section>
     </div>

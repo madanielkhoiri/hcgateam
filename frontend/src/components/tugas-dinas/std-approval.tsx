@@ -2,7 +2,7 @@
 
 // ==================================================
 // FILE: frontend/src/components/tugas-dinas/std-approval.tsx
-// FUNGSI: Menu Approval STD untuk Section Head & PJO (desain navy).
+// FUNGSI: Menu Approval STD untuk Section Head (desain navy).
 // "menunggu": surat yang menunggu keputusan Anda (Setujui / Tolak).
 // "riwayat": surat yang pernah Anda setujui atau tolak.
 // PC: daftar kartu kiri + detail kanan. HP: kartu terpilih terbuka.
@@ -134,7 +134,7 @@ export function StdApproval({ mode }: { mode: Mode }) {
       if (s.disetujuiPjoOleh?.id === user.id) return waktuRelatif(s.disetujuiPjoPada);
       return waktuRelatif(s.disetujuiShPada);
     }
-    return waktuRelatif(s.status === "MENUNGGU_PJO" ? s.disetujuiShPada : s.updatedAt ?? s.createdAt);
+    return waktuRelatif(s.updatedAt ?? s.createdAt);
   }
 
   function judulKartu(s: SuratTugasDinas) {
@@ -155,8 +155,6 @@ export function StdApproval({ mode }: { mode: Mode }) {
     const ditolakDiPjo = s.status === "DITOLAK" && (s.ditolakOleh ? s.ditolakOleh.role === "PJO" : !!s.disetujuiShOleh);
     const sh: Tahap["keadaan"] =
       s.status === "MENUNGGU_SH" ? "aktif" : s.status === "DITOLAK" && !ditolakDiPjo ? "tolak" : "selesai";
-    const pjo: Tahap["keadaan"] =
-      s.status === "DISETUJUI" ? "selesai" : s.status === "MENUNGGU_PJO" ? "aktif" : ditolakDiPjo ? "tolak" : "nanti";
     const saya = (tahapRole: string) => (user.role === tahapRole ? " · Anda" : "");
     const pendek = (dasar: string, tahapRole: string, keadaan: Tahap["keadaan"]) =>
       keadaan === "aktif" && user.role === tahapRole ? "Anda" : dasar;
@@ -166,11 +164,6 @@ export function StdApproval({ mode }: { mode: Mode }) {
         label: `Section Head${s.disetujuiShOleh ? ` · ${namaDepan(s.disetujuiShOleh.name)}` : saya("SECTION_HEAD")}`,
         pendek: pendek("SH", "SECTION_HEAD", sh),
         keadaan: sh,
-      },
-      {
-        label: `PJO${s.disetujuiPjoOleh ? ` · ${namaDepan(s.disetujuiPjoOleh.name)}` : saya("PJO")}`,
-        pendek: pendek("PJO", "PJO", pjo),
-        keadaan: pjo,
       },
     ];
   }
@@ -206,10 +199,9 @@ export function StdApproval({ mode }: { mode: Mode }) {
     }`;
   }
 
-  const bisaProses = (s: SuratTugasDinas) => mode === "menunggu" && (s.status === "MENUNGGU_SH" || s.status === "MENUNGGU_PJO");
-  const teksSetelah = (s: SuratTugasDinas) =>
-    s.status === "MENUNGGU_SH" ? "Setelah Anda setujui, surat diteruskan ke PJO." : "Setelah Anda setujui, surat selesai disetujui.";
-  const tombolSetujui = (s: SuratTugasDinas) => `Setujui sebagai ${s.status === "MENUNGGU_SH" ? "SH" : "PJO"}`;
+  const bisaProses = (s: SuratTugasDinas) => mode === "menunggu" && s.status === "MENUNGGU_SH";
+  const teksSetelah = () => "Setelah disetujui, surat langsung berstatus final. PJO menandatangani dokumen secara manual.";
+  const tombolSetujui = (_surat: SuratTugasDinas) => "Setujui sebagai SH";
 
   const tombolAksi = (s: SuratTugasDinas, hp = false) => (
     <>
@@ -327,6 +319,7 @@ export function StdApproval({ mode }: { mode: Mode }) {
                 </div>
 
                 {barisTahap(dipilih)}
+                <p className="m-0 text-xs font-semibold text-[#5b6b82]">Tanda tangan PJO dilakukan manual pada dokumen yang dicetak.</p>
 
                 <div className="flex flex-col">
                   <span className="pb-1 text-xs font-extrabold tracking-[0.06em] text-[#4b5b72]">DIBERIKAN KEPADA</span>
@@ -365,7 +358,7 @@ export function StdApproval({ mode }: { mode: Mode }) {
                 <div className="flex items-center gap-2.5 border-t border-[#e1e8f1] pt-4">
                   {bisaProses(dipilih) ? (
                     <>
-                      <span className="flex-1 text-[12.5px] font-semibold text-[#4b5b72]">{teksSetelah(dipilih)}</span>
+                      <span className="flex-1 text-[12.5px] font-semibold text-[#4b5b72]">{teksSetelah()}</span>
                       {tombolAksi(dipilih)}
                     </>
                   ) : (
@@ -402,6 +395,7 @@ export function StdApproval({ mode }: { mode: Mode }) {
                     ))}
                   </div>
                   {barisTahap(s, true)}
+                  <p className="m-0 text-xs font-semibold text-[#5b6b82]">PJO tanda tangan manual setelah surat dicetak.</p>
                   {s.status === "DITOLAK" && s.alasanTolak ? (
                     <div className="rounded-xl bg-[#f1dcd9] px-3 py-2 text-xs font-bold text-[#7a1d16]">Alasan ditolak: {s.alasanTolak}</div>
                   ) : null}

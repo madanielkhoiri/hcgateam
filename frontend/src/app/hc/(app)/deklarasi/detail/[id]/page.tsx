@@ -698,7 +698,8 @@ export default function HalamanDetailDeklarasi() {
  const ttdVerifikator = sudahDiverifikasi
  ? { tanggal: deklarasi?.tanggal_diverifikasi, nama: deklarasi?.diverifikasi_nama }
  : null;
- // Alur bertingkat: kotak GL & SH diisi approver masing-masing. Deklarasi lama
+ // Alur approval: GL R&D lalu Section Head. Tanda tangan PJO diisi manual.
+ // Deklarasi lama
  // (sebelum ada tahap GL/SH) memakai verifikator HC sesuai jabatannya.
  const pakaiAlurBertingkat = !!(deklarasi?.tanggal_gl || deklarasi?.tanggal_sh || statusDeklarasi === "MENUNGGU_GL" || statusDeklarasi === "MENUNGGU_SH");
  const ttdGl = pakaiAlurBertingkat
@@ -753,7 +754,7 @@ export default function HalamanDetailDeklarasi() {
  urlFileApi(apiUrl, pathFile);
 
  const NADA_STATUS: Record<string, Nada> = { DRAFT: "abu", DIAJUKAN: "kuning", DIVERIFIKASI: "biru", MENUNGGU_GL: "biru", MENUNGGU_SH: "biru", MENUNGGU_PJO: "biru", MENUNGGU_FA: "ungu", DISETUJUI: "hijau", DITOLAK: "merah" };
- const LABEL_STATUS: Record<string, string> = { DRAFT: "Draft", DIAJUKAN: "Diajukan", DIVERIFIKASI: "Diverifikasi", MENUNGGU_GL: "Menunggu GL R&D", MENUNGGU_SH: "Menunggu Section Head", MENUNGGU_PJO: "Menunggu Project Manager", MENUNGGU_FA: "Menunggu FA", DISETUJUI: "Disetujui", DITOLAK: "Ditolak" };
+ const LABEL_STATUS: Record<string, string> = { DRAFT: "Draft", DIAJUKAN: "Diajukan", DIVERIFIKASI: "Diverifikasi", MENUNGGU_GL: "Menunggu GL R&D", MENUNGGU_SH: "Menunggu Section Head", MENUNGGU_PJO: "Alur lama · perlu pembaruan", MENUNGGU_FA: "Menunggu proses FA", DISETUJUI: "Disetujui", DITOLAK: "Ditolak" };
  const warnaStatusNota = (status: string) => {
  if (status === "BELUM_OCR") return "bg-[#ecdfbf] text-[#6e4a00]";
  if (status === "OCR_SELESAI") return "bg-[#d3e6da] text-[#1d5e3a]";
@@ -1264,6 +1265,12 @@ export default function HalamanDetailDeklarasi() {
  const cetakPdfFinal = (
  modeSettlement: "FORM_SETTLEMENT" | "DATABASE_SETTLEMENT" = "FORM_SETTLEMENT"
  ) => {
+ const tabViewer = window.open("about:blank", "_blank");
+ if (!tabViewer) {
+ alert("Popup diblokir browser. Izinkan popup untuk membuka PDF.");
+ return;
+ }
+
  setModePdfUangOperasional(modeSettlement);
 
  document.body.classList.remove(
@@ -1281,6 +1288,7 @@ export default function HalamanDetailDeklarasi() {
  }
 
  setTimeout(async () => {
+ let stage: HTMLDivElement | null = null;
  const gambarNota = Array.from(
  document.querySelectorAll<HTMLImageElement>(".pdf-nota-image")
  );
@@ -1302,14 +1310,79 @@ export default function HalamanDetailDeklarasi() {
  })
  );
 
- window.print();
+ try {
+ const { jsPDF } = await import("jspdf");
+ const landscape = deklarasi?.jenis_deklarasi === "UANG_OPERASIONAL" && modeSettlement === "DATABASE_SETTLEMENT";
+ const orientasi = landscape ? "landscape" : "portrait";
+ const lebarKonten = landscape ? 285 : 190;
+ const pdf = new jsPDF({ orientation: orientasi, unit: "mm", format: "a4", compress: true });
+ const halamanSumber = Array.from(document.querySelectorAll<HTMLElement>(".pdf-template-shell .pdf-page"))
+ .filter((halaman) => {
+ if (landscape) return halaman.classList.contains("pdf-database-settlement-page-v3");
+ return !halaman.classList.contains("pdf-database-settlement-page") &&
+ !halaman.classList.contains("pdf-database-settlement-page-v3");
+ });
+ if (!halamanSumber.length) throw new Error("Template PDF tidak ditemukan.");
 
- setTimeout(() => {
- document.body.classList.remove(
- "pdf-form-settlement-print",
- "pdf-db-landscape-print"
- );
- }, 1000);
+ stage = document.createElement("div");
+ stage.className = "pdf-export-stage";
+ Object.assign(stage.style, { position: "fixed", left: "-100000px", top: "0", width: `${lebarKonten}mm`, background: "#fff" });
+ document.body.appendChild(stage);
+ const aturanGaya: string[] = [];
+ const kumpulkanAturan = (aturan: CSSRuleList) => {
+ for (const rule of Array.from(aturan)) {
+ if (rule instanceof CSSMediaRule) {
+ if (rule.conditionText.toLowerCase().includes("print")) kumpulkanAturan(rule.cssRules);
+ } else if (rule instanceof CSSStyleRule || rule instanceof CSSFontFaceRule || rule instanceof CSSKeyframesRule) {
+ aturanGaya.push(rule.cssText);
+ }
+ }
+ };
+ for (const stylesheet of Array.from(document.styleSheets)) {
+ try { kumpulkanAturan(stylesheet.cssRules); } catch { /* Abaikan stylesheet lintas domain. */ }
+ }
+ const gayaExport = document.createElement("style");
+ gayaExport.textContent = `${aturanGaya.join("\n")}\n.pdf-export-stage,.pdf-export-stage *{visibility:visible!important}.pdf-export-stage .pdf-page{display:block!important;visibility:visible!important;box-sizing:border-box!important;width:${lebarKonten}mm!important;margin:0 auto 8mm!important;background:#fff!important;color:#000!important;}`;
+ stage.appendChild(gayaExport);
+ halamanSumber.forEach((halaman) => {
+ const salinan = halaman.cloneNode(true) as HTMLElement;
+ salinan.style.display = "block";
+ salinan.style.visibility = "visible";
+ salinan.style.width = `${lebarKonten}mm`;
+ salinan.style.margin = "0 auto";
+ stage?.appendChild(salinan);
+ });
+ await new Promise((selesai) => window.setTimeout(selesai, 200));
+ const halamanEkspor = Array.from(stage.querySelectorAll<HTMLElement>(".pdf-page"));
+ for (const [index, halaman] of halamanEkspor.entries()) {
+ if (index > 0) pdf.addPage("a4", orientasi);
+ await new Promise<void>((selesai) => {
+ pdf.html(halaman, {
+ x: 10,
+ y: 8,
+ width: lebarKonten,
+ windowWidth: Math.ceil(halaman.getBoundingClientRect().width),
+ autoPaging: "text",
+ html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+ callback: () => selesai(),
+ });
+ });
+ }
+ const urlPdf = URL.createObjectURL(pdf.output("blob"));
+ tabViewer.location.href = urlPdf;
+ const pantauTab = window.setInterval(() => {
+ if (tabViewer.closed) {
+ window.clearInterval(pantauTab);
+ URL.revokeObjectURL(urlPdf);
+ }
+ }, 10000);
+ } catch (error) {
+ tabViewer.close();
+ setPesanError(error instanceof Error ? error.message : "PDF gagal dibuat.");
+ } finally {
+ stage?.remove();
+ document.body.classList.remove("pdf-form-settlement-print", "pdf-db-landscape-print");
+ }
  }, 500);
  };
 
@@ -1933,6 +2006,11 @@ export default function HalamanDetailDeklarasi() {
 
 
  const cetakDatabaseSettlementFixScopeSekarang = () => {
+ const tabViewer = window.open("about:blank", "_blank");
+ if (!tabViewer) {
+ alert("Popup diblokir browser. Izinkan popup untuk membuka PDF.");
+ return;
+ }
  const escapeHtmlPdf = (nilai: unknown) => {
  return String(nilai ?? "").replace(/[&<>"']/g, (karakter) => {
  const daftarKarakter: Record<string, string> = {
@@ -2071,21 +2149,46 @@ export default function HalamanDetailDeklarasi() {
  "</html>",
  ].join("");
 
- const jendelaCetak = window.open("", "_blank", "width=1200,height=800");
-
- if (!jendelaCetak) {
- alert("Popup diblokir browser. Izinkan popup untuk localhost.");
- return;
+ void (async () => {
+ let stage: HTMLDivElement | null = null;
+ try {
+ const { jsPDF } = await import("jspdf");
+ const sumber = new DOMParser().parseFromString(html, "text/html");
+ stage = document.createElement("div");
+ Object.assign(stage.style, { position: "fixed", left: "-100000px", top: "0", width: "285mm", background: "#fff" });
+ const isi = document.createElement("div");
+ isi.style.width = "285mm";
+ Array.from(sumber.head.querySelectorAll("style")).forEach((style) => stage?.appendChild(style.cloneNode(true)));
+ Array.from(sumber.body.childNodes).forEach((node) => isi.appendChild(node.cloneNode(true)));
+ stage.appendChild(isi);
+ document.body.appendChild(stage);
+ const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+ await new Promise<void>((selesai) => {
+ pdf.html(isi, {
+ x: 6,
+ y: 6,
+ width: 285,
+ windowWidth: Math.ceil(isi.getBoundingClientRect().width),
+ autoPaging: "text",
+ html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+ callback: () => selesai(),
+ });
+ });
+ const urlPdf = URL.createObjectURL(pdf.output("blob"));
+ tabViewer.location.href = urlPdf;
+ const pantauTab = window.setInterval(() => {
+ if (tabViewer.closed) {
+ window.clearInterval(pantauTab);
+ URL.revokeObjectURL(urlPdf);
  }
-
- jendelaCetak.document.open();
- jendelaCetak.document.write(html);
- jendelaCetak.document.close();
-
- setTimeout(() => {
- jendelaCetak.focus();
- jendelaCetak.print();
- }, 500);
+ }, 10000);
+ } catch (error) {
+ tabViewer.close();
+ setPesanError(error instanceof Error ? error.message : "PDF gagal dibuat.");
+ } finally {
+ stage?.remove();
+ }
+ })();
  };
 
 
@@ -2231,32 +2334,26 @@ export default function HalamanDetailDeklarasi() {
    <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
    <div>
     <div className="text-sm font-black">Menunggu persetujuan Admin HC</div>
-    <div className="text-xs font-semibold leading-5">Admin HC memeriksa deklarasi dan nota terlebih dahulu. Setelah itu deklarasi di-approve berurutan oleh Group Leader R&amp;D, Section Head, Project Manager, lalu FA sebagai persetujuan akhir.</div>
+    <div className="text-xs font-semibold leading-5">Admin HC memeriksa deklarasi dan nota terlebih dahulu. Setelah itu Group Leader R&amp;D dan Section Head memproses persetujuan. Persetujuan digital selesai di Section Head; tanda tangan PJO dilakukan manual.</div>
    </div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_GL" && (
   <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
    <div className="text-sm font-black">Menunggu approval Group Leader R&amp;D</div>
-   <div className="text-xs font-semibold">Diverifikasi Admin HC{deklarasi.diverifikasi_nama ? ` (${deklarasi.diverifikasi_nama})` : ""}. Berikutnya: Section Head, Project Manager, lalu FA.</div>
+   <div className="text-xs font-semibold">Diverifikasi Admin HC{deklarasi.diverifikasi_nama ? ` (${deklarasi.diverifikasi_nama})` : ""}. Berikutnya: Group Leader R&amp;D, lalu Section Head.</div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_SH" && (
   <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
    <div className="text-sm font-black">Menunggu approval Section Head</div>
-   <div className="text-xs font-semibold">Sudah di-approve GL R&amp;D{deklarasi.gl_nama ? ` (${deklarasi.gl_nama})` : ""}. Berikutnya: Project Manager, lalu FA.</div>
-  </div>
- )}
- {deklarasi?.status === "MENUNGGU_PJO" && (
-  <div className="mt-4 rounded-xl border border-[#c5d5ec] bg-[#dbe6f5] px-4 py-3 text-[#1d3f7a]">
-   <div className="text-sm font-black">Menunggu approval Project Manager</div>
-   <div className="text-xs font-semibold">Sudah di-approve Section Head{deklarasi.sh_nama ? ` (${deklarasi.sh_nama})` : ""}. Berikutnya: FA.</div>
+   <div className="text-xs font-semibold">Sudah di-approve GL R&amp;D{deklarasi.gl_nama ? ` (${deklarasi.gl_nama})` : ""}. Berikutnya: Section Head sebagai persetujuan akhir.</div>
   </div>
  )}
  {deklarasi?.status === "MENUNGGU_FA" && (
   <div className="mt-4 rounded-xl border border-[#d3c8e8] bg-[#e3dcf1] px-4 py-3 text-[#4b2a86]">
-   <div className="text-sm font-black">Menunggu persetujuan FA</div>
-   <div className="text-xs font-semibold">{deklarasi.pjo_nama ? `Sudah di-approve Project Manager (${deklarasi.pjo_nama}).` : deklarasi.sh_nama ? `Sudah di-approve Section Head (${deklarasi.sh_nama}).` : "Admin HC telah menyetujui deklarasi ini."}</div>
+   <div className="text-sm font-black">Menunggu proses administrasi FA</div>
+   <div className="text-xs font-semibold">{deklarasi.sh_nama ? `Persetujuan digital selesai di Section Head (${deklarasi.sh_nama}).` : "Persetujuan digital selesai di Section Head."} Tanda tangan PJO dilakukan manual pada dokumen.</div>
   </div>
  )}
  {deklarasi?.status === "DITOLAK" && deklarasi.alasan_ditolak && (

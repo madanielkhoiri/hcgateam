@@ -24,14 +24,12 @@ const NAMA_BULAN = [
 
 const WARNA_STATUS: Record<string, string> = {
   MENUNGGU_SH: '#f17c16',
-  MENUNGGU_PJO: '#6748df',
   DISETUJUI: '#079669',
   DITOLAK: '#d53535',
 };
 
 const LABEL_STATUS: Record<string, string> = {
   MENUNGGU_SH: 'Menunggu SH',
-  MENUNGGU_PJO: 'Menunggu PJO',
   DISETUJUI: 'Disetujui',
   DITOLAK: 'Ditolak',
 };
@@ -79,18 +77,18 @@ export default function DashboardTugasDinasPage() {
           iconColor: '#f17c16',
         },
         {
-          label: 'Menunggu PJO',
-          value: ringkasan.menungguPjo,
-          initial: 'PJ',
-          iconBg: '#f0ebff',
-          iconColor: '#6748df',
-        },
-        {
           label: 'Disetujui',
           value: ringkasan.disetujui,
           initial: 'OK',
           iconBg: '#e4f7ec',
           iconColor: '#079669',
+        },
+        {
+          label: 'Ditolak',
+          value: ringkasan.ditolak,
+          initial: 'X',
+          iconBg: '#fde8e8',
+          iconColor: '#d53535',
         },
       ]
     : [];

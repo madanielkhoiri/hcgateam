@@ -503,7 +503,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  if (status === "DRAFT") return "bg-[#d6dfea] text-[#2a3a52]";
  if (status === "DIAJUKAN") return "bg-[#dbe6f5] text-[#2457a8]";
  if (status === "DIVERIFIKASI") return "bg-[#ecdfbf] text-[#6e4a00]";
- if (status === "MENUNGGU_GL" || status === "MENUNGGU_SH" || status === "MENUNGGU_PJO") return "bg-[#dbe6f5] text-[#2457a8]";
+ if (status === "MENUNGGU_GL" || status === "MENUNGGU_SH") return "bg-[#dbe6f5] text-[#2457a8]";
  if (status === "MENUNGGU_FA") return "bg-[#e3dcf1] text-[#4b2a86]";
  if (status === "DISETUJUI") return "bg-[#d3e6da] text-[#1d5e3a]";
  if (status === "DITOLAK") return "bg-[#f1dcd9] text-[#7a1d16]";
@@ -726,7 +726,6 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  saldo.status_deklarasi_aktif === "DIVERIFIKASI" ||
  saldo.status_deklarasi_aktif === "MENUNGGU_GL" ||
  saldo.status_deklarasi_aktif === "MENUNGGU_SH" ||
- saldo.status_deklarasi_aktif === "MENUNGGU_PJO" ||
  saldo.status_deklarasi_aktif === "DITOLAK";
  if (!statusDihitung || !belumDisetujui) {
  return total;

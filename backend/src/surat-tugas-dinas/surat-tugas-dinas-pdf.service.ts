@@ -3,7 +3,7 @@
 // FUNGSI: Cetak PDF Surat Tugas Dinas mengikuti layout formulir
 // PPA-ADR-F-HCGA-36. Dua penanda tangan tetap: SH (Section Head HCGA,
 // "Dibuat Oleh") dan PJO (Project Manager, "Mengetahui" - baru muncul
-// tanda tangannya setelah surat disetujui).
+// tanda tangan PJO dilakukan manual setelah dokumen dicetak).
 // ==================================================
 
 import { Injectable } from '@nestjs/common';
@@ -683,7 +683,10 @@ export class SuratTugasDinasPdfService {
     const kolomWidth = width / 2;
     const shSudahSetuju =
       surat.status === 'MENUNGGU_PJO' || surat.status === 'DISETUJUI';
-    const pjoSudahSetuju = surat.status === 'DISETUJUI';
+    // Pertahankan tanda tangan digital pada arsip lama yang memang sudah
+    // pernah disetujui PJO. Persetujuan baru cukup SH; PJO tanda tangan manual.
+    const pjoSudahSetuju =
+      surat.status === 'DISETUJUI' && surat.disetujuiPjoOlehId !== null;
     const ditolak = surat.status === 'DITOLAK';
 
     // Kolom kanan: Dibuat Oleh (SH).
@@ -751,7 +754,7 @@ export class SuratTugasDinasPdfService {
         align: 'center',
       });
 
-    // Kolom kiri: Mengetahui (PJO) - tanda tangan baru tampil setelah SH & PJO menyetujui.
+    // Kolom kiri: Mengetahui (PJO) - persetujuan baru ditandatangani manual.
     document
       .font('Helvetica')
       .fontSize(9)
@@ -780,19 +783,15 @@ export class SuratTugasDinasPdfService {
           align: 'center',
         })
         .fillColor('#000000');
-    } else {
+    } else if (!shSudahSetuju && !ditolak) {
       document
         .font('Helvetica-Oblique')
         .fontSize(7.5)
         .fillColor('#8a6a12')
-        .text(
-          shSudahSetuju
-            ? '(Menunggu Persetujuan PJO)'
-            : '(Menunggu Persetujuan SH)',
-          left,
-          top + 55,
-          { width: kolomWidth, align: 'center' },
-        )
+        .text('(Menunggu Persetujuan SH)', left, top + 55, {
+          width: kolomWidth,
+          align: 'center',
+        })
         .fillColor('#000000');
     }
 

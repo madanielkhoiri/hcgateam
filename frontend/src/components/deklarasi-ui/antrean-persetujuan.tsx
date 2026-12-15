@@ -1,9 +1,8 @@
 "use client";
 
 // ==================================================
-// Antrean approval Deklarasi Dinas untuk penyetuju bertingkat
-// (Group Leader R&D / Section Head / PJO) di halaman Deklarasi Dinas.
-// Alur: Admin HC -> GL R&D -> Section Head -> PJO -> FA.
+// Antrean approval Deklarasi Dinas untuk Group Leader R&D dan Section Head.
+// Alur persetujuan digital: Admin HC -> GL R&D -> Section Head.
 // ==================================================
 
 import Link from "next/link";
@@ -26,7 +25,6 @@ type DeklarasiAntrean = {
 const TAHAP: Record<string, { status: string; judul: string }> = {
   GRUP_LEADER_RND: { status: "MENUNGGU_GL", judul: "Menunggu approval Anda (Group Leader R&D)" },
   SECTION_HEAD: { status: "MENUNGGU_SH", judul: "Menunggu approval Anda (Section Head)" },
-  PJO: { status: "MENUNGGU_PJO", judul: "Menunggu approval Anda (Project Manager)" },
 };
 
 const rupiah = (nilai: unknown) =>

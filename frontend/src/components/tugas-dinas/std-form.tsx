@@ -296,7 +296,7 @@ export function StdForm() {
       <div className="flex flex-col gap-2.5 text-[13px] font-bold">
         <span className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-[#2457a8]" />Dibuat Admin HC</span>
         <span className="flex items-center gap-2.5 text-[#4b5b72]"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#a9bad3]" />Section Head · Singgieh P.</span>
-        <span className="flex items-center gap-2.5 text-[#4b5b72]"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#a9bad3]" />PJO · Wahyu B.</span>
+        <span className="flex items-center gap-2.5 text-[#4b5b72]"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#a9bad3]" />Tanda tangan PJO · manual setelah dicetak</span>
       </div>
     </div>
   );
