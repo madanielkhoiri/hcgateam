@@ -13,14 +13,14 @@ WITH deklarasi_final AS (
 UPDATE "saldo" AS s
 SET
   "status_saldo" = CASE
-    WHEN s."sisa_saldo" > 0 THEN 'MENUNGGU_PENGEMBALIAN'
-    WHEN s."sisa_saldo" = 0 THEN 'SELESAI'
-    ELSE 'MELEBIHI_NOMINAL'
+    WHEN s."sisa_saldo" > 0 THEN 'MENUNGGU_PENGEMBALIAN'::"StatusSaldo"
+    WHEN s."sisa_saldo" = 0 THEN 'SELESAI'::"StatusSaldo"
+    ELSE 'MELEBIHI_NOMINAL'::"StatusSaldo"
   END,
   "status_bukti_pengembalian" = CASE
     WHEN s."sisa_saldo" > 0 AND s."status_bukti_pengembalian" <> 'DISETUJUI'
       THEN s."status_bukti_pengembalian"
-    ELSE 'BELUM_UPLOAD'
+    ELSE 'BELUM_UPLOAD'::"StatusBuktiPengembalian"
   END,
   "alasan_bukti_pengembalian_ditolak" = NULL,
   "tanggal_verifikasi_pengembalian" = NULL,
