@@ -110,7 +110,7 @@ type Item = {
   code: string;
   name: string;
   lokasiGudang?: LokasiGudang | null;
-  category: "ATK" | "HOUSEKEEPING" | "BAJU" | "ELEKTRONIK" | "FURNITURE";
+  category: "ATK" | "HOUSEKEEPING" | "BAJU" | "ELEKTRONIK" | "FURNITURE" | "BANGUNAN";
   unit: string;
   isActive: boolean;
   photoPath?: string | null;
@@ -179,6 +179,10 @@ function categoryLabel(category: string) {
 
   if (category === "FURNITURE") {
     return "FURNITURE";
+  }
+
+  if (category === "BANGUNAN") {
+    return "Bangunan";
   }
 
   return "ATK";
@@ -305,6 +309,7 @@ export default function InventoryCrud({
   const [lokasiFilter, setLokasiFilter] = useState("");
   // Lokasi gudang hanya dipakai Inventory Electric (GA MEP).
   const pakaiLokasi = scope === "ELECTRIC";
+  const kategoriTersedia = scope === "GENERAL" ? [...categories, "BANGUNAN"] : categories;
 
   const [date, setDate] = useState(today());
   const [itemId, setItemId] = useState("");
@@ -1194,7 +1199,7 @@ export default function InventoryCrud({
                 }
               >
                 <option value="">Semua Jenis</option>
-                {categories.map((item) => (
+                {kategoriTersedia.map((item) => (
                   <option value={item} key={item}>
                     {categoryLabel(item)}
                   </option>
@@ -1707,6 +1712,9 @@ export default function InventoryCrud({
                       <option value="FURNITURE">
                         FURNITURE
                       </option>
+                      {scope === "GENERAL" && (
+                        <option value="BANGUNAN">BANGUNAN</option>
+                      )}
                     </select>
                   </label>
 

@@ -44,6 +44,10 @@ export class InventoryService {
       return 'ELK';
     }
 
+    if (category === ItemCategory.BANGUNAN) {
+      return 'BG';
+    }
+
     return 'FUE';
   }
 
@@ -90,6 +94,7 @@ export class InventoryService {
       BAJU: 3,
       ELEKTRONIK: 4,
       FURNITURE: 5,
+      BANGUNAN: 6,
     };
 
     return items.sort((firstItem, secondItem) => {
@@ -235,6 +240,7 @@ export class InventoryService {
       BAJU: 3,
       ELEKTRONIK: 4,
       FURNITURE: 5,
+      BANGUNAN: 6,
     };
 
     return stocks.sort((firstStock, secondStock) => {

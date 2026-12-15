@@ -18,7 +18,7 @@ export type BarangGudang = {
   id: number;
   code: string;
   name: string;
-  category: 'ATK' | 'HOUSEKEEPING' | 'BAJU' | 'ELEKTRONIK' | 'FURNITURE';
+  category: 'ATK' | 'HOUSEKEEPING' | 'BAJU' | 'ELEKTRONIK' | 'FURNITURE' | 'BANGUNAN';
   unit: string;
   stock: number;
   photoPath: string | null;
