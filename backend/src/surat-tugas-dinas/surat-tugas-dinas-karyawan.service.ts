@@ -53,7 +53,7 @@ export class SuratTugasDinasKaryawanService {
       throw new ForbiddenException('Surat Tugas Dinas ini bukan milik Anda');
     }
     if (item.suratTugas.status !== StatusSuratTugas.DISETUJUI) {
-      throw new BadRequestException('Surat Tugas Dinas belum mendapatkan persetujuan lengkap dari SH dan PJO');
+      throw new BadRequestException('Surat Tugas Dinas belum mendapatkan persetujuan Section Head');
     }
     if (!this.suratPdf) throw new BadRequestException('Layanan PDF belum tersedia');
     const filePdf = await this.suratPdf.buatFileKaryawan(item.suratTugas, item.id);
@@ -71,7 +71,7 @@ export class SuratTugasDinasKaryawanService {
         },
       },
       include: INCLUDE_DATA_KARYAWAN,
-      orderBy: { suratTugas: { disetujuiPjoPada: 'desc' } },
+      orderBy: { suratTugas: { disetujuiShPada: 'desc' } },
     });
 
     const hasil = await Promise.all(
@@ -95,7 +95,7 @@ export class SuratTugasDinasKaryawanService {
     }
     if (item.suratTugas.status !== StatusSuratTugas.DISETUJUI) {
       throw new BadRequestException(
-        'Surat Tugas Dinas belum mendapatkan persetujuan lengkap dari SH dan PJO',
+        'Surat Tugas Dinas belum mendapatkan persetujuan Section Head',
       );
     }
     if (item.advanceDikonfirmasiPada) {
@@ -119,7 +119,7 @@ export class SuratTugasDinasKaryawanService {
       master.departemen.adminAkun,
     );
     // Gunakan penanda tangan Section Head default bila akun SH departemen
-    // belum dipetakan. Status STD tetap divalidasi DISETUJUI oleh PJO.
+    // belum dipetakan. Status STD sudah divalidasi DISETUJUI oleh SH.
     const sectionHead = sh ?? SECTION_HEAD_DEFAULT;
 
     const nominalAdvance =

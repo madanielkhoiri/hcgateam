@@ -104,7 +104,7 @@ export default function SuratTugasDinasSayaPage() {
         <KartuKpi
           label="Total STD"
           nilai={daftar.length}
-          ket="Sudah disetujui SH & PJO"
+          ket="Sudah disetujui Section Head; tanda tangan PJO dilakukan manual"
           ikon={<FileCheck2 aria-hidden="true" />}
           nada="abu"
         />

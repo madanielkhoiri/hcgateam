@@ -35,8 +35,8 @@ import styles from './tugas-dinas.module.css';
 // Tailwind + gaya dasar HC (sama dengan modul Deklarasi Dinas) untuk halaman STD baru.
 import '../(app)/hc-globals.css';
 
-/** Role yang menyetujui STD: grup "Approval" hanya tampil untuk mereka. */
-const ROLE_PENYETUJU_STD = ['SECTION_HEAD', 'PJO'];
+/** Persetujuan digital STD hanya dilakukan Section Head. */
+const ROLE_PENYETUJU_STD = ['SECTION_HEAD'];
 
 function menuTugasDinas(penyetuju: boolean, jumlahMenunggu: number): ModuleShellMenuItem[] {
   const menu: ModuleShellMenuItem[] = [

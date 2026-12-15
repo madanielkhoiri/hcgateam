@@ -142,7 +142,7 @@ export function StdFormAkomodasi() {
           const surat = await suratTugasApi.ambil<SuratTugasDinas>(`/${idAsal}`);
           if (!aktif) return;
           if (surat.status !== "DISETUJUI" || surat.denganAkomodasi) {
-            setGalat("STD ini belum disetujui SH & PJO, jadi belum bisa dibuatkan akomodasi.");
+            setGalat("STD ini belum disetujui SH, jadi belum bisa dibuatkan akomodasi.");
           } else {
             isiDariStd(surat);
           }
@@ -339,7 +339,7 @@ export function StdFormAkomodasi() {
 
   const kartuAsal = asal ? (
     <div className="flex items-center gap-3.5 rounded-[14px] border-[1.5px] border-[#2457a8] bg-[#f2f6fd] px-3.5 py-3">
-      <span className="shrink-0 rounded-full bg-[#d3e6da] px-2.5 py-[3px] text-[11px] font-black text-[#1d5e3a]">SH ✓ PJO ✓</span>
+      <span className="shrink-0 rounded-full bg-[#d3e6da] px-2.5 py-[3px] text-[11px] font-black text-[#1d5e3a]">SH ✓ · PJO manual</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <strong className="truncate text-sm font-black">{asal.nomor} · {asal.tujuanLokasi}</strong>
         <span className="truncate text-xs font-semibold text-[#4b5b72]">

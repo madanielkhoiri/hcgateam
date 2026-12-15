@@ -10,7 +10,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, StatusSuratTugas, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
-const DAFTAR_STATUS = Object.values(StatusSuratTugas);
+const DAFTAR_STATUS = Object.values(StatusSuratTugas).filter(
+  (status) => status !== StatusSuratTugas.MENUNGGU_PJO,
+);
 
 type AktorSurat = {
   id: number;
@@ -38,21 +40,21 @@ export class SuratTugasDinasDashboardService {
   async ringkasan(aktor: AktorSurat) {
     const lingkup = this.lingkup(aktor);
 
-    const [totalSurat, menungguSh, menungguPjo, disetujui] =
+    const [totalSurat, menungguSh, disetujui, ditolak] =
       await Promise.all([
         this.prisma.suratTugasDinas.count({ where: lingkup }),
         this.prisma.suratTugasDinas.count({
           where: { ...lingkup, status: StatusSuratTugas.MENUNGGU_SH },
         }),
         this.prisma.suratTugasDinas.count({
-          where: { ...lingkup, status: StatusSuratTugas.MENUNGGU_PJO },
+          where: { ...lingkup, status: StatusSuratTugas.DISETUJUI },
         }),
         this.prisma.suratTugasDinas.count({
-          where: { ...lingkup, status: StatusSuratTugas.DISETUJUI },
+          where: { ...lingkup, status: StatusSuratTugas.DITOLAK },
         }),
       ]);
 
-    return { totalSurat, menungguSh, menungguPjo, disetujui };
+    return { totalSurat, menungguSh, disetujui, ditolak };
   }
 
   /** Tren surat dibuat per bulan (tahun berjalan) + breakdown status. */

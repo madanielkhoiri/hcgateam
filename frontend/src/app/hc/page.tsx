@@ -144,7 +144,7 @@ function buatHcTree(approval: RingkasanApproval | null, mcuRingkasan: RingkasanM
         key: 'HC_TUGAS_DINAS',
         title: 'Surat Tugas Dinas',
         description:
-          'Buat Surat Tugas Dinas otomatis jadi PDF, lengkap alur persetujuan SH & PJO.',
+          'Buat Surat Tugas Dinas otomatis jadi PDF, disetujui Section Head dan ditandatangani manual oleh PJO.',
         status: 'Tersedia',
         href: '/hc/tugas-dinas',
         icon: Plane,

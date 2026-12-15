@@ -2,7 +2,7 @@
 
 // ==================================================
 // FILE: frontend/src/app/hc/tugas-dinas/approval/page.tsx
-// FUNGSI: Menu Approval "Perlu Persetujuan" (Section Head / PJO).
+// FUNGSI: Menu Approval "Perlu Persetujuan" (Section Head).
 // ==================================================
 
 import { StdApproval } from '@/components/tugas-dinas/std-approval';

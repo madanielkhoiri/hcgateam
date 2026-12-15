@@ -2,7 +2,7 @@
 
 // ==================================================
 // FILE: frontend/src/app/hc/tugas-dinas/[id]/page.tsx
-// FUNGSI: Detail Surat Tugas Dinas - unduh PDF, setujui/tolak (PJO)
+// FUNGSI: Detail Surat Tugas Dinas - unduh PDF, setujui/tolak (Section Head)
 // ==================================================
 
 import Link from "next/link";
@@ -42,7 +42,7 @@ export default function DetailTugasDinasPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   // Role diambil ulang dari server: data login di browser bisa basi (role baru
-  // diubah di Manajemen Akun) sehingga tombol approve SH/PJO tidak muncul.
+  // diubah di Manajemen Akun) sehingga tombol approval SH tidak muncul.
   const [currentUser, setCurrentUser] = useState<PortalUser | null>(null);
 
   const [surat, setSurat] = useState<SuratTugasDinas | null>(null);
@@ -95,14 +95,10 @@ export default function DetailTugasDinasPage() {
     surat &&
     currentUser &&
     (isAdmin ||
-      (surat.status === "MENUNGGU_SH" && currentUser.role === "SECTION_HEAD") ||
-      (surat.status === "MENUNGGU_PJO" && currentUser.role === "PJO")) &&
-    (surat.status === "MENUNGGU_SH" || surat.status === "MENUNGGU_PJO");
+      (surat.status === "MENUNGGU_SH" && currentUser.role === "SECTION_HEAD")) &&
+    surat.status === "MENUNGGU_SH";
 
-  const labelSetujui =
-    surat?.status === "MENUNGGU_SH"
-      ? "Setujui sebagai SH"
-      : "Setujui sebagai PJO";
+  const labelSetujui = "Setujui sebagai SH";
 
   async function setujui() {
     if (!surat) return;
@@ -337,7 +333,7 @@ export default function DetailTugasDinasPage() {
             <strong>{surat.dibuatOleh.name}</strong>
           </div>
           <div className={styles.detailRow}>
-            <span>Dibuat Oleh - SH (Singgieh Prananda)</span>
+            <span>Persetujuan Section Head</span>
             <strong>
               {surat.disetujuiShOleh
                 ? `Disetujui oleh ${surat.disetujuiShOleh.name} - ${formatTanggalWaktu(surat.disetujuiShPada)}`
@@ -345,11 +341,11 @@ export default function DetailTugasDinasPage() {
             </strong>
           </div>
           <div className={styles.detailRow}>
-            <span>Mengetahui - PJO (Wahyu Binuko)</span>
+            <span>Tanda tangan PJO</span>
             <strong>
               {surat.disetujuiPjoOleh
-                ? `Disetujui oleh ${surat.disetujuiPjoOleh.name} - ${formatTanggalWaktu(surat.disetujuiPjoPada)}`
-                : "Menunggu persetujuan"}
+                ? `Arsip lama: disetujui oleh ${surat.disetujuiPjoOleh.name} - ${formatTanggalWaktu(surat.disetujuiPjoPada)}`
+                : "Manual setelah dokumen dicetak"}
             </strong>
           </div>
         </Panel>

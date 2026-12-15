@@ -117,7 +117,7 @@ const STATUS_DEKLARASI: Record<StatusDeklarasi, { label: string; nada: Nada }> =
  DIVERIFIKASI: { label: "Diverifikasi", nada: "biru" },
  MENUNGGU_GL: { label: "Menunggu GL R&D", nada: "biru" },
  MENUNGGU_SH: { label: "Menunggu SH", nada: "biru" },
- MENUNGGU_PJO: { label: "Menunggu PM", nada: "biru" },
+ MENUNGGU_PJO: { label: "Alur lama · perlu pembaruan", nada: "biru" },
  MENUNGGU_FA: { label: "Menunggu FA", nada: "ungu" },
  DISETUJUI: { label: "Disetujui", nada: "hijau" },
  DITOLAK: { label: "Ditolak", nada: "merah" },
@@ -639,7 +639,7 @@ export default function HalamanAdmin() {
     sub="Klik baris atau Koreksi untuk memeriksa nota per gambar."
     aksi={
      <div className={s.chips} role="group" aria-label="Filter status">
-      {(["SEMUA", "DIAJUKAN", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_PJO", "MENUNGGU_FA", "DITOLAK", "DISETUJUI", "DRAFT"] as FilterStatus[]).map((status) => (
+      {(["SEMUA", "DIAJUKAN", "MENUNGGU_GL", "MENUNGGU_SH", "MENUNGGU_FA", "DITOLAK", "DISETUJUI", "DRAFT"] as FilterStatus[]).map((status) => (
        <button
         key={status}
         type="button"

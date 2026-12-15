@@ -95,8 +95,8 @@ export type SuratTugasDinas = {
 export type RingkasanSuratTugas = {
   totalSurat: number;
   menungguSh: number;
-  menungguPjo: number;
   disetujui: number;
+  ditolak: number;
 };
 
 /** Tren dashboard Form Tugas Dinas: surat per bulan (tahun berjalan) + breakdown status. */
@@ -214,7 +214,7 @@ export function formatTanggalWaktu(nilai: string | null | undefined): string {
 
 export const LABEL_STATUS_SURAT_TUGAS: Record<StatusSuratTugas, string> = {
   MENUNGGU_SH: "Menunggu Persetujuan SH",
-  MENUNGGU_PJO: "Menunggu Persetujuan PJO",
+  MENUNGGU_PJO: "Menunggu penyelesaian alur lama",
   DISETUJUI: "Disetujui",
   DITOLAK: "Ditolak",
 };
@@ -230,13 +230,13 @@ export function nadaStatusSuratTugas(nilai: StatusSuratTugas): string {
   }
 }
 
-/** Label kolom "Alur approval": "Menunggu SH", "SH ✓ · Menunggu PJO", "SH ✓ · PJO ✓", "Ditolak SH". */
+/** Persetujuan elektronik selesai di SH; PJO menandatangani dokumen secara manual. */
 export function alurApprovalSurat(surat: Pick<SuratTugasDinas, "status" | "disetujuiShOleh"> & { ditolakOleh?: AkunRingkas | null }): {
   teks: string;
   nada: "hijau" | "kuning" | "merah";
 } {
-  if (surat.status === "DISETUJUI") return { teks: "SH ✓ · PJO ✓", nada: "hijau" };
-  if (surat.status === "MENUNGGU_PJO") return { teks: "SH ✓ · Menunggu PJO", nada: "kuning" };
+  if (surat.status === "DISETUJUI") return { teks: "SH ✓ · PJO tanda tangan manual", nada: "hijau" };
+  if (surat.status === "MENUNGGU_PJO") return { teks: "SH selesai · perlu pembaruan", nada: "kuning" };
   if (surat.status === "MENUNGGU_SH") return { teks: "Menunggu SH", nada: "kuning" };
   const olehPjo = surat.ditolakOleh ? surat.ditolakOleh.role === "PJO" : !!surat.disetujuiShOleh;
   return { teks: olehPjo ? "Ditolak PJO" : "Ditolak SH", nada: "merah" };
