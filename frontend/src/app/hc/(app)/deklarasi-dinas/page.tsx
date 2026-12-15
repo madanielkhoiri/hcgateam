@@ -4,6 +4,7 @@ import {
  Camera,
  CheckCircle2,
  ChevronRight,
+ Download,
  FileText,
  History,
  LogOut,
@@ -553,6 +554,24 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  const bukaFile = (pathFile: string | null | undefined) => {
  if (!pathFile) return;
  window.open(urlFileApi(apiUrl, pathFile), "_blank", "noopener,noreferrer");
+ };
+ const unduhNota = async (nota: DataNota, nomorNota: number) => {
+  if (!nota.path_file) return;
+  try {
+   const response = await fetch(urlFileApi(apiUrl, nota.path_file));
+   if (!response.ok) throw new Error("File nota tidak dapat diunduh.");
+   const blob = await response.blob();
+   const url = URL.createObjectURL(blob);
+   const link = document.createElement("a");
+   link.href = url;
+   link.download = ambilNamaFile(nota.path_file) || `nota-${nomorNota}`;
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+   setPesanError(error instanceof Error ? error.message : "Gagal mengunduh foto nota.");
+  }
  };
  const ambilDataDashboard = async (
  idPengguna: number,
@@ -2183,6 +2202,9 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   saldo.status_saldo !== "SELESAI" &&
   !dianggapMenungguPengembalian &&
   saldo.status_deklarasi_aktif !== "DISETUJUI";
+ const bolehKoreksiNominalNota =
+  bisaUbahNota &&
+  (pengguna?.role === "ADMIN" || pengguna?.role === "SUPER_ADMIN");
  const jenisTeks = teksAmanSettlement(formatJenis(saldo.jenis_saldo));
  const judulSaldo = [
   teksAmanSettlement(saldo.lokasi || jenisTeks),
@@ -2276,8 +2298,16 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
  );
  const panelAksiNota = (nota: DataNota, nomorNota: number) => (
   <div className="flex flex-wrap items-center gap-1.5">
+   <button
+    type="button"
+    onClick={() => void unduhNota(nota, nomorNota)}
+    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#c5d5ec] bg-white px-2.5 !text-xs !font-black !text-[#2457a8]"
+   >
+    <Download className="h-3.5 w-3.5" /> Unduh Nota
+   </button>
    {bisaUbahNota && (
     <>
+     {bolehKoreksiNominalNota && nota.status_verifikasi !== "DIVERIFIKASI" && (
      <div className="flex items-center gap-1 rounded-lg border border-[#ecdfbf] bg-white p-1">
       <input
        type="text"
@@ -2296,6 +2326,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
        {sedangSimpanOcrManualDashboard === nota.id ? "..." : "Simpan"}
       </button>
      </div>
+     )}
      {nota.status_verifikasi !== "DIVERIFIKASI" && (
       <>
        <label
