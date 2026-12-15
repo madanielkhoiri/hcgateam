@@ -63,6 +63,10 @@ export class InventoryAreaService {
       return 'EL';
     }
 
+    if (category === ItemCategory.BANGUNAN) {
+      return 'BG';
+    }
+
     return 'FR';
   }
 
@@ -78,6 +82,7 @@ export class InventoryAreaService {
       BAJU: 3,
       ELEKTRONIK: 4,
       FURNITURE: 5,
+      BANGUNAN: 6,
     };
 
     return rows.sort((first, second) => {
@@ -142,6 +147,10 @@ export class InventoryAreaService {
   async createItem(scopeValue: string, dto: CreateItemDto) {
     const scope = this.parseScope(scopeValue);
 
+    if (scope !== InventoryScope.GENERAL && dto.category === ItemCategory.BANGUNAN) {
+      throw new BadRequestException('Kategori Bangunan hanya tersedia di Inventory Infras');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const cleanName = dto.name.trim().toUpperCase();
 
@@ -190,6 +199,10 @@ export class InventoryAreaService {
 
   async updateItem(scopeValue: string, id: number, dto: UpdateItemDto) {
     const scope = this.parseScope(scopeValue);
+
+    if (scope !== InventoryScope.GENERAL && dto.category === ItemCategory.BANGUNAN) {
+      throw new BadRequestException('Kategori Bangunan hanya tersedia di Inventory Infras');
+    }
 
     const item = await this.prisma.item.findFirst({
       where: {

@@ -301,6 +301,7 @@ enum ItemCategory {
   BAJU
   ELEKTRONIK
   FURNITURE
+  BANGUNAN
 }
 
 // ==================================================
