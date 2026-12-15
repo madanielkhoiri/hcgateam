@@ -19,7 +19,7 @@ import {
  Image as IkonGaleri,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChangeEvent, FormEvent, Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compressImage } from "@/lib/compress-image";
 import { siapkanFoto } from "@/lib/heic-upload";
 import { AntreanPersetujuanDeklarasi } from "@/components/deklarasi-ui/antrean-persetujuan";
@@ -355,7 +355,6 @@ const [fileNota, setFileNota] = useState<File | null>(null);
  const saldoTargetFoto = useRef<DataSaldo | null>(null);
  const [saldoWebcam, setSaldoWebcam] = useState<DataSaldo | null>(null);
  const [saldoDiatasDrop, setSaldoDiatasDrop] = useState<number | null>(null);
- const [notaTerbuka, setNotaTerbuka] = useState<number | null>(null);
  const bisaWebcam = useSyncExternalStore(
   () => () => {},
   () => !!navigator.mediaDevices?.getUserMedia,
@@ -2256,7 +2255,13 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
   </button>
  );
  const fotoKecilNota = (nota: DataNota, kelas: string) => (
-  <span className={`block shrink-0 overflow-hidden rounded-lg bg-[#dde5ef] ${kelas}`}>
+  <button
+   type="button"
+   onClick={() => bukaFile(nota.path_file)}
+   aria-label="Buka foto nota"
+   title="Klik foto untuk melihat nota"
+   className={`block shrink-0 overflow-hidden rounded-xl border border-[#dce5ef] bg-white ${kelas}`}
+  >
    {/* eslint-disable-next-line @next/next/no-img-element */}
    <img
     src={urlFileApi(apiUrl, nota.path_file)}
@@ -2265,19 +2270,12 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
     onError={(event) => {
      event.currentTarget.style.visibility = "hidden";
     }}
-    className="h-full w-full object-cover"
+    className="h-full w-full object-contain"
    />
-  </span>
+  </button>
  );
  const panelAksiNota = (nota: DataNota, nomorNota: number) => (
-  <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-[#f5f8fc] p-3">
-   <button
-    type="button"
-    onClick={() => bukaFile(nota.path_file)}
-    className="h-9 rounded-lg border border-[#c5d5ec] bg-white px-3 !text-xs !font-black !text-[#2457a8]"
-   >
-    Lihat foto
-   </button>
+  <div className="flex flex-wrap items-center gap-1.5">
    {bisaUbahNota && (
     <>
      <div className="flex items-center gap-1 rounded-lg border border-[#ecdfbf] bg-white p-1">
@@ -2287,13 +2285,13 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
        value={nominalOcrManualDashboard[nota.id] || ""}
        onChange={(event) => handleInputOcrManualDashboard(nota.id, event.target.value)}
        placeholder="Koreksi nominal"
-       className="h-7 w-32 rounded-md px-2 text-xs font-black text-[#1a2638] outline-none"
+       className="h-8 w-24 rounded-md px-2 text-xs font-black text-[#1a2638] outline-none"
       />
       <button
        type="button"
        onClick={() => handleSimpanOcrManualDashboard(nota, nomorNota)}
        disabled={sedangSimpanOcrManualDashboard === nota.id}
-       className="h-7 rounded-md bg-[#2457a8] px-3 !text-xs !font-black !text-white disabled:opacity-60"
+       className="h-8 rounded-md bg-[#2457a8] px-2.5 !text-xs !font-black !text-white disabled:opacity-60"
       >
        {sedangSimpanOcrManualDashboard === nota.id ? "..." : "Simpan"}
       </button>
@@ -2306,7 +2304,7 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
         }`}
         title="Ganti foto nota, nominal dibaca ulang otomatis"
        >
-        {sedangProsesNotaId === nota.id ? "Memproses..." : "Ganti foto"}
+        {sedangProsesNotaId === nota.id ? "Memproses..." : nota.status_verifikasi === "DITOLAK" ? "Upload Revisi" : "Ganti foto"}
         <input
          type="file"
          accept="image/*,.heic,.heif"
@@ -2513,38 +2511,34 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
      </div>
     ) : (
      <>
-      {/* HP: baris nota */}
-      <div className="lg:hidden">
+      {/* Kartu nota; aksi utama selalu tampak */}
+      <div className="grid gap-3 lg:hidden">
        {daftarNota.map((nota, index) => {
         const nomorNota = index + 1;
         const status = statusTampilNota(nota);
-        const terbuka = notaTerbuka === nota.id;
         return (
-         <div key={nota.id} className="border-b border-[#e1e8f1] last:border-b-0">
-          <button
-           type="button"
-           onClick={() => setNotaTerbuka(terbuka ? null : nota.id)}
-           className="flex w-full items-center gap-3 py-3 text-left"
-          >
-           {fotoKecilNota(nota, "h-[54px] w-11")}
-           <span className="min-w-0 flex-1">
-            <strong className="block truncate text-sm font-black text-[#1a2638]">
-             {formatKategori(nota.kategori_nota)}
-            </strong>
-            <span className="block truncate text-xs font-semibold text-[#6b7b92]">{keteranganNota(nota)}</span>
-           </span>
-           <span className="flex shrink-0 flex-col items-end gap-1">
-            <strong className="text-sm font-black text-[#1a2638]">{formatRupiah(nota.nominal_final || nota.nominal_ocr)}</strong>
-            <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-black ${status.kelas}`}>{status.teks}</span>
-           </span>
-          </button>
+         <article key={nota.id} className="rounded-2xl border border-[#dce5ef] bg-white p-3 shadow-[0_4px_14px_rgba(26,38,56,0.045)]">
+          <div className="flex min-w-0 items-center gap-3">
+           {fotoKecilNota(nota, "h-[68px] w-[54px]")}
+           <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+             <strong className="text-sm font-black text-[#1a2638]">Nota {nomorNota}</strong>
+             <span className={`rounded-full px-2.5 py-1 text-[10.5px] font-black ${status.kelas}`}>{status.teks}</span>
+            </div>
+            <div className="truncate text-xs font-bold text-[#43536a]">{formatKategori(nota.kategori_nota)}</div>
+            <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+             <span className="min-w-0 truncate text-xs font-medium text-[#718096]">{keteranganNota(nota)}</span>
+             <strong className="shrink-0 whitespace-nowrap text-xs font-black text-[#1a2638]">{formatRupiah(nota.nominal_final || nota.nominal_ocr)}</strong>
+            </div>
+           </div>
+          </div>
           {nota.status_verifikasi === "DITOLAK" && (
-           <p className="-mt-1 mb-3 rounded-xl bg-[#f1dcd9] px-3 py-2 text-xs font-bold text-[#7a1d16]">
+           <p className="mt-3 rounded-xl bg-[#fdf0ee] px-3 py-2 text-xs font-bold leading-5 text-[#7a1d16]">
             Alasan ditolak: {nota.alasan_koreksi || "-"}
            </p>
           )}
-          {terbuka && <div className="mb-3">{panelAksiNota(nota, nomorNota)}</div>}
-         </div>
+          <div className="mt-3 border-t border-[#e5ebf3] pt-3">{panelAksiNota(nota, nomorNota)}</div>
+         </article>
         );
        })}
       </div>
@@ -2562,14 +2556,10 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
         {daftarNota.map((nota, index) => {
          const nomorNota = index + 1;
          const status = statusTampilNota(nota);
-         const terbuka = notaTerbuka === nota.id;
          return (
-          <Fragment key={nota.id}>
-           <tr className={nota.status_verifikasi === "DITOLAK" ? "bg-[#fbf1ef]" : ""}>
+          <tr key={nota.id} className={nota.status_verifikasi === "DITOLAK" ? "bg-[#fbf1ef]" : ""}>
             <td className="border-b border-[#eef2f7] px-2 py-3">
-             <button type="button" onClick={() => bukaFile(nota.path_file)} aria-label={`Lihat foto nota ${nomorNota}`} className="mx-auto block">
-              {fotoKecilNota(nota, "h-11 w-9")}
-             </button>
+             {fotoKecilNota(nota, "mx-auto h-11 w-9")}
             </td>
             <td className="border-b border-[#eef2f7] px-2 py-3 font-black text-[#1a2638]">{formatKategori(nota.kategori_nota)}</td>
             <td className="border-b border-[#eef2f7] px-2 py-3 text-[#4b5b72]">
@@ -2582,22 +2572,10 @@ const [kategoriRevisiBatch, setKategoriRevisiBatch] = useState<
             <td className="border-b border-[#eef2f7] px-2 py-3">
              <span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${status.kelas}`}>{status.teks}</span>
             </td>
-            <td className="border-b border-[#eef2f7] px-2 py-3">
-             <button
-              type="button"
-              onClick={() => setNotaTerbuka(terbuka ? null : nota.id)}
-              className="!text-[13.5px] !font-black !text-[#2457a8] hover:underline"
-             >
-              {terbuka ? "Tutup" : status.teks === "Cek nominal" ? "Periksa" : "Ubah"}
-             </button>
+            <td className="min-w-[290px] border-b border-[#eef2f7] px-2 py-3">
+             {panelAksiNota(nota, nomorNota)}
             </td>
            </tr>
-           {terbuka && (
-            <tr>
-             <td colSpan={6} className="border-b border-[#eef2f7] px-2 py-2">{panelAksiNota(nota, nomorNota)}</td>
-            </tr>
-           )}
-          </Fragment>
          );
         })}
        </tbody>
