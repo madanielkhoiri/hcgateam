@@ -251,6 +251,7 @@ function RekomendasiSayaPage() {
                               COF
                             </button>
                           ) : null}
+                          {(item.fileCofTambahan ?? []).map((_, index) => <button key={`cof-${index}`} type="button" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`} onClick={() => unduhPendukung(item.id, `cof-${index + 2}`)}><Download size={12}/> COF {index + 2}</button>)}
                           {item.fileSuk ? (
                             <button
                               type="button"
@@ -261,6 +262,7 @@ function RekomendasiSayaPage() {
                               SUK
                             </button>
                           ) : null}
+                          {(item.fileSukTambahan ?? []).map((_, index) => <button key={`suk-${index}`} type="button" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`} onClick={() => unduhPendukung(item.id, `suk-${index + 2}`)}><Download size={12}/> SUK {index + 2}</button>)}
                         </div>
                       ) : (
                         '-'
@@ -365,6 +367,8 @@ function RekomendasiAdminPage() {
   const [suratRujukanFu, setSuratRujukanFu] = useState<string | null>(null);
   const [fileCof, setFileCof] = useState<string | null>(null);
   const [fileSuk, setFileSuk] = useState<string | null>(null);
+  const [cofTambahan, setCofTambahan] = useState<Array<{ path: string; nama: string }>>([]);
+  const [sukTambahan, setSukTambahan] = useState<Array<{ path: string; nama: string }>>([]);
   const [mengunggah, setMengunggah] = useState<string | null>(null);
 
   const [cari, setCari] = useState('');
@@ -460,6 +464,8 @@ function RekomendasiAdminPage() {
     setSuratRujukanFu(null);
     setFileCof(null);
     setFileSuk(null);
+    setCofTambahan([]);
+    setSukTambahan([]);
     setReviewTerbuka(true);
   }
 
@@ -516,6 +522,26 @@ function RekomendasiAdminPage() {
     }
   }
 
+  async function unggahSertifikat(jenis: 'cof' | 'suk', daftar: File[]) {
+    setMengunggah(jenis); setGalat(null);
+    try {
+      const hasil: Array<{ path: string; nama: string }> = [];
+      for (const asli of daftar) {
+        const file = asli.type.startsWith('image/') ? await compressImage(asli).catch(() => asli) : asli;
+        const unggahan = await mcuApi.unggah<{ path: string }>('/dokumen/rekomendasi', file);
+        hasil.push({ path: unggahan.path, nama: asli.name });
+      }
+      const edit = Boolean(rekomEdit);
+      const setTambahan = jenis === 'cof' ? setCofTambahan : setSukTambahan;
+      const nilaiUtama = jenis === 'cof' ? fileCof : fileSuk;
+      const setUtama = jenis === 'cof' ? setFileCof : setFileSuk;
+      const [utama, ...tambahan] = !edit && !nilaiUtama ? hasil : [null, ...hasil];
+      if (utama) setUtama(utama.path);
+      if (tambahan.length) setTambahan((lama) => [...lama, ...tambahan]);
+    } catch (error) { setGalat((error as Error).message); }
+    finally { setMengunggah(null); }
+  }
+
   /** Buka dialog review dalam mode koreksi (status FIT/FU tidak bisa diganti). */
   function bukaEdit(item: Rekomendasi) {
     setRekomEdit(item);
@@ -535,6 +561,8 @@ function RekomendasiAdminPage() {
     setSuratRujukanFu(null);
     setFileCof(null);
     setFileSuk(null);
+    setCofTambahan((item.fileCofTambahan ?? []).map((path) => ({ path, nama: 'tersimpan' })));
+    setSukTambahan((item.fileSukTambahan ?? []).map((path) => ({ path, nama: 'tersimpan' })));
     setReviewTerbuka(true);
   }
 
@@ -552,6 +580,7 @@ function RekomendasiAdminPage() {
         ...(item.status === 'FOLLOW_UP' && suratRujukanFu ? { suratRujukanFu } : {}),
         ...(item.status === 'FIT' && fileCof ? { fileCof } : {}),
         ...(item.status === 'FIT' && fileSuk ? { fileSuk } : {}),
+        ...(item.status === 'FIT' ? { fileCofTambahan: cofTambahan.map((b) => b.path), fileSukTambahan: sukTambahan.map((b) => b.path) } : {}),
       });
       setSukses(`Rekomendasi ${namaPasien} berhasil dikoreksi.`);
       setReviewTerbuka(false);
@@ -611,6 +640,8 @@ function RekomendasiAdminPage() {
         suratRujukanFu: status === 'FOLLOW_UP' ? (suratRujukanFu ?? undefined) : undefined,
         fileCof: status === 'FIT' ? (fileCof ?? undefined) : undefined,
         fileSuk: status === 'FIT' ? (fileSuk ?? undefined) : undefined,
+        fileCofTambahan: status === 'FIT' ? cofTambahan.map((b) => b.path) : undefined,
+        fileSukTambahan: status === 'FIT' ? sukTambahan.map((b) => b.path) : undefined,
         hasilFollowUpAsalId: hasilFuAsalId ?? undefined,
       });
 
@@ -1039,6 +1070,7 @@ function RekomendasiAdminPage() {
                             COF
                           </button>
                         ) : null}
+                        {(item.fileCofTambahan ?? []).map((_, index) => <button key={`cof-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => unduhPendukung(item, `cof-${index + 2}`)}><FileText size={12}/> COF {index + 2}</button>)}
                         {item.fileSuk ? (
                           <button
                             type="button"
@@ -1050,6 +1082,7 @@ function RekomendasiAdminPage() {
                             SUK
                           </button>
                         ) : null}
+                        {(item.fileSukTambahan ?? []).map((_, index) => <button key={`suk-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => unduhPendukung(item, `suk-${index + 2}`)}><FileText size={12}/> SUK {index + 2}</button>)}
                         {!item.suratRujukanFu && !item.filePdfRekomendasi && !(item.filePdfTambahan ?? []).length && !item.fileCof && !item.fileSuk ? (
                           <span className={styles.redup}>–</span>
                         ) : null}
@@ -1251,22 +1284,37 @@ function RekomendasiAdminPage() {
             {status === 'FIT'
               ? (['cof', 'suk'] as const).map((jenis) => {
                   const terisi = jenis === 'cof' ? fileCof : fileSuk;
+                  const berkasTambahan = jenis === 'cof' ? cofTambahan : sukTambahan;
                   const sudahAda = rekomEdit ? (jenis === 'cof' ? rekomEdit.fileCof : rekomEdit.fileSuk) : null;
                   const judul = jenis === 'cof' ? 'COF - Certificate of Fitness' : 'SUK - Surat Keterangan';
                   return (
                     <Field
                       key={jenis}
-                      label={
-                        rekomEdit && sudahAda
-                          ? `${judul} (sudah ada; pilih file untuk mengganti)`
-                          : `${judul} (opsional)`
-                      }
+                      label={`${judul} (opsional, jumlah bebas)`}
                     >
                       <PilihBerkas
-                        onPilih={([file]) => void unggahDokumen(jenis, file)}
-                        status={mengunggah === jenis ? 'mengunggah' : terisi ? 'terupload' : null}
-                        sudahAda={sudahAda ? 'Sudah ada - pilih file untuk mengganti' : null}
+                        multiple
+                        accept="image/*,.heic,.heif,.avif,.gif,.bmp,.tif,.tiff,.pdf"
+                        onPilih={(files) => void unggahSertifikat(jenis, files)}
+                        status={mengunggah === jenis ? 'mengunggah' : terisi || berkasTambahan.length ? 'terupload' : null}
+                        sudahAda={sudahAda ? 'Berkas lama tersimpan; pilih lagi untuk menambah' : null}
+                        petunjuk="Pilih beberapa berkas sekaligus atau tambah lagi; PDF dan foto didukung."
                       />
+                      <label className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, cursor: 'pointer' }}>
+                        Ambil foto dengan kamera
+                        <input
+                          hidden
+                          type="file"
+                          accept="image/*,.heic,.heif,.avif,.gif,.bmp,.tif,.tiff"
+                          capture="environment"
+                          onChange={(event) => {
+                            const files = Array.from(event.currentTarget.files ?? []);
+                            if (files.length) void unggahSertifikat(jenis, files);
+                            event.currentTarget.value = '';
+                          }}
+                        />
+                      </label>
+                      {berkasTambahan.length ? <div className={styles.berkasDaftar}>{berkasTambahan.map((b, i) => <div className={styles.berkasItem} key={b.path}><FileText size={14}/><span><b>{judul} {i + 2}</b> · {b.nama}</span><button type="button" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`} onClick={() => (jenis === 'cof' ? setCofTambahan : setSukTambahan)((lama) => lama.filter((lain) => lain.path !== b.path))}><Trash2 size={12}/></button></div>)}</div> : null}
                     </Field>
                   );
                 })

@@ -35,6 +35,9 @@ export const LABEL_PERAN: Partial<Record<UserRole, string>> = {
   KLINIK: 'Klinik Provider',
 };
 
+export const MCU_HAK_JADWALKAN_INDUKSI = 'MCU_INDUKSI_JADWALKAN';
+export const MCU_HAK_UNGGAH_BERKAS_INDUKSI = 'MCU_INDUKSI_UNGGAH_BERKAS';
+
 @Injectable()
 export class McuAksesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -72,6 +75,19 @@ export class McuAksesService {
   punyaPeran(aktor: AktorMcu, ...peran: UserRole[]): boolean {
     const dimiliki = this.peranAktor(aktor);
     return peran.some((item) => dimiliki.includes(item));
+  }
+
+  punyaHakInduksi(aktor: AktorMcu, hak: string): boolean {
+    return Boolean(aktor.accessKeys?.includes(hak));
+  }
+
+  wajibJadwalkanInduksi(aktor: AktorMcu): void {
+    if (
+      !this.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) &&
+      !this.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI)
+    ) {
+      throw new ForbiddenException('Akun ini belum diberi hak untuk menjadwalkan induksi ulang');
+    }
   }
 
   /** Lempar 403 bila role akun bukan salah satu role yang diminta. */
@@ -155,7 +171,10 @@ export class McuAksesService {
       where: { id: aktor.id },
       select: { departemen: true },
     });
-    const nama = akun?.departemen?.trim();
+    const namaAsli = akun?.departemen?.trim();
+    // OPD adalah sebutan unit operasi; pada master data MCU unit ini bernama PRODUKSI.
+    const kodeDept = namaAsli?.toLocaleUpperCase('id-ID');
+    const nama = kodeDept === 'OPD' || kodeDept === 'PRO' ? 'PRODUKSI' : namaAsli;
 
     if (!nama) {
       return [];

@@ -7,23 +7,42 @@
 // ==================================================
 
 import {
+  BadRequestException,
+  ForbiddenException,
   Controller,
   Get,
+  NotFoundException,
   Param,
   Post,
+  Put,
+  Body,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
+import { IsBoolean, IsOptional } from 'class-validator';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
-import { LABEL_PERAN, McuAksesService } from './mcu-akses.service';
+import {
+  LABEL_PERAN,
+  McuAksesService,
+  MCU_HAK_JADWALKAN_INDUKSI,
+  MCU_HAK_UNGGAH_BERKAS_INDUKSI,
+} from './mcu-akses.service';
 import { Aktor } from './mcu-aktor';
 import type { AktorMcu } from './mcu-aktor';
 import { McuFileService } from './mcu-file.service';
+import { PrismaService } from '../../prisma/prisma.service';
+
+class AturHakPetugasInduksiDto {
+  @IsOptional() @IsBoolean() bisaJadwalkan?: boolean;
+  @IsOptional() @IsBoolean() bisaUnggahBerkas?: boolean;
+}
 
 @Controller('mcu')
 @UseGuards(JwtAuthGuard)
@@ -32,6 +51,7 @@ export class McuPeranController {
   constructor(
     private readonly akses: McuAksesService,
     private readonly berkas: McuFileService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /** Role MCU akun yang sedang login - dipakai UI untuk gating tombol. */
@@ -51,7 +71,63 @@ export class McuPeranController {
       karyawan,
       klinik,
       departemen,
+      hakInduksi: {
+        bisaJadwalkan: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) || this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI),
+        bisaUnggahBerkas: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) || this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI),
+      },
     };
+  }
+
+  /** Daftar akun PRODUKSI/PLANT untuk dipilih Admin HC sebagai PIC MCU. */
+  @Get('petugas-induksi')
+  async daftarPetugasInduksi(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.prisma.user.findMany({
+      where: {
+        isActive: true,
+        OR: [
+          { departemen: { contains: 'PRODUKSI', mode: 'insensitive' } },
+          { departemen: { equals: 'PRO', mode: 'insensitive' } },
+          { departemen: { contains: 'OPD', mode: 'insensitive' } },
+          { departemen: { contains: 'PLANT', mode: 'insensitive' } },
+          { departemen: { equals: 'PLT', mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true },
+      orderBy: [{ departemen: 'asc' }, { name: 'asc' }],
+    }).then((rows) => rows.map((user) => ({
+      id: user.id, name: user.name, nrp: user.nrp, departemen: user.departemen, jabatan: user.jabatan, role: user.role,
+      hakInduksi: {
+        bisaJadwalkan: user.accessKeys.includes(MCU_HAK_JADWALKAN_INDUKSI),
+        bisaUnggahBerkas: user.accessKeys.includes(MCU_HAK_UNGGAH_BERKAS_INDUKSI),
+      },
+    })));
+  }
+
+  /** Admin HC menunjuk akun secara eksplisit; jadwal hanya boleh diberikan ke PRODUKSI. */
+  @Put('petugas-induksi/:id')
+  async aturPetugasInduksi(
+    @Aktor() aktor: AktorMcu,
+    @Param('id') id: string,
+    @Body() dto: AturHakPetugasInduksiDto,
+  ) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    const userId = Number(id);
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new BadRequestException('ID akun tidak valid');
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, departemen: true, accessKeys: true } });
+    if (!user) throw new NotFoundException('Akun tidak ditemukan');
+    const dept = user.departemen?.toLocaleUpperCase('id-ID') ?? '';
+    const produksi = dept.includes('PRODUKSI') || dept.includes('OPD') || dept === 'PRO';
+    const plant = dept.includes('PLANT') || dept === 'PLT';
+    if (!produksi && !plant) throw new BadRequestException('Hak petugas MCU hanya dapat diberikan ke akun departemen PRODUKSI/OPD atau PLANT');
+    if (dto.bisaJadwalkan && !produksi) throw new BadRequestException('Hak menjadwalkan induksi hanya dapat diberikan ke akun PRODUKSI/OPD');
+
+    const keys = user.accessKeys.filter((key) => key !== MCU_HAK_JADWALKAN_INDUKSI && key !== MCU_HAK_UNGGAH_BERKAS_INDUKSI);
+    if (dto.bisaJadwalkan) keys.push(MCU_HAK_JADWALKAN_INDUKSI);
+    if (dto.bisaUnggahBerkas) keys.push(MCU_HAK_UNGGAH_BERKAS_INDUKSI);
+    if ((dto.bisaJadwalkan || dto.bisaUnggahBerkas) && !keys.includes('HC_MCU')) keys.push('HC_MCU');
+    await this.prisma.user.update({ where: { id: user.id }, data: { accessKeys: keys } });
+    return { id: user.id, hakInduksi: { bisaJadwalkan: Boolean(dto.bisaJadwalkan), bisaUnggahBerkas: Boolean(dto.bisaUnggahBerkas) } };
   }
 
   /**
@@ -65,17 +141,55 @@ export class McuPeranController {
     @Param('kategori') kategoriValue: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    this.akses.wajibPeran(
-      aktor,
-      UserRole.HC,
-      UserRole.DOKTER,
-      UserRole.KLINIK,
-      UserRole.ADMIN_DEPT,
-    );
-
     const kategori = this.berkas.parseKategori(kategoriValue);
+    if (kategori === 'induksi-ulang') {
+      if (
+        !this.akses.punyaPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT) &&
+        !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)
+      ) throw new ForbiddenException('Akun ini belum diberi hak untuk mengunggah berkas induksi');
+    } else {
+      this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.KLINIK, UserRole.ADMIN_DEPT);
+    }
     const path = this.berkas.simpan(file, kategori);
 
     return { path, namaFileAsli: file.originalname ?? null };
+  }
+
+  @Get('dokumen-saya/sim')
+  async daftarSim(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    if (!karyawan) throw new NotFoundException('Akun belum tertaut ke data karyawan');
+    return this.prisma.mcuDokumenKaryawan.findMany({
+      where: { karyawanId: karyawan.id, jenis: 'SIM' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, namaFileAsli: true, createdAt: true },
+    });
+  }
+
+  @Post('dokumen-saya/sim')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async unggahSim(@Aktor() aktor: AktorMcu, @UploadedFile() file: Express.Multer.File) {
+    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    if (!karyawan) throw new NotFoundException('Akun belum tertaut ke data karyawan');
+    const path = this.berkas.simpan(file, 'sim');
+    return this.prisma.mcuDokumenKaryawan.create({
+      data: { karyawanId: karyawan.id, jenis: 'SIM', path, namaFileAsli: file.originalname ?? null, diunggahOlehId: aktor.id },
+      select: { id: true, namaFileAsli: true, createdAt: true },
+    });
+  }
+
+  @Get('dokumen-saya/sim/:id/berkas')
+  async bukaSim(@Aktor() aktor: AktorMcu, @Param('id') idValue: string, @Res() response: Response) {
+    this.akses.wajibPeran(aktor, UserRole.KARYAWAN, UserRole.HC, UserRole.SHE);
+    const id = Number(idValue);
+    const file = await this.prisma.mcuDokumenKaryawan.findUnique({ where: { id } });
+    if (!file) throw new NotFoundException('Dokumen SIM tidak ditemukan');
+    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE)) {
+      const karyawan = await this.akses.karyawanDariAkun(aktor);
+      if (karyawan?.id !== file.karyawanId) throw new NotFoundException('Dokumen SIM tidak ditemukan');
+    }
+    return response.sendFile(this.berkas.resolveAbsolut(file.path));
   }
 }

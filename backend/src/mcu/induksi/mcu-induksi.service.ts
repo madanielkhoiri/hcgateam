@@ -11,11 +11,12 @@
 
 import {
   BadRequestException,
+  ForbiddenException,
   Optional,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
   Prisma,
@@ -27,11 +28,11 @@ import {
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { McuAksesService } from '../common/mcu-akses.service';
+import { McuAksesService, MCU_HAK_JADWALKAN_INDUKSI, MCU_HAK_UNGGAH_BERKAS_INDUKSI } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuFileService } from '../common/mcu-file.service';
 import { McuLogAksesService } from '../common/mcu-log-akses.service';
-import { formatTanggalIndonesia, hariIni, tanggalSaja } from '../mcu-date.util';
+import { formatTanggalIndonesia, hariIni, tambahHari, tanggalSaja } from '../mcu-date.util';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuNotifikasiService, TargetNotifikasi } from '../notifikasi/mcu-notifikasi.service';
 
@@ -52,6 +53,9 @@ export class DaftarInduksiDto {
   @IsOptional()
   @IsString()
   fileLampiran?: string;
+
+  @IsOptional() @IsArray() @IsString({ each: true })
+  fileLampiranTambahan?: string[];
 }
 
 /** Induksi ulang tambahan tanpa MCU baru (Admin HC). */
@@ -75,6 +79,9 @@ export class DaftarInduksiTambahanDto {
   @IsOptional()
   @IsString()
   fileLampiran?: string;
+
+  @IsOptional() @IsArray() @IsString({ each: true })
+  fileLampiranTambahan?: string[];
 }
 
 /** Ajukan ulang / ubah tanggal pengajuan (Admin Dept / HC). */
@@ -89,6 +96,9 @@ export class AjukanUlangInduksiDto {
   @IsOptional()
   @IsString()
   fileLampiran?: string;
+
+  @IsOptional() @IsArray() @IsString({ each: true })
+  fileLampiranTambahan?: string[];
 }
 
 export class TolakInduksiDto {
@@ -103,9 +113,17 @@ export class UnggahBuktiInduksiDto {
   @IsNotEmpty({ message: 'Bukti pelaksanaan induksi wajib diupload' })
   fileBukti: string;
 
+  @IsOptional() @IsArray() @IsString({ each: true })
+  fileBuktiTambahan?: string[];
+
   @IsOptional()
   @IsString()
   catatan?: string;
+}
+
+export class TambahBerkasInduksiDto {
+  @IsArray() @IsString({ each: true })
+  paths: string[];
 }
 
 export class SelesaikanInduksiDto {
@@ -120,6 +138,7 @@ const INDUKSI_INCLUDE = {
       id: true,
       nik: true,
       nama: true,
+      jabatan: true,
       email: true,
       akunId: true,
       statusKerja: true,
@@ -142,6 +161,10 @@ const INDUKSI_INCLUDE = {
       status: true,
       tanggalSubmit: true,
       siklusKe: true,
+      fileCof: true,
+      fileSuk: true,
+      fileCofTambahan: true,
+      fileSukTambahan: true,
       hasilMcu: {
         select: { jadwalMcu: { select: { id: true, tanggalMcu: true } } },
       },
@@ -182,8 +205,12 @@ export class McuInduksiService {
    * departemennya, akun lain (Karyawan) hanya miliknya sendiri.
    */
   private async lingkupLihat(aktor: AktorMcu) {
-    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
-    const petugas = this.akses.punyaPeran(
+    const petugasTerpilih = this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI) ||
+      this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI);
+    const departemenId = petugasTerpilih
+      ? this.akses.saringDepartemen((await this.akses.departemenDariAkun(aktor)).map((d) => d.id))
+      : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+    const petugas = petugasTerpilih || this.akses.punyaPeran(
       aktor,
       UserRole.HC,
       UserRole.SHE,
@@ -241,14 +268,19 @@ export class McuInduksiService {
 
   /** Rekomendasi FIT yang belum didaftarkan induksi ulangnya. */
   async menungguPendaftaran(aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
-    const departemenId = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+    const petugasTerpilih = this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI);
+    if (!petugasTerpilih) {
+      this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+    }
+    const lingkup = petugasTerpilih
+      ? this.akses.saringDepartemen((await this.akses.departemenDariAkun(aktor)).map((item) => item.id))
+      : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
 
     return this.prisma.rekomendasiMcu.findMany({
       where: {
         status: StatusRekomendasi.FIT,
         induksiUlang: null,
-        ...(departemenId !== undefined ? { hasilMcu: { jadwalMcu: { departemenId } } } : {}),
+        ...(lingkup !== undefined ? { hasilMcu: { jadwalMcu: { departemenId: lingkup } } } : {}),
       },
       include: {
         hasilMcu: {
@@ -266,6 +298,79 @@ export class McuInduksiService {
       },
       orderBy: { tanggalSubmit: 'desc' },
     });
+  }
+
+  async tambahLampiran(id: number, paths: string[], aktor: AktorMcu) {
+    if (!this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)) {
+      this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
+    }
+    const induksi = await this.detail(id);
+    await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+    if (!paths.length || paths.some((path) => !path.startsWith('mcu/induksi-ulang/'))) {
+      throw new BadRequestException('Pilih minimal satu berkas induksi yang valid');
+    }
+    return this.prisma.induksiUlang.update({
+      where: { id },
+      data: { fileLampiranTambahan: { push: paths } },
+      include: INDUKSI_INCLUDE,
+    });
+  }
+
+  /** H-9 sebelum MCU expired: ingatkan PIC Admin Dept untuk mengajukan induksi. */
+  async ingatkanPengajuanInduksiH9() {
+    const target = tambahHari(hariIni(), 9);
+    const rekomendasi = await this.prisma.rekomendasiMcu.findMany({
+      where: {
+        status: StatusRekomendasi.FIT,
+        induksiUlang: null,
+        hasilMcu: { jadwalMcu: { karyawan: { tanggalMcuExpired: target } } },
+      },
+      include: { hasilMcu: { select: { jadwalMcu: { select: {
+        karyawan: { select: { id: true, nama: true, nik: true, tanggalMcuExpired: true } },
+        departemen: { select: { namaDepartemen: true } },
+      } } } },
+    });
+    let terkirim = 0;
+    for (const item of rekomendasi) {
+      const hariIniMulai = new Date();
+      hariIniMulai.setHours(0, 0, 0, 0);
+      const sudah = await this.prisma.logNotifikasiMcu.findFirst({
+        where: { refTabel: 'rekomendasi_mcu', refId: item.id, tipe: TipeNotifikasiMcu.INDUKSI_ULANG, createdAt: { gte: hariIniMulai } },
+        select: { id: true },
+      });
+      if (sudah) continue;
+      const { karyawan, departemen } = item.hasilMcu.jadwalMcu;
+      const pesan = `MCU ${karyawan.nama} (NIK ${karyawan.nik}) akan expired dalam 9 hari. Mohon segera ajukan induksi ulang.`;
+      const targetsAdmin = await this.notifikasi.penerimaAdminDept(departemen.namaDepartemen);
+      const targetsPic = await this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          accessKeys: { has: MCU_HAK_JADWALKAN_INDUKSI },
+          OR: [
+            { departemen: { equals: departemen.namaDepartemen, mode: 'insensitive' } },
+            ...(departemen.namaDepartemen.toLocaleUpperCase('id-ID') === 'PRODUKSI'
+              ? [
+                  { departemen: { equals: 'PRO', mode: 'insensitive' as const } },
+                  { departemen: { equals: 'OPD', mode: 'insensitive' as const } },
+                ]
+              : []),
+          ],
+        },
+        select: { id: true, email: true },
+      });
+      const targets = [
+        ...targetsAdmin,
+        ...targetsPic.map((targetPic) => ({ penerimaId: targetPic.id, penerimaEmail: targetPic.email })),
+      ].filter((target, index, all) => all.findIndex((item) => item.penerimaId === target.penerimaId) === index);
+      await this.notifikasi.kirimBanyak(targets.flatMap((targetAdmin) => this.notifikasi.duaKanal({
+        tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
+        refTabel: 'rekomendasi_mcu', refId: item.id,
+        judul: `Pengingat induksi H-9: ${karyawan.nama}`, pesan,
+        waKeAkun: true, ...targetAdmin,
+      })));
+      terkirim += targets.length;
+    }
+    return { rekomendasi: rekomendasi.length, terkirim };
   }
 
   // ==================================================
@@ -323,7 +428,27 @@ export class McuInduksiService {
     if (tanggal.getTime() < hariIni().getTime()) {
       throw new BadRequestException('Tanggal pelaksanaan induksi ulang tidak boleh sebelum hari ini');
     }
+    const selisihHari = Math.round((tanggal.getTime() - hariIni().getTime()) / 86_400_000);
+    if (selisihHari < 7) {
+      throw new BadRequestException('Jadwal induksi ulang harus didaftarkan minimal H-7');
+    }
+    if (![0, 2, 4].includes(tanggal.getUTCDay())) {
+      throw new BadRequestException('Induksi ulang hanya dapat dijadwalkan hari Selasa, Kamis, atau Minggu');
+    }
     return tanggal;
+  }
+
+  private wajibJadwalkan(aktor: AktorMcu) {
+    this.akses.wajibJadwalkanInduksi(aktor);
+  }
+
+  private wajibUnggah(aktor: AktorMcu) {
+    if (
+      !this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) &&
+      !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)
+    ) {
+      throw new ForbiddenException('Akun ini belum diberi hak untuk mengunggah berkas induksi');
+    }
   }
 
   /** SHE/HC pemutus: SHE tidak boleh memutus induksinya sendiri. */
@@ -344,7 +469,7 @@ export class McuInduksiService {
     dto: DaftarInduksiDto,
     aktor: AktorMcu,
   ) {
-    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+    this.wajibJadwalkan(aktor);
 
     const rekomendasi = await this.prisma.rekomendasiMcu.findUnique({
       where: { id: rekomendasiId },
@@ -389,6 +514,7 @@ export class McuInduksiService {
         tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
         fileLampiran: dto.fileLampiran || null,
+        fileLampiranTambahan: dto.fileLampiranTambahan ?? [],
       },
       include: INDUKSI_INCLUDE,
     });
@@ -450,6 +576,7 @@ export class McuInduksiService {
         tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
         fileLampiran: dto.fileLampiran || null,
+        fileLampiranTambahan: dto.fileLampiranTambahan ?? [],
       },
       include: INDUKSI_INCLUDE,
     });
@@ -470,7 +597,7 @@ export class McuInduksiService {
    * mengubah tanggal yang sudah disetujui). Status kembali DIAJUKAN.
    */
   async ajukanUlang(id: number, dto: AjukanUlangInduksiDto, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+    this.wajibJadwalkan(aktor);
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
 
@@ -493,6 +620,7 @@ export class McuInduksiService {
         alasanTolak: null,
         jadwalDisetujuiAt: null,
         ...(lampiranBaru ? { fileLampiran: lampiranBaru } : {}),
+        ...(dto.fileLampiranTambahan?.length ? { fileLampiranTambahan: { push: dto.fileLampiranTambahan } } : {}),
         ...(dto.catatan !== undefined ? { catatan: dto.catatan?.trim() || null } : {}),
       },
       include: INDUKSI_INCLUDE,
@@ -598,7 +726,7 @@ export class McuInduksiService {
 
   /** Admin Dept/HC upload bukti pelaksanaan -> menunggu verifikasi SHE. */
   async unggahBukti(id: number, dto: UnggahBuktiInduksiDto, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+    this.wajibUnggah(aktor);
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
 
@@ -620,17 +748,13 @@ export class McuInduksiService {
       where: { id },
       data: {
         status: StatusInduksiUlang.MENUNGGU_VERIFIKASI,
-        fileBukti: dto.fileBukti,
+        ...(induksi.fileBukti ? { fileBuktiTambahan: { push: [dto.fileBukti, ...(dto.fileBuktiTambahan ?? [])] } } : { fileBukti: dto.fileBukti, fileBuktiTambahan: dto.fileBuktiTambahan ?? [] }),
         buktiDiunggahAt: new Date(),
         alasanTolak: null,
         ...(dto.catatan !== undefined ? { catatan: dto.catatan?.trim() || null } : {}),
       },
       include: INDUKSI_INCLUDE,
     });
-
-    if (induksi.fileBukti && induksi.fileBukti !== dto.fileBukti) {
-      this.berkas?.hapus(induksi.fileBukti);
-    }
 
     await this.kabariShe(
       diperbarui,
@@ -692,19 +816,27 @@ export class McuInduksiService {
     }
 
     await this.prisma.induksiUlang.delete({ where: { id } });
-    this.berkas?.hapus(induksi.fileLampiran);
-    this.berkas?.hapus(induksi.fileBukti);
+    this.berkas?.hapusBanyak([induksi.fileLampiran, induksi.fileBukti, ...induksi.fileLampiranTambahan, ...induksi.fileBuktiTambahan]);
     return { message: 'Pendaftaran induksi ulang berhasil dihapus' };
   }
 
   /** Buka lampiran pengajuan / bukti pelaksanaan (petugas sesuai lingkup). */
   async pathBerkas(id: number, jenis: string, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
-    if (jenis !== 'lampiran' && jenis !== 'bukti') {
+    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT) &&
+      !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI) &&
+      !this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI)) {
+      this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+    }
+    const tambahan = /^(lampiran|bukti)-(\d+)$/.exec(jenis);
+    if (jenis !== 'lampiran' && jenis !== 'bukti' && !tambahan) {
       throw new NotFoundException('Jenis berkas tidak dikenal');
     }
     const induksi = await this.detailUntuk(id, aktor);
-    const path = jenis === 'lampiran' ? induksi.fileLampiran : induksi.fileBukti;
+    const path = tambahan
+      ? (tambahan[1] === 'lampiran'
+          ? [induksi.fileLampiran, ...induksi.fileLampiranTambahan]
+          : [induksi.fileBukti, ...induksi.fileBuktiTambahan])[Number(tambahan[2]) - 1]
+      : jenis === 'lampiran' ? induksi.fileLampiran : induksi.fileBukti;
     if (!path || !this.berkas) {
       throw new NotFoundException(
         jenis === 'lampiran' ? 'Pengajuan ini tidak memiliki lampiran' : 'Bukti pelaksanaan belum diupload',
@@ -713,7 +845,7 @@ export class McuInduksiService {
 
     await this.logAkses?.catat(
       aktor,
-      jenis === 'lampiran' ? 'INDUKSI_LAMPIRAN' : 'INDUKSI_BUKTI',
+      jenis.startsWith('lampiran') ? 'INDUKSI_LAMPIRAN' : 'INDUKSI_BUKTI',
       id,
       induksi.karyawan,
     );

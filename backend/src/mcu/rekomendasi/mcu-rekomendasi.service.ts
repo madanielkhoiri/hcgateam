@@ -86,6 +86,9 @@ export class SubmitRekomendasiDto {
   @IsString()
   fileSuk?: string;
 
+  @IsOptional() @IsArray() @IsString({ each: true }) fileCofTambahan?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) fileSukTambahan?: string[];
+
   /** Dipakai saat review ulang hasil FU. */
   @IsOptional()
   @IsInt()
@@ -124,6 +127,9 @@ export class UbahRekomendasiDto {
   @IsOptional()
   @IsString()
   fileSuk?: string;
+
+  @IsOptional() @IsArray() @IsString({ each: true }) fileCofTambahan?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) fileSukTambahan?: string[];
 
   /** Koreksi rentang pelaksanaan FU (hanya rekomendasi Follow Up). */
   @IsOptional()
@@ -436,6 +442,8 @@ export class McuRekomendasiService {
           // COF & SUK hanya untuk FIT (opsional).
           fileCof: dto.status === StatusRekomendasi.FIT ? (dto.fileCof ?? null) : null,
           fileSuk: dto.status === StatusRekomendasi.FIT ? (dto.fileSuk ?? null) : null,
+          fileCofTambahan: dto.status === StatusRekomendasi.FIT ? (dto.fileCofTambahan ?? []) : [],
+          fileSukTambahan: dto.status === StatusRekomendasi.FIT ? (dto.fileSukTambahan ?? []) : [],
           nomorSuratRujukan:
             dto.status === StatusRekomendasi.FOLLOW_UP
               ? this.nomorSuratRujukan(hasil.jadwalMcu.karyawan.nik, siklusKe)
@@ -630,6 +638,8 @@ export class McuRekomendasiService {
         ...(fu && dto.suratRujukanFu ? { suratRujukanFu: dto.suratRujukanFu } : {}),
         ...(fit && dto.fileCof ? { fileCof: dto.fileCof } : {}),
         ...(fit && dto.fileSuk ? { fileSuk: dto.fileSuk } : {}),
+        ...(fit && dto.fileCofTambahan !== undefined ? { fileCofTambahan: dto.fileCofTambahan } : {}),
+        ...(fit && dto.fileSukTambahan !== undefined ? { fileSukTambahan: dto.fileSukTambahan } : {}),
       },
       include: REKOMENDASI_INCLUDE,
     });
@@ -653,6 +663,8 @@ export class McuRekomendasiService {
     if (fit && dto.fileSuk && dto.fileSuk !== rekomendasi.fileSuk) {
       this.berkas.hapus(rekomendasi.fileSuk);
     }
+    if (fit && dto.fileCofTambahan !== undefined) for (const lama of rekomendasi.fileCofTambahan) if (!dto.fileCofTambahan.includes(lama)) this.berkas.hapus(lama);
+    if (fit && dto.fileSukTambahan !== undefined) for (const lama of rekomendasi.fileSukTambahan) if (!dto.fileSukTambahan.includes(lama)) this.berkas.hapus(lama);
     return this.saringPenyakit(diperbarui, aktor);
   }
 
@@ -709,6 +721,7 @@ export class McuRekomendasiService {
     this.berkas.hapus(rekomendasi.suratRujukanFu);
     this.berkas.hapus(rekomendasi.fileCof);
     this.berkas.hapus(rekomendasi.fileSuk);
+    this.berkas.hapusBanyak([...rekomendasi.fileCofTambahan, ...rekomendasi.fileSukTambahan]);
     return { message: 'Rekomendasi berhasil dihapus. Hasil kembali ke antrean review Dokter.' };
   }
 
@@ -788,6 +801,8 @@ export class McuRekomendasiService {
         suratRujukanFu: true,
         fileCof: true,
         fileSuk: true,
+        fileCofTambahan: true,
+        fileSukTambahan: true,
         nomorSuratRujukan: true,
         followUp: {
           select: {
@@ -851,21 +866,23 @@ export class McuRekomendasiService {
       suk: { kolom: 'fileSuk', log: 'SUK', label: 'SUK' },
     } as const;
     // PDF tambahan: rekomendasi-2, rekomendasi-3, ... (urutan setelah PDF utama).
-    const tambahan = /^rekomendasi-(\d+)$/.exec(jenis);
-    const pilihan = tambahan ? PETA.rekomendasi : PETA[jenis as keyof typeof PETA];
+    const tambahan = /^(rekomendasi|cof|suk)-(\d+)$/.exec(jenis);
+    const pilihan = tambahan ? PETA[tambahan[1] as keyof typeof PETA] : PETA[jenis as keyof typeof PETA];
     if (!pilihan) {
       throw new NotFoundException('Jenis berkas tidak dikenal');
     }
 
     const rekomendasi = await this.detail(id);
     const path = tambahan
-      ? (rekomendasi.filePdfTambahan ?? [])[Number(tambahan[1]) - 2]
+      ? tambahan[1] === 'rekomendasi'
+        ? (rekomendasi.filePdfTambahan ?? [])[Number(tambahan[2]) - 2]
+        : (tambahan[1] === 'cof' ? rekomendasi.fileCofTambahan : rekomendasi.fileSukTambahan)[Number(tambahan[2]) - 2]
       : rekomendasi[pilihan.kolom];
     if (!path) {
       throw new NotFoundException(`Rekomendasi ini tidak memiliki ${pilihan.label}`);
     }
 
-    const petugas = this.akses.punyaPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.ADMIN_DEPT);
+    const petugas = this.akses.punyaPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.SHE, UserRole.ADMIN_DEPT);
     if (petugas) {
       const lingkup = await this.akses.departemenLingkup(aktor);
       if (this.akses.diLuarLingkup(lingkup, rekomendasi.hasilMcu.jadwalMcu.departemenId)) {

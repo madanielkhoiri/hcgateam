@@ -213,6 +213,8 @@ export type Rekomendasi = {
   /** Opsional untuk FIT: Certificate of Fitness & Surat Keterangan. */
   fileCof?: string | null;
   fileSuk?: string | null;
+  fileCofTambahan?: string[];
+  fileSukTambahan?: string[];
   nomorSuratRujukan: string | null;
   siklusKe: number;
   tanggalSubmit: string;
@@ -328,7 +330,10 @@ export type InduksiUlang = {
   status: StatusInduksiUlang;
   catatan: string | null;
   fileLampiran?: string | null;
+  fileLampiranTambahan?: string[];
   fileBukti?: string | null;
+  fileBuktiTambahan?: string[];
+  rekomendasiPemic?: { id: number; tanggalSubmit: string; siklusKe: number; fileCof?: string | null; fileSuk?: string | null; fileCofTambahan?: string[]; fileSukTambahan?: string[] } | null;
   buktiDiunggahAt?: string | null;
   alasanTolak?: string | null;
   jadwalDisetujuiAt?: string | null;
@@ -336,6 +341,7 @@ export type InduksiUlang = {
     id: number;
     nik: string;
     nama: string;
+    jabatan?: string | null;
     statusKerja: StatusKerja;
     tanggalMcuExpired?: string | null;
     tanggalMcuBerikutnya?: string | null;
@@ -396,6 +402,12 @@ export type PeranSaya = {
   karyawan: Karyawan | null;
   klinik: Klinik | null;
   departemen: Array<{ id: number; namaDepartemen: string }>;
+  hakInduksi?: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean };
+};
+
+export type AkunPetugasInduksi = {
+  id: number; name: string; nrp: string | null; departemen: string | null; jabatan: string | null;
+  role: string; hakInduksi: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean };
 };
 
 export type LogNotifikasi = {
@@ -484,6 +496,9 @@ export const mcuApi = {
 
   ubah: <T>(path: string, body: unknown) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  put: <T>(path: string, body: unknown) =>
+    request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
 
   hapus: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 

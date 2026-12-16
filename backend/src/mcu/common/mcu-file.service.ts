@@ -19,7 +19,8 @@ export type KategoriFileMcu =
   | 'rekomendasi'
   | 'surat-rujukan'
   | 'surat-pengantar'
-  | 'induksi-ulang';
+  | 'induksi-ulang'
+  | 'sim';
 
 const SEMUA_KATEGORI: KategoriFileMcu[] = [
   'hasil-mcu',
@@ -28,9 +29,13 @@ const SEMUA_KATEGORI: KategoriFileMcu[] = [
   'surat-rujukan',
   'surat-pengantar',
   'induksi-ulang',
+  'sim',
 ];
 
-const EKSTENSI_DIIZINKAN = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+const EKSTENSI_DIIZINKAN = [
+  '.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.avif',
+  '.gif', '.bmp', '.tif', '.tiff',
+];
 const UKURAN_MAKS_BYTE = 15 * 1024 * 1024;
 
 @Injectable()
@@ -66,10 +71,18 @@ export class McuFileService {
 
     const ekstensi = extname(file.originalname || '').toLowerCase();
 
-    if (!EKSTENSI_DIIZINKAN.includes(ekstensi)) {
+    const mimeGambar = Boolean(file.mimetype?.startsWith('image/'));
+    const gambarHeif = ['.heic', '.heif', '.avif'].includes(ekstensi);
+    if (!EKSTENSI_DIIZINKAN.includes(ekstensi) || (!['induksi-ulang', 'sim', 'rekomendasi'].includes(kategori) && !['.pdf', '.jpg', '.jpeg', '.png', '.webp'].includes(ekstensi))) {
       throw new BadRequestException(
-        'Format file harus PDF, JPG, PNG, atau WEBP',
+        'Format file harus PDF atau gambar yang didukung (JPG, PNG, WEBP, HEIC, HEIF, AVIF, GIF, BMP, TIFF)',
       );
+    }
+    if (kategori === 'sim' && (ekstensi === '.pdf' || (!mimeGambar && !gambarHeif))) {
+      throw new BadRequestException('SIM harus berupa file foto, bukan PDF');
+    }
+    if (['induksi-ulang', 'rekomendasi'].includes(kategori) && ekstensi !== '.pdf' && !mimeGambar && !gambarHeif) {
+      throw new BadRequestException('Berkas induksi harus PDF atau file gambar');
     }
 
     const namaFile = `${Date.now()}-${randomUUID()}${ekstensi}`;

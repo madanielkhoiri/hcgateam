@@ -29,7 +29,6 @@ import {
   Memuat,
   Panel,
   Pesan,
-  PilihBerkas,
   PilihCari,
   ChipFilter,
   KaryawanSel,
@@ -57,6 +56,15 @@ import styles from '../mcu.module.css';
 /** Tanggal hari ini (WITA) "YYYY-MM-DD" untuk batas minimal input tanggal. */
 function hariIniLokal() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+}
+function minimalH7() {
+  const [y, m, d] = hariIniLokal().split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + 7));
+  return t.toISOString().slice(0, 10);
+}
+function jadwalValid(nilai: string) {
+  if (!nilai || nilai < minimalH7()) return false;
+  return [0, 2, 4].includes(new Date(`${nilai}T12:00:00Z`).getUTCDay());
 }
 
 type RekomFitMenunggu = {
@@ -96,10 +104,12 @@ function tahapInduksi(status: string): { teks: string; warna: WarnaMcu; langkah:
 
 export default function InduksiUlangPage() {
   const { punyaPeran, profil, user } = useMcu();
-  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
+  const hakJadwal = Boolean(profil?.hakInduksi?.bisaJadwalkan);
+  const hakBerkas = Boolean(profil?.hakInduksi?.bisaUnggahBerkas);
+  const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT') || hakJadwal || hakBerkas;
   // Admin Dept mengajukan & mengupload bukti; SHE menyetujui/menolak.
   // HC menjadi cadangan untuk kedua sisi.
-  const bolehAjukan = punyaPeran('ADMIN_DEPT', 'HC');
+  const bolehAjukan = punyaPeran('ADMIN_DEPT', 'HC') || hakJadwal;
   const bolehPutus = punyaPeran('SHE', 'HC');
   const adalahShe = punyaPeran('SHE');
   // SHE juga karyawan: induksi ulang miliknya sendiri diproses SHE lain /
@@ -124,19 +134,21 @@ export default function InduksiUlangPage() {
   const [dialogDaftar, setDialogDaftar] = useState<RekomFitMenunggu | null>(null);
   const [dialogAjukanUlang, setDialogAjukanUlang] = useState<InduksiUlang | null>(null);
   const [dialogBukti, setDialogBukti] = useState<InduksiUlang | null>(null);
+  const [dialogBerkas, setDialogBerkas] = useState<InduksiUlang | null>(null);
   const [dialogVerifikasi, setDialogVerifikasi] = useState<InduksiUlang | null>(null);
   const [dialogTolak, setDialogTolak] = useState<DialogTolak | null>(null);
 
   const [inputTanggal, setInputTanggal] = useState('');
   const [inputCatatan, setInputCatatan] = useState('');
   const [inputAlasan, setInputAlasan] = useState('');
-  const [inputBerkas, setInputBerkas] = useState<string | null>(null);
+  const [inputBerkas, setInputBerkas] = useState<string[]>([]);
   const [mengunggah, setMengunggah] = useState(false);
 
   const [cari, setCari] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterBulan, setFilterBulan] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
+  const [filterJabatan, setFilterJabatan] = useState('');
   const [tab, setTab] = useState<'siap' | 'pengajuan'>('siap');
   const hitungStatus = (status: string) => induksi.filter((item) => item.status === status).length;
 
@@ -185,6 +197,7 @@ export default function InduksiUlangPage() {
       if (filterTahun && tanggal.getFullYear() !== Number(filterTahun)) {
         return false;
       }
+      if (filterJabatan && (item.karyawan.jabatan ?? '') !== filterJabatan) return false;
 
       if (
         kataKunci &&
@@ -196,7 +209,7 @@ export default function InduksiUlangPage() {
 
       return true;
     });
-  }, [induksi, filterStatus, filterBulan, filterTahun, cari]);
+  }, [induksi, filterStatus, filterBulan, filterTahun, filterJabatan, cari]);
 
   const perluTindakan = useMemo(
     () =>
@@ -213,7 +226,7 @@ export default function InduksiUlangPage() {
     setInputTanggal('');
     setInputCatatan('');
     setInputAlasan('');
-    setInputBerkas(null);
+    setInputBerkas([]);
   }
 
   async function jalankan(aksi: () => Promise<unknown>, pesanSukses: string, tutup: () => void) {
@@ -233,24 +246,27 @@ export default function InduksiUlangPage() {
     }
   }
 
-  async function unggahBerkas(fileDipilih: File) {
+  async function unggahBerkas(fileDipilih: File[]) {
     setMengunggah(true);
     setGalat(null);
     try {
-      const file = fileDipilih.type.startsWith('image/')
-        ? await compressImage(fileDipilih).catch(() => fileDipilih)
-        : fileDipilih;
-      const hasil = await mcuApi.unggah<{ path: string }>('/dokumen/induksi-ulang', file);
-      setInputBerkas(hasil.path);
+      const paths: string[] = [];
+      for (const fileAsli of fileDipilih) {
+        const file = fileAsli.type.startsWith('image/')
+          ? await compressImage(fileAsli).catch(() => fileAsli)
+          : fileAsli;
+        const hasil = await mcuApi.unggah<{ path: string }>('/dokumen/induksi-ulang', file);
+        paths.push(hasil.path);
+      }
+      setInputBerkas((lama) => [...lama, ...paths]);
     } catch (error) {
       setGalat((error as Error).message);
-      setInputBerkas(null);
     } finally {
       setMengunggah(false);
     }
   }
 
-  async function bukaBerkas(item: InduksiUlang, jenis: 'lampiran' | 'bukti') {
+  async function bukaBerkas(item: InduksiUlang, jenis: string) {
     setGalat(null);
     try {
       await unduhBerkas(
@@ -262,6 +278,23 @@ export default function InduksiUlangPage() {
     }
   }
 
+  async function bukaSertifikat(item: InduksiUlang, jenis: string) {
+    const rekomendasiId = item.rekomendasiPemic?.id;
+    if (!rekomendasiId) return;
+    try { await unduhBerkas(`/rekomendasi/${rekomendasiId}/berkas/${jenis}`, `${jenis.toUpperCase()} ${item.karyawan.nama}`); }
+    catch (error) { setGalat((error as Error).message); }
+  }
+
+  function simpanBerkasTambahan() {
+    if (!dialogBerkas || !inputBerkas.length) return;
+    const item = dialogBerkas;
+    void jalankan(
+      () => mcuApi.kirim(`/induksi-ulang/${item.id}/berkas`, { paths: inputBerkas }),
+      `${inputBerkas.length} berkas ditambahkan untuk ${item.karyawan.nama}.`,
+      () => setDialogBerkas(null),
+    );
+  }
+
   function daftarkan() {
     if (!dialogDaftar) return;
     const nama = dialogDaftar.hasilMcu.jadwalMcu.karyawan.nama;
@@ -270,7 +303,8 @@ export default function InduksiUlangPage() {
         mcuApi.kirim(`/induksi-ulang/rekomendasi/${dialogDaftar.id}/daftarkan`, {
           tanggalPelaksanaan: inputTanggal,
           catatan: inputCatatan.trim() || undefined,
-          fileLampiran: inputBerkas ?? undefined,
+          fileLampiran: inputBerkas[0],
+          fileLampiranTambahan: inputBerkas.slice(1),
         }),
       `Pengajuan induksi ulang ${nama} tanggal ${formatTanggal(inputTanggal)} terkirim ke SHE untuk disetujui.`,
       () => setDialogDaftar(null),
@@ -317,7 +351,8 @@ export default function InduksiUlangPage() {
           tanggalPelaksanaan: inputTanggal,
           alasan: tambahanAlasan.trim(),
           catatan: inputCatatan.trim() || undefined,
-          fileLampiran: inputBerkas ?? undefined,
+          fileLampiran: inputBerkas[0],
+          fileLampiranTambahan: inputBerkas.slice(1),
         }),
       `Pengajuan induksi ulang tambahan ${karyawanDipilih?.nama ?? ''} tanggal ${formatTanggal(inputTanggal)} terkirim ke SHE.`,
       () => setDialogTambahan(false),
@@ -332,7 +367,8 @@ export default function InduksiUlangPage() {
         mcuApi.kirim(`/induksi-ulang/${item.id}/ajukan-ulang`, {
           tanggalPelaksanaan: inputTanggal,
           catatan: inputCatatan.trim() || undefined,
-          fileLampiran: inputBerkas ?? undefined,
+          fileLampiran: inputBerkas[0],
+          fileLampiranTambahan: inputBerkas.slice(1),
         }),
       `Pengajuan induksi ulang ${item.karyawan.nama} tanggal ${formatTanggal(inputTanggal)} dikirim ulang ke SHE.`,
       () => setDialogAjukanUlang(null),
@@ -373,12 +409,13 @@ export default function InduksiUlangPage() {
   }
 
   function kirimBukti() {
-    if (!dialogBukti || !inputBerkas) return;
+    if (!dialogBukti || !inputBerkas.length) return;
     const item = dialogBukti;
     void jalankan(
       () =>
         mcuApi.kirim(`/induksi-ulang/${item.id}/bukti`, {
-          fileBukti: inputBerkas,
+          fileBukti: inputBerkas[0],
+          fileBuktiTambahan: inputBerkas.slice(1),
           catatan: inputCatatan.trim() || undefined,
         }),
       `Bukti induksi ulang ${item.karyawan.nama} terkirim ke SHE untuk diverifikasi.`,
@@ -406,10 +443,11 @@ export default function InduksiUlangPage() {
 
   const inputUnggah = (label: string) => (
     <Field label={label} lebar>
-      <PilihBerkas
-        onPilih={([file]) => void unggahBerkas(file)}
-        status={mengunggah ? 'mengunggah' : inputBerkas ? 'terupload' : null}
-      />
+      <div style={{ display: 'grid', gap: 10 }}>
+        <label className={styles.input}>Pilih foto atau PDF <input type="file" multiple accept="image/*,.heic,.heif,.avif,.pdf" onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) void unggahBerkas(files); e.currentTarget.value = ''; }} /></label>
+        <label className={styles.input}>Ambil foto dari kamera <input type="file" accept="image/*,.heic,.heif,.avif" capture="environment" onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) void unggahBerkas(files); e.currentTarget.value = ''; }} /></label>
+        <small>{mengunggah ? 'Mengunggah berkas...' : `${inputBerkas.length} berkas siap dikirim. Bisa pilih banyak sekaligus.`}</small>
+      </div>
     </Field>
   );
 
@@ -569,6 +607,11 @@ export default function InduksiUlangPage() {
             ))}
           </select>
 
+          <select className={styles.select} value={filterJabatan} onChange={(event) => setFilterJabatan(event.target.value)}>
+            <option value="">Semua Jabatan</option>
+            {[...new Set(induksi.map((item) => item.karyawan.jabatan).filter((jabatan): jabatan is string => Boolean(jabatan)))].sort().map((jabatan) => <option key={jabatan} value={jabatan}>{jabatan}</option>)}
+          </select>
+
           <ChipFilter
             nilai={filterStatus}
             onGanti={setFilterStatus}
@@ -627,7 +670,7 @@ export default function InduksiUlangPage() {
                       </td>
 
                       <td>{waktuPendek(item.tanggalDaftar)}</td>
-                      <td>{item.tanggalPelaksanaan ? tanggalPendek(item.tanggalPelaksanaan) : <span className={styles.redup}>–</span>}</td>
+                      <td>{item.tanggalPelaksanaan ? <>{tanggalPendek(item.tanggalPelaksanaan)}<br/><small>13.30 WITA</small></> : <span className={styles.redup}>–</span>}</td>
                       <td>{item.she?.name ?? <span className={styles.redup}>–</span>}</td>
 
                       <td>
@@ -668,6 +711,7 @@ export default function InduksiUlangPage() {
                               Lampiran
                             </button>
                           ) : null}
+                          {item.fileLampiranTambahan?.map((_, index) => <button key={`lampiran-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `lampiran-${index + 2}`)}><FileText size={12}/> Lampiran {index + 2}</button>)}
                           {item.fileBukti ? (
                             <button
                               type="button"
@@ -679,7 +723,13 @@ export default function InduksiUlangPage() {
                               Bukti
                             </button>
                           ) : null}
-                          {!item.fileLampiran && !item.fileBukti ? <span className={styles.redup}>–</span> : null}
+                          {item.fileBuktiTambahan?.map((_, index) => <button key={`bukti-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `bukti-${index + 2}`)}><FileText size={12}/> Bukti {index + 2}</button>)}
+                          {item.rekomendasiPemic?.fileCof ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'cof')}>COF</button> : null}
+                          {item.rekomendasiPemic?.fileCofTambahan?.map((_, index) => <button key={`cof-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, `cof-${index + 2}`)}>COF {index + 2}</button>)}
+                          {item.rekomendasiPemic?.fileSuk ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'suk')}>SUK</button> : null}
+                          {item.rekomendasiPemic?.fileSukTambahan?.map((_, index) => <button key={`suk-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, `suk-${index + 2}`)}>SUK {index + 2}</button>)}
+                          {!item.fileLampiran && !item.fileBukti && !item.fileLampiranTambahan?.length && !item.fileBuktiTambahan?.length && !item.rekomendasiPemic?.fileCof && !item.rekomendasiPemic?.fileSuk && !item.rekomendasiPemic?.fileCofTambahan?.length && !item.rekomendasiPemic?.fileSukTambahan?.length ? <span className={styles.redup}>–</span> : null}
+                          {hakBerkas && item.status !== 'SELESAI' ? <button type="button" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`} onClick={() => { resetInput(); setDialogBerkas(item); }}><UploadCloud size={13}/> Tambah Berkas</button> : null}
                         </div>
                       </td>
 
@@ -823,7 +873,7 @@ export default function InduksiUlangPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={daftarkan}
-                disabled={proses || mengunggah || !inputTanggal}
+                disabled={proses || mengunggah || !jadwalValid(inputTanggal)}
               >
                 {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
@@ -835,10 +885,11 @@ export default function InduksiUlangPage() {
               <input
                 className={styles.input}
                 type="date"
-                min={hariIniLokal()}
+                min={minimalH7()}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
+              <small>Hanya Selasa, Kamis, atau Minggu · pukul 13.30 WITA · pendaftaran minimal H-7.</small>
             </Field>
             {inputUnggah('Lampiran (opsional)')}
             <Field label="Catatan (opsional)" lebar>
@@ -864,7 +915,7 @@ export default function InduksiUlangPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={daftarkanTambahan}
-                disabled={proses || mengunggah || !tambahanKaryawanId || !inputTanggal || !tambahanAlasan.trim()}
+                disabled={proses || mengunggah || !tambahanKaryawanId || !jadwalValid(inputTanggal) || !tambahanAlasan.trim()}
               >
                 {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
@@ -891,10 +942,11 @@ export default function InduksiUlangPage() {
               <input
                 className={styles.input}
                 type="date"
-                min={hariIniLokal()}
+                min={minimalH7()}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
+              <small>Hanya Selasa, Kamis, atau Minggu · pukul 13.30 WITA · pendaftaran minimal H-7.</small>
             </Field>
 
             <Field label="Alasan (wajib)" lebar>
@@ -932,7 +984,7 @@ export default function InduksiUlangPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={ajukanUlang}
-                disabled={proses || mengunggah || !inputTanggal}
+                disabled={proses || mengunggah || !jadwalValid(inputTanggal)}
               >
                 {proses ? 'Mengirim...' : 'Ajukan ke SHE'}
               </button>
@@ -949,10 +1001,11 @@ export default function InduksiUlangPage() {
               <input
                 className={styles.input}
                 type="date"
-                min={hariIniLokal()}
+                min={minimalH7()}
                 value={inputTanggal}
                 onChange={(event) => setInputTanggal(event.target.value)}
               />
+              <small>Hanya Selasa, Kamis, atau Minggu · pukul 13.30 WITA · pendaftaran minimal H-7.</small>
             </Field>
             {inputUnggah(
               dialogAjukanUlang.fileLampiran
@@ -982,7 +1035,7 @@ export default function InduksiUlangPage() {
                 type="button"
                 className={styles.tombol}
                 onClick={kirimBukti}
-                disabled={proses || mengunggah || !inputBerkas}
+                disabled={proses || mengunggah || !inputBerkas.length}
               >
                 {proses ? 'Mengirim...' : 'Kirim ke SHE'}
               </button>
@@ -1004,6 +1057,17 @@ export default function InduksiUlangPage() {
               />
             </Field>
           </div>
+        </Dialog>
+      ) : null}
+
+      {dialogBerkas ? (
+        <Dialog
+          judul={`Tambah Berkas - ${dialogBerkas.karyawan.nama}`}
+          keterangan="Unggah berkas pendukung atau sertifikat tambahan. Bisa memilih beberapa foto/PDF atau mengambil foto langsung dari kamera."
+          onTutup={() => setDialogBerkas(null)}
+          aksi={<>{tombolBatal(() => setDialogBerkas(null))}<button type="button" className={styles.tombol} onClick={simpanBerkasTambahan} disabled={proses || mengunggah || !inputBerkas.length}>{proses ? 'Menyimpan...' : 'Simpan Berkas'}</button></>}
+        >
+          <div className={styles.formGrid}>{inputUnggah('Berkas / Sertifikat (bisa lebih dari satu)')}</div>
         </Dialog>
       ) : null}
 

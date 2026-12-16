@@ -1547,6 +1547,7 @@ model Karyawan {
   jadwalMcu    JadwalMcu[]
   followUp     FollowUp[]
   induksiUlang InduksiUlang[]
+  dokumenMcu   McuDokumenKaryawan[]
 
   transportTiket  TransportTiket[]
   travelPenumpang TravelPenumpang[]
@@ -1714,6 +1715,8 @@ model RekomendasiMcu {
   /// Opsional untuk FIT (diupload Dokter): Certificate of Fitness & Surat Keterangan.
   fileCof                String?           @map("file_cof")
   fileSuk                String?           @map("file_suk")
+  fileCofTambahan        String[]          @default([]) @map("file_cof_tambahan")
+  fileSukTambahan        String[]          @default([]) @map("file_suk_tambahan")
   nomorSuratRujukan      String?           @unique @map("nomor_surat_rujukan")
   siklusKe               Int               @default(1) @map("siklus_ke")
   tanggalSubmit          DateTime          @default(now()) @map("tanggal_submit")
@@ -1828,8 +1831,12 @@ model InduksiUlang {
   catatan            String?            @db.Text
   /// Lampiran pengajuan dari Admin Dept (opsional).
   fileLampiran       String?            @map("file_lampiran")
+  /// Lampiran tambahan tanpa batas jumlah; kolom file_lampiran tetap untuk kompatibilitas data lama.
+  fileLampiranTambahan String[]          @default([]) @map("file_lampiran_tambahan")
   /// Bukti pelaksanaan induksi (absensi/foto) dari Admin Dept.
   fileBukti          String?            @map("file_bukti")
+  /// Bukti tambahan tanpa batas jumlah; kolom file_bukti tetap untuk kompatibilitas data lama.
+  fileBuktiTambahan   String[]           @default([]) @map("file_bukti_tambahan")
   buktiDiunggahAt    DateTime?          @map("bukti_diunggah_at")
   /// Alasan penolakan terakhir dari SHE (jadwal atau bukti).
   alasanTolak        String?            @map("alasan_tolak") @db.Text
@@ -1847,6 +1854,21 @@ model InduksiUlang {
   @@index([status])
   @@index([tanggalDaftar])
   @@map("induksi_ulang")
+}
+
+/// Lampiran identitas MCU milik karyawan (mis. SIM); jumlah file tidak dibatasi.
+model McuDokumenKaryawan {
+  id             Int      @id @default(autoincrement())
+  karyawanId     Int      @map("karyawan_id")
+  jenis          String   @default("SIM") @db.VarChar(30)
+  path           String
+  namaFileAsli   String?  @map("nama_file_asli")
+  diunggahOlehId Int      @map("diunggah_oleh_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  karyawan       Karyawan @relation(fields: [karyawanId], references: [id], onDelete: Cascade)
+
+  @@index([karyawanId, jenis, createdAt])
+  @@map("mcu_dokumen_karyawan")
 }
 
 // --------------------------------------------------

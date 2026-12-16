@@ -72,6 +72,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Monitoring', href: '/hc/mcu/pantauan', initial: 'MO', icon: <Activity size={18} />, peran: ['HC'] },
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'], pribadi: true },
+  { label: 'Upload SIM', href: '/hc/mcu/dokumen-saya', initial: 'SIM', icon: <FileText size={18} />, peran: ['KARYAWAN'], pribadi: true },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-klinik', initial: 'SP', icon: <FileText size={18} />, peran: ['KLINIK'], khususKlinik: true },
@@ -86,6 +87,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
   { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
   { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
+  { label: 'Petugas Induksi', href: '/hc/mcu/petugas-induksi', initial: 'PI', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
   { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'], group: 'Master Data' },
 ];
 
@@ -93,6 +95,7 @@ function menuUntukPeran(
   peran: PeranMcu[],
   rolePortal: string,
   adaDataKaryawan = false,
+  hakInduksi?: PeranSaya['hakInduksi'],
 ): ModuleShellMenuItem[] {
   const adminDashboard = rolePortal === 'ADMIN' || rolePortal === 'SUPER_ADMIN';
   const mcuPribadi =
@@ -100,6 +103,7 @@ function menuUntukPeran(
   return MENU_MCU.flatMap((item) => {
     if (item.khususAdmin && !adminDashboard) return [];
     if (item.khususKlinik && rolePortal !== 'KLINIK') return [];
+    if (item.href === '/hc/mcu/induksi-ulang' && (hakInduksi?.bisaJadwalkan || hakInduksi?.bisaUnggahBerkas)) return [item];
     if (item.peran.some((p) => peran.includes(p))) return [item];
     if (item.pribadi && mcuPribadi) return [{ ...item, label: `${item.label} Saya` }];
     return [];
@@ -209,7 +213,7 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
     if (!user || !profil || profil.peran.length === 0) return;
     const item = MENU_MCU.find((menu) => pathname === menu.href || pathname.startsWith(`${menu.href}/`));
     if (!item) return;
-    const diizinkan = menuUntukPeran(profil.peran, user.role, Boolean(profil.karyawan)).some((menu) => menu.href === item.href);
+    const diizinkan = menuUntukPeran(profil.peran, user.role, Boolean(profil.karyawan), profil.hakInduksi).some((menu) => menu.href === item.href);
     if (!diizinkan) router.replace('/hc/mcu');
   }, [pathname, profil, user, router]);
 
@@ -218,7 +222,7 @@ export default function LayoutMcu({ children }: { children: ReactNode }) {
   }
 
   const peran = profil?.peran ?? [];
-  const menuMcu = menuUntukPeran(peran, user.role, Boolean(profil?.karyawan));
+  const menuMcu = menuUntukPeran(peran, user.role, Boolean(profil?.karyawan), profil?.hakInduksi);
 
   const konteks: KonteksMcu = {
     user,

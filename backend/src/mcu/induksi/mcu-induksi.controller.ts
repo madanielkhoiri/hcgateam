@@ -24,6 +24,7 @@ import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
 import {
   AjukanUlangInduksiDto,
+  TambahBerkasInduksiDto,
   DaftarInduksiDto,
   DaftarInduksiTambahanDto,
   McuInduksiService,
@@ -117,6 +118,15 @@ export class McuInduksiController {
     @Body() dto: UnggahBuktiInduksiDto,
   ) {
     return this.service.unggahBukti(id, dto, aktor);
+  }
+
+  @Post(':id/berkas')
+  tambahBerkas(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TambahBerkasInduksiDto,
+  ) {
+    return this.service.tambahLampiran(id, dto.paths, aktor);
   }
 
   /** SHE: tolak bukti pelaksanaan (alasan wajib) - Admin Dept upload ulang. */

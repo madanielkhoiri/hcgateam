@@ -16,6 +16,7 @@ import { AktorMcu } from '../common/mcu-aktor';
 import { McuJadwalService } from '../jadwal/mcu-jadwal.service';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuFollowUpService } from '../follow-up/mcu-follow-up.service';
+import { McuInduksiService } from '../induksi/mcu-induksi.service';
 
 /** Aktor sistem — dipakai penjadwal cron, bukan akun sungguhan (tidak pernah disimpan sebagai FK). */
 const AKTOR_SISTEM: AktorMcu = { id: 0, username: 'sistem-penjadwal', role: UserRole.HC };
@@ -28,6 +29,7 @@ export class McuSchedulerService {
     private readonly jadwal: McuJadwalService,
     private readonly karyawan: McuKaryawanService,
     private readonly followUp: McuFollowUpService,
+    private readonly induksi: McuInduksiService,
   ) {}
 
   /**
@@ -90,6 +92,17 @@ export class McuSchedulerService {
       this.logger.log(`Reminder puasa H-1: ${hasil.jadwal} jadwal, ${hasil.terkirim} WA terkirim`);
     } catch (error) {
       this.logger.error('Gagal menjalankan reminder puasa H-1', error as Error);
+    }
+  }
+
+  /** Ingatkan PIC Admin Dept sembilan hari sebelum MCU expired agar induksi diajukan. */
+  @Cron('0 6 * * *')
+  async reminderPengajuanInduksiH9() {
+    try {
+      const hasil = await this.induksi.ingatkanPengajuanInduksiH9();
+      this.logger.log(`Reminder pengajuan induksi H-9: ${hasil.terkirim} notifikasi dikirim`);
+    } catch (error) {
+      this.logger.error('Gagal menjalankan reminder pengajuan induksi H-9', error as Error);
     }
   }
 
