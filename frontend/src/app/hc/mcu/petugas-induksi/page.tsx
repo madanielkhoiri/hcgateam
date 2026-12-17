@@ -19,7 +19,7 @@ export default function PetugasInduksiPage() {
 
   const muat = useCallback(async () => {
     setMemuat(true);
-    try { setAkun(await mcuApi.ambil<AkunPetugasInduksi[]>('/peran/petugas-induksi')); }
+    try { setAkun(await mcuApi.ambil<AkunPetugasInduksi[]>('/petugas-induksi')); }
     catch (e) { setGalat((e as Error).message); }
     finally { setMemuat(false); }
   }, []);
@@ -29,7 +29,7 @@ export default function PetugasInduksiPage() {
     setProses(item.id); setGalat(''); setSukses('');
     const body = { ...item.hakInduksi, [hak]: aktif };
     try {
-      await mcuApi.put(`/peran/petugas-induksi/${item.id}`, body);
+      await mcuApi.put(`/petugas-induksi/${item.id}`, body);
       setAkun((lama) => lama.map((a) => a.id === item.id ? { ...a, hakInduksi: body } : a));
       setSukses(`Hak MCU ${item.name} berhasil diperbarui.`);
     } catch (e) { setGalat((e as Error).message); }
