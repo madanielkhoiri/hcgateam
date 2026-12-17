@@ -25,12 +25,12 @@ export default function PetugasInduksiPage() {
   }, []);
   useEffect(() => { void muat(); }, [muat]);
 
-  async function ubahHak(item: AkunPetugasInduksi, hak: 'bisaJadwalkan' | 'bisaUnggahBerkas', aktif: boolean) {
+  async function ubahHak(item: AkunPetugasInduksi, aktif: boolean) {
     setProses(item.id); setGalat(''); setSukses('');
-    const body = { ...item.hakInduksi, [hak]: aktif };
+    const body = { bisaUnggahBerkas: aktif };
     try {
       await mcuApi.put(`/petugas-induksi/${item.id}`, body);
-      setAkun((lama) => lama.map((a) => a.id === item.id ? { ...a, hakInduksi: body } : a));
+      setAkun((lama) => lama.map((a) => a.id === item.id ? { ...a, hakInduksi: { bisaJadwalkan: false, ...body } } : a));
       setSukses(`Hak MCU ${item.name} berhasil diperbarui.`);
     } catch (e) { setGalat((e as Error).message); }
     finally { setProses(null); }
@@ -41,17 +41,16 @@ export default function PetugasInduksiPage() {
 
   return <>
     <div className={styles.breadcrumb}><Link href="/hc/mcu"><ArrowLeft size={14} /> MCU Periodik</Link><span>/</span><strong>Petugas Induksi</strong></div>
-    <div className={styles.pageHead}><div className={styles.pageTitle}><span className={styles.pageIcon}><Users size={24}/></span><div><h1>Petugas Induksi</h1><p>Pilih akun PRODUKSI/OPD untuk menjadwalkan induksi, dan akun PRODUKSI/PLANT untuk mengunggah berkas.</p></div></div></div>
+    <div className={styles.pageHead}><div className={styles.pageTitle}><span className={styles.pageIcon}><Users size={24}/></span><div><h1>Petugas Induksi</h1><p>Admin Dept PRODUKSI mengajukan jadwal re-induksi. Akun OPD yang ditunjuk hanya mengunggah berkas pendukung.</p></div></div></div>
     {galat ? <Pesan jenis="error">{galat}</Pesan> : null}{sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
-    <Panel judul="Akun PRODUKSI / PLANT" keterangan="OPD adalah unit kerja PRODUKSI. Penunjukan diberikan ke akun tertentu; tidak menambah role baru.">
+    <Panel judul="Petugas Unggah Berkas Induksi" keterangan="Pilih akun PRODUKSI/OPD atau PLANT yang boleh mengunggah lampiran setelah Admin Dept mengajukan re-induksi. Hak jadwal tetap milik Admin Dept.">
       <label style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 12px', border: '1px solid #d6e0ed', borderRadius: 10, marginBottom: 14, maxWidth: 520 }}><Search size={15}/><input style={{ width: '100%', border: 0, outline: 0, background: 'transparent' }} value={kata} onChange={(e) => setKata(e.target.value)} placeholder="Cari nama, NRP, jabatan, atau departemen" /></label>
-      {memuat ? <Memuat/> : <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Nama / NRP</th><th>Departemen</th><th>Jabatan</th><th>Jadwalkan Induksi</th><th>Unggah Berkas</th></tr></thead><tbody>
-        {hasil.map((item) => { const produksi = /produksi|opd/i.test(item.departemen ?? '') || (item.departemen ?? '').toUpperCase() === 'PRO'; return <tr key={item.id}>
+      {memuat ? <Memuat/> : <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Nama / NRP</th><th>Departemen</th><th>Jabatan</th><th>Unggah Berkas Induksi</th></tr></thead><tbody>
+        {hasil.map((item) => <tr key={item.id}>
           <td><strong>{item.name}</strong><br/><small>{item.nrp ?? item.role}</small></td><td>{item.departemen}</td><td>{item.jabatan ?? '–'}</td>
-          <td><label><input type="checkbox" checked={item.hakInduksi.bisaJadwalkan} disabled={!produksi || proses === item.id} onChange={(e) => void ubahHak(item, 'bisaJadwalkan', e.target.checked)}/> {produksi ? 'Diizinkan' : 'Khusus PRODUKSI'}</label></td>
-          <td><label><input type="checkbox" checked={item.hakInduksi.bisaUnggahBerkas} disabled={proses === item.id} onChange={(e) => void ubahHak(item, 'bisaUnggahBerkas', e.target.checked)}/> Diizinkan</label></td>
-        </tr>; })}
-        {!hasil.length ? <tr><td colSpan={5}>Tidak ada akun sesuai pencarian.</td></tr> : null}
+          <td><label><input type="checkbox" checked={item.hakInduksi.bisaUnggahBerkas} disabled={proses === item.id} onChange={(e) => void ubahHak(item, e.target.checked)}/> Diizinkan mengunggah lampiran</label></td>
+        </tr>)}
+        {!hasil.length ? <tr><td colSpan={4}>Tidak ada akun sesuai pencarian.</td></tr> : null}
       </tbody></table></div>}
     </Panel>
   </>;

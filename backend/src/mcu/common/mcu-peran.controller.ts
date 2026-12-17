@@ -40,7 +40,6 @@ import { McuFileService } from './mcu-file.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 class AturHakPetugasInduksiDto {
-  @IsOptional() @IsBoolean() bisaJadwalkan?: boolean;
   @IsOptional() @IsBoolean() bisaUnggahBerkas?: boolean;
 }
 
@@ -72,13 +71,13 @@ export class McuPeranController {
       klinik,
       departemen,
       hakInduksi: {
-        bisaJadwalkan: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) || this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI),
+        bisaJadwalkan: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC),
         bisaUnggahBerkas: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) || this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI),
       },
     };
   }
 
-  /** Daftar akun PRODUKSI/PLANT untuk dipilih Admin HC sebagai PIC MCU. */
+  /** Daftar akun departemen PRODUKSI/PLANT dari profil akun maupun data karyawan. */
   @Get('petugas-induksi')
   async daftarPetugasInduksi(@Aktor() aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
@@ -91,20 +90,30 @@ export class McuPeranController {
           { departemen: { contains: 'OPD', mode: 'insensitive' } },
           { departemen: { contains: 'PLANT', mode: 'insensitive' } },
           { departemen: { equals: 'PLT', mode: 'insensitive' } },
+          { profilKaryawan: { is: { departemen: { namaDepartemen: { contains: 'PRODUKSI', mode: 'insensitive' } } } } },
+          { profilKaryawan: { is: { departemen: { namaDepartemen: { contains: 'PLANT', mode: 'insensitive' } } } } },
         ],
       },
-      select: { id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true },
+      select: {
+        id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true,
+        profilKaryawan: { select: { nik: true, jabatan: true, departemen: { select: { namaDepartemen: true } } } },
+      },
       orderBy: [{ departemen: 'asc' }, { name: 'asc' }],
     }).then((rows) => rows.map((user) => ({
-      id: user.id, name: user.name, nrp: user.nrp, departemen: user.departemen, jabatan: user.jabatan, role: user.role,
+      id: user.id,
+      name: user.name,
+      nrp: user.profilKaryawan?.nik ?? user.nrp,
+      departemen: user.profilKaryawan?.departemen.namaDepartemen ?? user.departemen,
+      jabatan: user.profilKaryawan?.jabatan ?? user.jabatan,
+      role: user.role,
       hakInduksi: {
-        bisaJadwalkan: user.accessKeys.includes(MCU_HAK_JADWALKAN_INDUKSI),
+        bisaJadwalkan: false,
         bisaUnggahBerkas: user.accessKeys.includes(MCU_HAK_UNGGAH_BERKAS_INDUKSI),
       },
     })));
   }
 
-  /** Admin HC menunjuk akun secara eksplisit; jadwal hanya boleh diberikan ke PRODUKSI. */
+  /** Admin HC menunjuk akun PRODUKSI/PLANT untuk unggah lampiran induksi. */
   @Put('petugas-induksi/:id')
   async aturPetugasInduksi(
     @Aktor() aktor: AktorMcu,
@@ -114,20 +123,23 @@ export class McuPeranController {
     this.akses.wajibPeran(aktor, UserRole.HC);
     const userId = Number(id);
     if (!Number.isSafeInteger(userId) || userId < 1) throw new BadRequestException('ID akun tidak valid');
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, departemen: true, accessKeys: true } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true, departemen: true, accessKeys: true,
+        profilKaryawan: { select: { departemen: { select: { namaDepartemen: true } } } },
+      },
+    });
     if (!user) throw new NotFoundException('Akun tidak ditemukan');
-    const dept = user.departemen?.toLocaleUpperCase('id-ID') ?? '';
+    const dept = (user.profilKaryawan?.departemen.namaDepartemen ?? user.departemen)?.toLocaleUpperCase('id-ID') ?? '';
     const produksi = dept.includes('PRODUKSI') || dept.includes('OPD') || dept === 'PRO';
     const plant = dept.includes('PLANT') || dept === 'PLT';
     if (!produksi && !plant) throw new BadRequestException('Hak petugas MCU hanya dapat diberikan ke akun departemen PRODUKSI/OPD atau PLANT');
-    if (dto.bisaJadwalkan && !produksi) throw new BadRequestException('Hak menjadwalkan induksi hanya dapat diberikan ke akun PRODUKSI/OPD');
-
     const keys = user.accessKeys.filter((key) => key !== MCU_HAK_JADWALKAN_INDUKSI && key !== MCU_HAK_UNGGAH_BERKAS_INDUKSI);
-    if (dto.bisaJadwalkan) keys.push(MCU_HAK_JADWALKAN_INDUKSI);
     if (dto.bisaUnggahBerkas) keys.push(MCU_HAK_UNGGAH_BERKAS_INDUKSI);
-    if ((dto.bisaJadwalkan || dto.bisaUnggahBerkas) && !keys.includes('HC_MCU')) keys.push('HC_MCU');
+    if (dto.bisaUnggahBerkas && !keys.includes('HC_MCU')) keys.push('HC_MCU');
     await this.prisma.user.update({ where: { id: user.id }, data: { accessKeys: keys } });
-    return { id: user.id, hakInduksi: { bisaJadwalkan: Boolean(dto.bisaJadwalkan), bisaUnggahBerkas: Boolean(dto.bisaUnggahBerkas) } };
+    return { id: user.id, hakInduksi: { bisaJadwalkan: false, bisaUnggahBerkas: Boolean(dto.bisaUnggahBerkas) } };
   }
 
   /**

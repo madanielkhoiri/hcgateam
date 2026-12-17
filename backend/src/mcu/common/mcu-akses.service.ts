@@ -82,10 +82,7 @@ export class McuAksesService {
   }
 
   wajibJadwalkanInduksi(aktor: AktorMcu): void {
-    if (
-      !this.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) &&
-      !this.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI)
-    ) {
+    if (!this.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC)) {
       throw new ForbiddenException('Akun ini belum diberi hak untuk menjadwalkan induksi ulang');
     }
   }
@@ -171,7 +168,8 @@ export class McuAksesService {
       where: { id: aktor.id },
       select: { departemen: true },
     });
-    const namaAsli = akun?.departemen?.trim();
+    const profil = await this.karyawanDariAkun(aktor);
+    const namaAsli = akun?.departemen?.trim() || profil?.departemen?.namaDepartemen;
     // OPD adalah sebutan unit operasi; pada master data MCU unit ini bernama PRODUKSI.
     const kodeDept = namaAsli?.toLocaleUpperCase('id-ID');
     const nama = kodeDept === 'OPD' || kodeDept === 'PRO' ? 'PRODUKSI' : namaAsli;

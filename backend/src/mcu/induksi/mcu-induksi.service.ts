@@ -28,7 +28,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { McuAksesService, MCU_HAK_JADWALKAN_INDUKSI, MCU_HAK_UNGGAH_BERKAS_INDUKSI } from '../common/mcu-akses.service';
+import { McuAksesService, MCU_HAK_UNGGAH_BERKAS_INDUKSI } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuFileService } from '../common/mcu-file.service';
 import { McuLogAksesService } from '../common/mcu-log-akses.service';
@@ -205,8 +205,7 @@ export class McuInduksiService {
    * departemennya, akun lain (Karyawan) hanya miliknya sendiri.
    */
   private async lingkupLihat(aktor: AktorMcu) {
-    const petugasTerpilih = this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI) ||
-      this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI);
+    const petugasTerpilih = this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI);
     const departemenId = petugasTerpilih
       ? this.akses.saringDepartemen((await this.akses.departemenDariAkun(aktor)).map((d) => d.id))
       : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
@@ -268,13 +267,10 @@ export class McuInduksiService {
 
   /** Rekomendasi FIT yang belum didaftarkan induksi ulangnya. */
   async menungguPendaftaran(aktor: AktorMcu) {
-    const petugasTerpilih = this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI);
-    if (!petugasTerpilih) {
-      this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
-    }
-    const lingkup = petugasTerpilih
-      ? this.akses.saringDepartemen((await this.akses.departemenDariAkun(aktor)).map((item) => item.id))
-      : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+    const petugasUnggah = this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI);
+    if (petugasUnggah && !this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT)) return [];
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
+    const lingkup = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
 
     return this.prisma.rekomendasiMcu.findMany({
       where: {
@@ -350,26 +346,7 @@ export class McuInduksiService {
       const { karyawan, departemen } = item.hasilMcu.jadwalMcu;
       const pesan = `MCU ${karyawan.nama} (NIK ${karyawan.nik}) akan expired dalam 9 hari. Mohon segera ajukan induksi ulang.`;
       const targetsAdmin = await this.notifikasi.penerimaAdminDept(departemen.namaDepartemen);
-      const targetsPic = await this.prisma.user.findMany({
-        where: {
-          isActive: true,
-          accessKeys: { has: MCU_HAK_JADWALKAN_INDUKSI },
-          OR: [
-            { departemen: { equals: departemen.namaDepartemen, mode: 'insensitive' } },
-            ...(departemen.namaDepartemen.toLocaleUpperCase('id-ID') === 'PRODUKSI'
-              ? [
-                  { departemen: { equals: 'PRO', mode: 'insensitive' as const } },
-                  { departemen: { equals: 'OPD', mode: 'insensitive' as const } },
-                ]
-              : []),
-          ],
-        },
-        select: { id: true, email: true },
-      });
-      const targets = [
-        ...targetsAdmin,
-        ...targetsPic.map((targetPic) => ({ penerimaId: targetPic.id, penerimaEmail: targetPic.email })),
-      ].filter((target, index, all) => all.findIndex((item) => item.penerimaId === target.penerimaId) === index);
+      const targets = targetsAdmin;
       await this.notifikasi.kirimBanyak(targets.flatMap((targetAdmin) => this.notifikasi.duaKanal({
         tipe: TipeNotifikasiMcu.INDUKSI_ULANG,
         refTabel: 'rekomendasi_mcu', refId: item.id,
@@ -451,12 +428,7 @@ export class McuInduksiService {
   }
 
   private wajibUnggah(aktor: AktorMcu) {
-    if (
-      !this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) &&
-      !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)
-    ) {
-      throw new ForbiddenException('Akun ini belum diberi hak untuk mengunggah berkas induksi');
-    }
+    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
   }
 
   /** SHE/HC pemutus: SHE tidak boleh memutus induksinya sendiri. */
@@ -831,8 +803,7 @@ export class McuInduksiService {
   /** Buka lampiran pengajuan / bukti pelaksanaan (petugas sesuai lingkup). */
   async pathBerkas(id: number, jenis: string, aktor: AktorMcu) {
     if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT) &&
-      !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI) &&
-      !this.akses.punyaHakInduksi(aktor, MCU_HAK_JADWALKAN_INDUKSI)) {
+      !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)) {
       this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
     }
     const tambahan = /^(lampiran|bukti)-(\d+)$/.exec(jenis);
