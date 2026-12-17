@@ -112,8 +112,7 @@ export default function FollowUpPage() {
   const { punyaPeran } = useMcu();
   const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT');
   const adalahHc = punyaPeran('HC');
-  // Jadwal & klinik FU diajukan Admin Dept (HC cadangan) di dalam rentang
-  // tanggal yang ditentukan Dokter.
+  // Admin Dept menetapkan tanggal & klinik FU sesuai rentang Dokter; HC menjadi cadangan.
   const bolehPilihTanggal = punyaPeran('HC', 'ADMIN_DEPT');
   const bolehUnggah = punyaPeran('KARYAWAN', 'SHE', 'HC', 'ADMIN_DEPT', 'KLINIK');
   const bolehBukaFile = punyaPeran('HC', 'DOKTER');
@@ -653,7 +652,9 @@ export default function FollowUpPage() {
                             </button>
                           ) : null}
 
-                          {bolehUnggah && item.status !== 'SELESAI' ? (
+                          {bolehUnggah &&
+                          item.status === 'TERJADWAL' &&
+                          Boolean(item.tanggalPilihanKaryawan && item.tanggalPilihanKaryawan.slice(0, 10) <= tanggalIsoHariIni(0)) ? (
                             <button
                               type="button"
                               className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolIkon}`}

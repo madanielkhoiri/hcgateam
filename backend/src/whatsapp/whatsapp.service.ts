@@ -26,7 +26,7 @@ export class WhatsappService {
     this.tokenHc = process.env.FONNTE_TOKEN_HC || undefined;
     this.tokenComben = process.env.FONNTE_TOKEN_COMBEN || undefined;
 
-    if (!this.token) {
+    if (!this.token && !this.tokenHc && !this.tokenComben) {
       this.logger.warn(
         'FONNTE_TOKEN belum diisi di .env — notifikasi WhatsApp dilewati.',
       );
@@ -34,7 +34,7 @@ export class WhatsappService {
   }
 
   get aktif(): boolean {
-    return Boolean(this.token);
+    return Boolean(this.token || this.tokenHc || this.tokenComben);
   }
 
   private pilihToken(departemen?: 'HC' | 'COMBEN'): string | undefined {
@@ -104,6 +104,16 @@ export class WhatsappService {
       if (!response.ok) {
         this.logger.error(
           `Fonnte membalas status ${response.status} untuk tujuan ${tujuan}`,
+        );
+        return false;
+      }
+
+      const hasil = (await response.json().catch(() => null)) as
+        | { status?: boolean; reason?: string; detail?: string }
+        | null;
+      if (hasil?.status !== true) {
+        this.logger.error(
+          `Fonnte menolak pesan ke ${tujuan}: ${hasil?.reason ?? hasil?.detail ?? 'respons tidak menyatakan berhasil'}`,
         );
         return false;
       }

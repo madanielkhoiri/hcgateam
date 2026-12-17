@@ -16,6 +16,9 @@ export async function login(page: Page, peran: PeranSeed): Promise<void> {
   const akun = AKUN_SEED[peran];
 
   await page.goto('/login');
+  // Splash menutupi form sampai animasi selesai. Tunggu sampai dilepas agar
+  // input Playwright tidak terjadi sebelum form siap/hidrasinya selesai.
+  await page.getByRole('status', { name: 'Memuat HCGA Connect' }).waitFor({ state: 'detached' });
   await page.fill('input[placeholder="Masukkan username Anda"]', akun.username);
   await page.fill('input[placeholder="Masukkan password Anda"]', akun.password);
   // "Ingat saya" wajib dicentang: tanpa ini token disimpan ke sessionStorage,

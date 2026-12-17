@@ -12,7 +12,7 @@ describe("formatTanggal", () => {
  });
 
  it("memformat tanggal dalam UTC (tidak bergantung timezone mesin)", () => {
- expect(formatTanggal("2026-03-05T23:00:00.000Z")).toBe("05 Mar 2026");
+ expect(formatTanggal("2026-03-05T23:00:00.000Z")).toBe("05 - Mar - 2026");
  });
 });
 
@@ -30,7 +30,7 @@ describe("formatTanggalWaktu", () => {
  });
 
  it("memformat tanggal+jam mengikuti timezone lokal (WIB)", () => {
- expect(formatTanggalWaktu("2026-03-05T03:15:00.000Z")).toBe("05 Mar 2026, 10.15");
+ expect(formatTanggalWaktu("2026-03-05T03:15:00.000Z")).toBe("05 - Mar - 2026, 10.15");
  });
 });
 
@@ -47,7 +47,7 @@ describe("LABEL_STATUS_SURAT_TUGAS", () => {
  it("mencakup keempat status alur persetujuan", () => {
  expect(LABEL_STATUS_SURAT_TUGAS).toEqual({
  MENUNGGU_SH: "Menunggu Persetujuan SH",
- MENUNGGU_PJO: "Menunggu Persetujuan PJO",
+    MENUNGGU_PJO: "Menunggu penyelesaian alur lama",
  DISETUJUI: "Disetujui",
  DITOLAK: "Ditolak",
  });

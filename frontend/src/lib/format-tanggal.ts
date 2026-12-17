@@ -1,6 +1,6 @@
 // ==================================================
-// Format tanggal standar aplikasi: "01 - November - 2026"
-// (opsional + jam: "01 - November - 2026, 14.30").
+// Format tanggal standar aplikasi: "01 - Nov - 2026"
+// (opsional + jam: "01 - Nov - 2026, 14.30").
 // ==================================================
 
 export type OpsiFormatTanggal = {
@@ -8,7 +8,7 @@ export type OpsiFormatTanggal = {
   waktu?: boolean;
   /** Tambahkan detik (hanya jika waktu = true). */
   detik?: boolean;
-  /** Awali dengan nama hari, mis. "Senin, 01 - November - 2026". */
+  /** Awali dengan nama hari, mis. "Sen, 01 - Nov - 2026". */
   hari?: "short" | "long";
   /** Zona waktu IANA, mis. "Asia/Makassar". Default: zona waktu browser. */
   timeZone?: string;
@@ -16,7 +16,7 @@ export type OpsiFormatTanggal = {
 
 type NilaiTanggal = Date | string | number | null | undefined;
 
-/** "01 - November - 2026". Nilai kosong / tidak valid -> "-". */
+/** "01 - Nov - 2026". Nilai kosong / tidak valid -> "-". */
 export function formatTanggal(nilai: NilaiTanggal, opsi: OpsiFormatTanggal = {}): string {
   if (nilai === null || nilai === undefined || nilai === "") return "-";
   const tanggal = nilai instanceof Date ? nilai : new Date(nilai);
@@ -24,7 +24,7 @@ export function formatTanggal(nilai: NilaiTanggal, opsi: OpsiFormatTanggal = {})
 
   const bagian = new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
-    month: "long",
+    month: "short",
     year: "numeric",
     ...(opsi.hari ? { weekday: opsi.hari } : {}),
     ...(opsi.waktu ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const } : {}),

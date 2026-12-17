@@ -29,7 +29,7 @@ describe("formatTanggalWaktu", () => {
 
  it("memformat tanggal+jam WIB dari waktu UTC", () => {
  // 05 Mar 2026 03:15 UTC == 05 Mar 2026 10.15 WIB (UTC+7)
- expect(formatTanggalWaktu("2026-03-05T03:15:00.000Z")).toBe("05 Mar 2026, 10.15");
+  expect(formatTanggalWaktu("2026-03-05T03:15:00.000Z")).toBe("05 - Mar - 2026, 10.15");
  });
 });
 

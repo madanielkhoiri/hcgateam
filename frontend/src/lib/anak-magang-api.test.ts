@@ -64,6 +64,6 @@ describe("formatTanggalSingkat", () => {
  });
 
  it("memformat dalam UTC (tidak bergantung timezone mesin)", () => {
- expect(formatTanggalSingkat("2026-03-05T23:00:00.000Z")).toBe("05 Mar 2026");
+  expect(formatTanggalSingkat("2026-03-05T23:00:00.000Z")).toBe("05 - Mar - 2026");
  });
 });
