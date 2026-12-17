@@ -397,7 +397,7 @@ export class McuInduksiService {
       induksi,
       `Pengajuan induksi ulang: ${induksi.karyawan.nama}`,
       `${this.identitas(induksi)} telah dinyatakan FIT. Admin Dept mengajukan ` +
-        `induksi ulang K3 pada ${formatTanggalIndonesia(tanggalPelaksanaan)}. ` +
+        `induksi ulang K3 pada ${formatTanggalIndonesia(tanggalPelaksanaan)} pukul 13.30 WITA. ` +
         'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
     );
 
@@ -506,7 +506,7 @@ export class McuInduksiService {
       diperbarui,
       `Pengajuan ulang induksi ulang: ${diperbarui.karyawan.nama}`,
       `${this.identitas(diperbarui)} diajukan ulang induksi ulang K3 pada ` +
-        `${formatTanggalIndonesia(tanggalPelaksanaan)}. ` +
+        `${formatTanggalIndonesia(tanggalPelaksanaan)} pukul 13.30 WITA. ` +
         'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
     );
 
@@ -545,14 +545,14 @@ export class McuInduksiService {
     await this.kabariAdminDept(
       diperbarui,
       `Jadwal induksi ulang disetujui: ${diperbarui.karyawan.nama}`,
-      `Jadwal induksi ulang K3 ${this.identitas(diperbarui)} pada ${tanggalTeks} ` +
+      `Jadwal induksi ulang K3 ${this.identitas(diperbarui)} pada ${tanggalTeks} pukul 13.30 WITA ` +
         'DISETUJUI SHE. Setelah dilaksanakan, upload bukti pelaksanaan di menu Induksi Ulang.',
     );
 
     if (diperbarui.karyawan.akunId) {
       await this.notifikasi.kirimBanyak(
         this.notifikasi.duaKanal({
-          ...this.isi(diperbarui, 'Jadwal induksi ulang K3', `Induksi ulang K3 dijadwalkan pada ${tanggalTeks}.`),
+          ...this.isi(diperbarui, 'Jadwal induksi ulang K3', `Induksi ulang K3 dijadwalkan pada ${tanggalTeks} pukul 13.30 WITA.`),
           penerimaId: diperbarui.karyawan.akunId,
           penerimaEmail: diperbarui.karyawan.email,
         }),

@@ -99,7 +99,6 @@ export const RUTE_STATIS: string[] = [
   '/hc/mcu/klinik',
   '/hc/mcu/notifikasi',
   '/hc/mcu/rekomendasi',
-  '/hc/mcu/retensi',
   '/hc/mcu/surat-pengantar',
   '/hc/riwayat',
   '/hc/surat-balasan-magang',
