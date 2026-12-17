@@ -208,7 +208,9 @@ function RekomendasiSayaPage() {
                       item.fileCof ||
                       item.fileSuk ||
                       item.filePdfRekomendasi ||
-                      (item.filePdfTambahan ?? []).length > 0 ? (
+                      (item.filePdfTambahan ?? []).length > 0 ||
+                      (item.fileCofTambahan ?? []).length > 0 ||
+                      (item.fileSukTambahan ?? []).length > 0 ? (
                         <div className={styles.rowAksi}>
                           {item.filePdfRekomendasi ? (
                             <button
@@ -535,7 +537,8 @@ function RekomendasiAdminPage() {
       const setTambahan = jenis === 'cof' ? setCofTambahan : setSukTambahan;
       const nilaiUtama = jenis === 'cof' ? fileCof : fileSuk;
       const setUtama = jenis === 'cof' ? setFileCof : setFileSuk;
-      const [utama, ...tambahan] = !edit && !nilaiUtama ? hasil : [null, ...hasil];
+      const utama = !edit && !nilaiUtama ? hasil[0] : undefined;
+      const tambahan = utama ? hasil.slice(1) : hasil;
       if (utama) setUtama(utama.path);
       if (tambahan.length) setTambahan((lama) => [...lama, ...tambahan]);
     } catch (error) { setGalat((error as Error).message); }
@@ -1083,7 +1086,7 @@ function RekomendasiAdminPage() {
                           </button>
                         ) : null}
                         {(item.fileSukTambahan ?? []).map((_, index) => <button key={`suk-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => unduhPendukung(item, `suk-${index + 2}`)}><FileText size={12}/> SUK {index + 2}</button>)}
-                        {!item.suratRujukanFu && !item.filePdfRekomendasi && !(item.filePdfTambahan ?? []).length && !item.fileCof && !item.fileSuk ? (
+                        {!item.suratRujukanFu && !item.filePdfRekomendasi && !(item.filePdfTambahan ?? []).length && !item.fileCof && !item.fileSuk && !(item.fileCofTambahan ?? []).length && !(item.fileSukTambahan ?? []).length ? (
                           <span className={styles.redup}>–</span>
                         ) : null}
                       </div>

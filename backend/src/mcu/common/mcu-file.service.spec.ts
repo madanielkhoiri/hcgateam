@@ -53,13 +53,21 @@ describe('McuFileService', () => {
 
     it('menolak ekstensi selain PDF/JPG/PNG/WEBP', () => {
       const file = buatFilePalsu(1024, 'dokumen.docx');
-      expect(() => service.simpan(file, 'hasil-mcu')).toThrow('Format file harus PDF, JPG, PNG, atau WEBP');
+      expect(() => service.simpan(file, 'hasil-mcu')).toThrow('Format file harus PDF atau gambar');
     });
 
     it('menyimpan file valid dan mengembalikan path relatif mcu/<kategori>/...', () => {
       const path = service.simpan(buatFilePalsu(1024), 'hasil-follow-up');
 
       expect(path).toMatch(/^mcu\/hasil-follow-up\/\d+-[0-9a-f-]+\.pdf$/);
+      expect(existsSync(join(direktoriUji, 'uploads', path))).toBe(true);
+    });
+
+    it('menolak SIM berbentuk PDF dan menerima foto HEIC', () => {
+      expect(() => service.simpan(buatFilePalsu(1024, 'sim.pdf'), 'sim')).toThrow('SIM harus berupa file foto');
+
+      const path = service.simpan(buatFilePalsu(1024, 'sim.heic'), 'sim');
+      expect(path).toMatch(/^mcu\/sim\/\d+-[0-9a-f-]+\.heic$/);
       expect(existsSync(join(direktoriUji, 'uploads', path))).toBe(true);
     });
   });

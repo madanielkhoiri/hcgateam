@@ -155,6 +155,18 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
     );
   });
 
+  it.each(['OPD', 'PRO'])('memetakan kode departemen %s ke master PRODUKSI', async (kode) => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 7, namaDepartemen: 'PRODUKSI' }]);
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ departemen: kode }) },
+      departemen: { findMany },
+    };
+    const akses = new McuAksesService(prisma as any);
+
+    await expect(akses.departemenDariAkun(aktorAdminDept as any)).resolves.toEqual([{ id: 7, namaDepartemen: 'PRODUKSI' }]);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { namaDepartemen: { equals: 'PRODUKSI', mode: 'insensitive' }, aktif: true } }));
+  });
+
   it('akun tanpa departemen tidak memegang departemen apa pun', async () => {
     const findMany = jest.fn();
     const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ departemen: null }) }, departemen: { findMany } };

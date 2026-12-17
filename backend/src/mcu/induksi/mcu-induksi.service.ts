@@ -325,10 +325,18 @@ export class McuInduksiService {
         induksiUlang: null,
         hasilMcu: { jadwalMcu: { karyawan: { tanggalMcuExpired: target } } },
       },
-      include: { hasilMcu: { select: { jadwalMcu: { select: {
-        karyawan: { select: { id: true, nama: true, nik: true, tanggalMcuExpired: true } },
-        departemen: { select: { namaDepartemen: true } },
-      } } } },
+      include: {
+        hasilMcu: {
+          select: {
+            jadwalMcu: {
+              select: {
+                karyawan: { select: { id: true, nama: true, nik: true, tanggalMcuExpired: true } },
+                departemen: { select: { namaDepartemen: true } },
+              },
+            },
+          },
+        },
+      },
     });
     let terkirim = 0;
     for (const item of rekomendasi) {

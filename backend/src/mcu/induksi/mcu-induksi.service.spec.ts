@@ -5,6 +5,7 @@ import { McuAksesService } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
+import { hariIni, tambahHari } from '../mcu-date.util';
 import { McuInduksiService } from './mcu-induksi.service';
 
 function aktor(role: UserRole, id = 1): AktorMcu {
@@ -161,17 +162,32 @@ describe('McuInduksiService.daftarkan', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('menolak jadwal kurang dari H-7', async () => {
+    const { service, create } = buatService();
+    const tanggal = tambahHari(hariIni(), 6).toISOString().slice(0, 10);
+
+    await expect(service.daftarkan(1, { tanggalPelaksanaan: tanggal } as any, aktor(UserRole.HC))).rejects.toThrow('minimal H-7');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('menolak jadwal selain Selasa, Kamis, atau Minggu', async () => {
+    const { service, create } = buatService();
+
+    await expect(service.daftarkan(1, { tanggalPelaksanaan: '2099-01-10' } as any, aktor(UserRole.HC))).rejects.toThrow('Selasa, Kamis, atau Minggu');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('berhasil mengajukan -> DIAJUKAN (menunggu persetujuan SHE)', async () => {
     const { service, create } = buatService();
 
-    await service.daftarkan(1, { tanggalPelaksanaan: '2099-01-10', catatan: 'Segera', fileLampiran: 'induksi-ulang/a.pdf' } as any, aktor(UserRole.HC));
+    await service.daftarkan(1, { tanggalPelaksanaan: '2099-01-11', catatan: 'Segera', fileLampiran: 'induksi-ulang/a.pdf' } as any, aktor(UserRole.HC));
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: StatusInduksiUlang.DIAJUKAN,
           fileLampiran: 'induksi-ulang/a.pdf',
-          tanggalPelaksanaan: new Date('2099-01-10T12:00:00.000Z'),
+          tanggalPelaksanaan: new Date('2099-01-11T12:00:00.000Z'),
         }),
       }),
     );

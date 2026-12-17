@@ -257,6 +257,8 @@ export type RekomendasiSaya = {
     suratRujukanFu: string | null;
     fileCof?: string | null;
     fileSuk?: string | null;
+    fileCofTambahan?: string[];
+    fileSukTambahan?: string[];
     nomorSuratRujukan: string | null;
     followUp: {
       id: number;
@@ -348,7 +350,6 @@ export type InduksiUlang = {
   };
   departemen: { id: number; namaDepartemen: string };
   /** Null untuk induksi ulang tambahan (tanpa MCU baru). */
-  rekomendasiPemic: { id: number; tanggalSubmit: string; siklusKe: number } | null;
   tambahan?: boolean;
   alasanTambahan?: string | null;
   she: { id: number; name: string } | null;
