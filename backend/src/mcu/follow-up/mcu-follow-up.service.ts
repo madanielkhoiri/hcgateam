@@ -383,14 +383,16 @@ export class McuFollowUpService {
   }
 
   /**
-   * Admin Dept (HC sebagai cadangan) mengajukan tanggal & klinik FU di dalam
-   * rentang yang ditentukan Dokter. Klinik tujuan dikabari lewat WA ke nomor
-   * akun klinik, lalu klinik mengupload hasil FU.
+   * Admin Dept menetapkan tanggal & klinik FU di dalam rentang yang ditentukan
+   * Dokter. HC dapat membantu sebagai cadangan. Klinik tujuan dikabari, lalu
+   * mengupload hasil FU setelah tanggal pelaksanaan.
    */
   async pilihTanggal(id: number, dto: PilihTanggalFuDto, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
     const followUp = await this.detail(id, aktor);
-    await this.akses.wajibDepartemenSendiri(aktor, followUp.karyawan.departemenId);
+    if (this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT)) {
+      await this.akses.wajibDepartemenSendiri(aktor, followUp.karyawan.departemenId);
+    }
 
     if (followUp.status === StatusFollowUp.SELESAI || followUp.status === StatusFollowUp.TERLAKSANA) {
       throw new BadRequestException(
@@ -528,6 +530,15 @@ export class McuFollowUpService {
 
     if (followUp.status === StatusFollowUp.SELESAI) {
       throw new BadRequestException('Follow Up ini sudah ditutup');
+    }
+
+    if (followUp.status !== StatusFollowUp.TERJADWAL || !followUp.tanggalPilihanKaryawan) {
+      throw new BadRequestException('Pilih dan tetapkan tanggal Follow Up sebelum mengupload hasil');
+    }
+    if (selisihHari(hariIni(), followUp.tanggalPilihanKaryawan) > 0) {
+      throw new BadRequestException(
+        `Follow Up baru dijadwalkan ${formatTanggalIndonesia(followUp.tanggalPilihanKaryawan)}. Upload hasil setelah pemeriksaan.`
+      );
     }
 
     const path = this.berkas.simpan(file, 'hasil-follow-up');

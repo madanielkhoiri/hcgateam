@@ -17,12 +17,14 @@ function followUpFixture(overrides: Partial<{
   batasWaktuFu: Date | null;
   karyawanId: number;
   tanggalMcu: Date;
+  tanggalPilihanKaryawan: Date | null;
 }> = {}) {
   return {
     id: 1,
     karyawanId: overrides.karyawanId ?? 7,
     status: overrides.status ?? StatusFollowUp.MENUNGGU_TANGGAL,
     batasWaktuFu: overrides.batasWaktuFu ?? null,
+    tanggalPilihanKaryawan: overrides.tanggalPilihanKaryawan ?? null,
     jumlahReminderHc: 0,
     karyawan: {
       id: 7,
@@ -149,14 +151,10 @@ describe('McuFollowUpService.tetapkanBatas', () => {
 });
 
 describe('McuFollowUpService.pilihTanggal', () => {
-  it('karyawan tidak lagi mengajukan jadwal FU sendiri (Admin Dept yang mengajukan)', async () => {
-    const { service } = buatService({
-      followUp: followUpFixture({ karyawanId: 7, batasWaktuFu: tambahHari(hariIni(), 5) }),
-      karyawanDariAkun: { id: 7 },
-    });
-
+  it('karyawan tidak dapat menentukan jadwal FU; Admin Dept yang menetapkan', async () => {
+    const { service } = buatService({ followUp: followUpFixture({ batasWaktuFu: tambahHari(hariIni(), 5) }) });
     await expect(
-      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()), klinikId: 5 } as any, aktor(UserRole.KARYAWAN)),
+      service.pilihTanggal(1, { tanggalPilihanKaryawan: isoTanggal(hariIni()), klinikId: 5 } as any, aktor(UserRole.KARYAWAN, 70)),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -240,8 +238,24 @@ describe('McuFollowUpService.unggahHasil', () => {
     await expect(service.unggahHasil(1, FILE, aktor(UserRole.HC))).rejects.toThrow('Follow Up ini sudah ditutup');
   });
 
+  it('menolak upload hasil sebelum tanggal FU dipilih', async () => {
+    const { service } = buatService({ followUp: followUpFixture() });
+
+    await expect(service.unggahHasil(1, FILE, aktor(UserRole.HC, 9))).rejects.toThrow('Pilih dan tetapkan tanggal');
+  });
+
+  it('menolak upload hasil sebelum tanggal pelaksanaan FU', async () => {
+    const { service } = buatService({
+      followUp: followUpFixture({ status: StatusFollowUp.TERJADWAL, tanggalPilihanKaryawan: tambahHari(hariIni(), 2) }),
+    });
+
+    await expect(service.unggahHasil(1, FILE, aktor(UserRole.HC, 9))).rejects.toThrow('Upload hasil setelah pemeriksaan');
+  });
+
   it('berhasil upload -> catat hasilFollowUp MENUNGGU review & followUp jadi TERLAKSANA', async () => {
-    const { service, hasilFollowUpCreate, followUpUpdateDalamTx } = buatService();
+    const { service, hasilFollowUpCreate, followUpUpdateDalamTx } = buatService({
+      followUp: followUpFixture({ status: StatusFollowUp.TERJADWAL, tanggalPilihanKaryawan: hariIni() }),
+    });
 
     await service.unggahHasil(1, FILE, aktor(UserRole.HC, 9));
 

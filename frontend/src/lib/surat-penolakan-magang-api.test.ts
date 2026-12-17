@@ -56,6 +56,6 @@ describe("formatTanggal", () => {
  });
 
  it("memformat dalam UTC (tidak bergantung timezone mesin)", () => {
- expect(formatTanggal("2026-03-05T23:00:00.000Z")).toBe("05 Mar 2026");
+ expect(formatTanggal("2026-03-05T23:00:00.000Z")).toBe("05 - Mar - 2026");
  });
 });

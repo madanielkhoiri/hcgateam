@@ -64,6 +64,11 @@ describe('WhatsappService.aktif', () => {
 
     expect(service.aktif).toBe(false);
   });
+
+  it('true kalau token khusus HC atau Comben tersedia tanpa token default', () => {
+    expect(buatServiceDenganToken(undefined, 'token-hc').aktif).toBe(true);
+    expect(buatServiceDenganToken(undefined, undefined, 'token-comben').aktif).toBe(true);
+  });
 });
 
 describe('WhatsappService.kirim', () => {
@@ -91,7 +96,7 @@ describe('WhatsappService.kirim', () => {
 
   it('mengirim ke endpoint Fonnte dengan header dan body yang benar', async () => {
     const service = buatServiceDenganToken('token-123');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     const hasil = await service.kirim('08123456789', 'Halo dunia');
@@ -122,6 +127,15 @@ describe('WhatsappService.kirim', () => {
     expect(hasil).toBe(false);
   });
 
+  it('return false kalau Fonnte menolak pesan walau HTTP 2xx', async () => {
+    const service = buatServiceDenganToken('token-123');
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: false, reason: 'device disconnected' }) }) as unknown as typeof fetch;
+
+    const hasil = await service.kirim('08123456789', 'Halo');
+
+    expect(hasil).toBe(false);
+  });
+
   it('return false kalau fetch melempar error (network gagal)', async () => {
     const service = buatServiceDenganToken('token-123');
     global.fetch = jest.fn().mockRejectedValue(new Error('Network error')) as unknown as typeof fetch;
@@ -133,7 +147,7 @@ describe('WhatsappService.kirim', () => {
 
   it('menyertakan parameter url & filename kalau ada lampiran', async () => {
     const service = buatServiceDenganToken('token-123');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Jadwal berubah', {
@@ -148,7 +162,7 @@ describe('WhatsappService.kirim', () => {
 
   it('tidak menyertakan parameter url sama sekali kalau tanpa lampiran', async () => {
     const service = buatServiceDenganToken('token-123');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Halo tanpa lampiran');
@@ -159,7 +173,7 @@ describe('WhatsappService.kirim', () => {
 
   it('departemen "HC" memakai FONNTE_TOKEN_HC, bukan FONNTE_TOKEN default', async () => {
     const service = buatServiceDenganToken('token-ga', 'token-hc');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Halo', undefined, 'HC');
@@ -172,7 +186,7 @@ describe('WhatsappService.kirim', () => {
 
   it('departemen "HC" fallback ke FONNTE_TOKEN default kalau FONNTE_TOKEN_HC belum diisi', async () => {
     const service = buatServiceDenganToken('token-ga', undefined);
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Halo', undefined, 'HC');
@@ -183,9 +197,21 @@ describe('WhatsappService.kirim', () => {
     );
   });
 
+  it('token khusus HC tetap dapat mengirim meski FONNTE_TOKEN default kosong', async () => {
+    const service = buatServiceDenganToken(undefined, 'token-hc');
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(service.kirim('08123456789', 'Halo', undefined, 'HC')).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.fonnte.com/send',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'token-hc' }) }),
+    );
+  });
+
   it('tanpa departemen tetap memakai FONNTE_TOKEN default walau FONNTE_TOKEN_HC terisi', async () => {
     const service = buatServiceDenganToken('token-ga', 'token-hc');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Halo');
@@ -198,7 +224,7 @@ describe('WhatsappService.kirim', () => {
 
   it('departemen "COMBEN" memakai FONNTE_TOKEN_COMBEN', async () => {
     const service = buatServiceDenganToken('token-ga', 'token-hc', 'token-comben');
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
 
     await service.kirim('08123456789', 'Halo', undefined, 'COMBEN');

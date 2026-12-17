@@ -171,7 +171,7 @@ describe("format tampilan MCU", () => {
  });
 
  it("formatTanggal memformat tanggal ISO ke format Indonesia", () => {
- expect(formatTanggal("2026-03-05T00:00:00.000Z")).toBe("05 Mar 2026");
+ expect(formatTanggal("2026-03-05T00:00:00.000Z")).toBe("05 - Mar - 2026");
  });
 
  it("formatWaktu menampilkan '-' untuk nilai kosong", () => {
