@@ -43,7 +43,7 @@ export default function PetugasInduksiPage() {
     <div className={styles.breadcrumb}><Link href="/hc/mcu"><ArrowLeft size={14} /> MCU Periodik</Link><span>/</span><strong>Petugas Induksi</strong></div>
     <div className={styles.pageHead}><div className={styles.pageTitle}><span className={styles.pageIcon}><Users size={24}/></span><div><h1>Petugas Induksi</h1><p>Admin Dept PRODUKSI mengajukan jadwal re-induksi. Akun OPD yang ditunjuk hanya mengunggah berkas pendukung.</p></div></div></div>
     {galat ? <Pesan jenis="error">{galat}</Pesan> : null}{sukses ? <Pesan jenis="sukses">{sukses}</Pesan> : null}
-    <Panel judul="Petugas Unggah Berkas Induksi" keterangan="Pilih akun PRODUKSI/OPD atau PLANT yang boleh mengunggah lampiran setelah Admin Dept mengajukan re-induksi. Hak jadwal tetap milik Admin Dept.">
+    <Panel judul="Admin OPD — Unggah Berkas Induksi" keterangan="Hanya akun dengan jabatan Admin OPD di departemen PRODUKSI yang dapat dipilih. Admin Dept tetap mengajukan dan menentukan jadwal re-induksi.">
       <label style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 12px', border: '1px solid #d6e0ed', borderRadius: 10, marginBottom: 14, maxWidth: 520 }}><Search size={15}/><input style={{ width: '100%', border: 0, outline: 0, background: 'transparent' }} value={kata} onChange={(e) => setKata(e.target.value)} placeholder="Cari nama, NRP, jabatan, atau departemen" /></label>
       {memuat ? <Memuat/> : <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Nama / NRP</th><th>Departemen</th><th>Jabatan</th><th>Unggah Berkas Induksi</th></tr></thead><tbody>
         {hasil.map((item) => <tr key={item.id}>
