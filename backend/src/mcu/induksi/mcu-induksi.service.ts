@@ -125,8 +125,8 @@ export class TambahBerkasInduksiDto {
   @IsArray() @ArrayMinSize(1) @IsString({ each: true })
   paths: string[];
 
-  @IsArray() @ArrayMinSize(1) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(120, { each: true })
-  keterangan: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(120, { each: true })
+  keterangan?: string[];
 }
 
 export class SelesaikanInduksiDto {
@@ -299,14 +299,14 @@ export class McuInduksiService {
     });
   }
 
-  async tambahLampiran(id: number, paths: string[], keterangan: string[], aktor: AktorMcu) {
+  async tambahLampiran(id: number, paths: string[], keterangan: string[] | undefined, aktor: AktorMcu) {
     if (!this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)) {
       this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
     }
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
-    if (!paths.length || paths.length !== keterangan.length || keterangan.some((item) => !item.trim() || item.trim().length > 120)) {
-      throw new BadRequestException('Setiap berkas wajib memiliki keterangan maksimal 120 karakter');
+    if (!paths.length || (keterangan?.length ?? 0) > paths.length || (keterangan ?? []).some((item) => item.trim().length > 120)) {
+      throw new BadRequestException('Keterangan lampiran maksimal 120 karakter dan tidak boleh melebihi jumlah berkas');
     }
     if (paths.some((path) => !path.startsWith('mcu/induksi-ulang/'))) {
       throw new BadRequestException('Pilih minimal satu berkas induksi yang valid');
@@ -317,7 +317,7 @@ export class McuInduksiService {
       where: { id },
       data: {
         fileLampiranTambahan: { push: paths },
-        fileLampiranKeterangan: [...keteranganLama, ...keterangan.map((item) => item.trim())],
+        fileLampiranKeterangan: [...keteranganLama, ...paths.map((_, index) => (keterangan?.[index] ?? '').trim())],
       },
       include: INDUKSI_INCLUDE,
     });

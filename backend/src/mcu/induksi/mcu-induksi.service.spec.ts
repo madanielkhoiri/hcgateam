@@ -468,27 +468,39 @@ describe('McuInduksiService.tambahLampiran', () => {
     }));
   });
 
-  it('menolak jumlah keterangan yang tidak sama dengan jumlah berkas', async () => {
+  it('mengizinkan lampiran dengan keterangan yang hanya diisi sebagian', async () => {
     const { service, update } = buatService();
+    const paths = ['mcu/induksi-ulang/sim.jpg', 'mcu/induksi-ulang/cof.pdf'];
 
-    await expect(service.tambahLampiran(
-      1,
-      ['mcu/induksi-ulang/sim.jpg', 'mcu/induksi-ulang/cof.pdf'],
-      ['SIM Operator'],
-      operator,
-    )).rejects.toThrow('Setiap berkas wajib memiliki keterangan');
-    expect(update).not.toHaveBeenCalled();
+    await service.tambahLampiran(1, paths, ['SIM Operator'], operator);
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        fileLampiranTambahan: { push: paths },
+        fileLampiranKeterangan: ['SIM Operator', ''],
+      }),
+    }));
   });
 
-  it('menolak keterangan kosong', async () => {
+  it('mengizinkan semua lampiran tanpa keterangan', async () => {
+    const { service, update } = buatService();
+
+    await service.tambahLampiran(1, ['mcu/induksi-ulang/sim.jpg'], undefined, operator);
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ fileLampiranKeterangan: [''] }),
+    }));
+  });
+
+  it('menolak keterangan lebih banyak daripada berkas', async () => {
     const { service, update } = buatService();
 
     await expect(service.tambahLampiran(
       1,
       ['mcu/induksi-ulang/sim.jpg'],
-      ['  '],
+      ['SIM', 'SUK'],
       operator,
-    )).rejects.toThrow('Setiap berkas wajib memiliki keterangan');
+    )).rejects.toThrow('tidak boleh melebihi jumlah berkas');
     expect(update).not.toHaveBeenCalled();
   });
 });

@@ -289,7 +289,7 @@ export default function InduksiUlangPage() {
   }
 
   function simpanBerkasTambahan() {
-    if (!dialogBerkas || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length || inputKeteranganBerkas.some((item) => !item.trim())) return;
+    if (!dialogBerkas || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length) return;
     const item = dialogBerkas;
     void jalankan(
       () => mcuApi.kirim(`/induksi-ulang/${item.id}/berkas`, { paths: inputBerkas, keterangan: inputKeteranganBerkas }),
@@ -1071,10 +1071,10 @@ export default function InduksiUlangPage() {
           judul={`Tambah Berkas - ${dialogBerkas.karyawan.nama}`}
           keterangan="Unggah berkas pendukung atau sertifikat tambahan. Bisa memilih beberapa foto/PDF atau mengambil foto langsung dari kamera."
           onTutup={() => setDialogBerkas(null)}
-          aksi={<>{tombolBatal(() => setDialogBerkas(null))}<button type="button" className={styles.tombol} onClick={simpanBerkasTambahan} disabled={proses || mengunggah || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length || inputKeteranganBerkas.some((item) => !item.trim())}>{proses ? 'Menyimpan...' : 'Simpan Berkas'}</button></>}
+          aksi={<>{tombolBatal(() => setDialogBerkas(null))}<button type="button" className={styles.tombol} onClick={simpanBerkasTambahan} disabled={proses || mengunggah || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length}>{proses ? 'Menyimpan...' : 'Simpan Berkas'}</button></>}
         >
           <div className={styles.formGrid}>{inputUnggah('Berkas / Sertifikat (bisa lebih dari satu)')}</div>
-          {inputBerkas.map((path, index) => <Field key={`${path}-${index}`} label={`Keterangan berkas ${index + 1}`} lebar>
+          {inputBerkas.map((path, index) => <Field key={`${path}-${index}`} label={`Keterangan berkas ${index + 1} (opsional)`} lebar>
             <input
               type="text"
               value={inputKeteranganBerkas[index] ?? ''}
