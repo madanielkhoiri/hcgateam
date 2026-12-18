@@ -35,8 +35,8 @@ export const LABEL_PERAN: Partial<Record<UserRole, string>> = {
   KLINIK: 'Klinik Provider',
 };
 
-export const MCU_HAK_JADWALKAN_INDUKSI = 'MCU_INDUKSI_JADWALKAN';
-export const MCU_HAK_UNGGAH_BERKAS_INDUKSI = 'MCU_INDUKSI_UNGGAH_BERKAS';
+const NAMA_DEPT_PRODUKSI = ['PRODUKSI', 'PRO', 'OPD'];
+const NAMA_DEPT_PLANT = ['PLANT', 'PLT'];
 
 @Injectable()
 export class McuAksesService {
@@ -77,8 +77,31 @@ export class McuAksesService {
     return peran.some((item) => dimiliki.includes(item));
   }
 
-  punyaHakInduksi(aktor: AktorMcu, hak: string): boolean {
-    return Boolean(aktor.accessKeys?.includes(hak));
+  /** Pengunggah berkas induksi ditentukan oleh penugasan jabatan dan departemen.
+   * Admin OPD mengurus Operator Produksi; Admin Plant mengurus karyawan Plant.
+   */
+  async bolehUnggahBerkasInduksi(aktor: AktorMcu): Promise<boolean> {
+    if (this.punyaPeran(aktor, UserRole.HC)) return true;
+    const akun = await this.prisma.user.findUnique({
+      where: { id: aktor.id },
+      select: {
+        isActive: true,
+        jabatan: true,
+        departemen: true,
+        profilKaryawan: { select: { jabatan: true, departemen: { select: { namaDepartemen: true } } } },
+      },
+    });
+    if (!akun?.isActive) return false;
+    const dept = (akun.departemen?.trim() || akun.profilKaryawan?.departemen.namaDepartemen || '').toLocaleUpperCase('id-ID');
+    const jabatan = (akun.jabatan?.trim() || akun.profilKaryawan?.jabatan || '').toLocaleUpperCase('id-ID').replace(/[._-]+/g, ' ');
+    return (NAMA_DEPT_PRODUKSI.includes(dept) && /\bADMIN\s+OPD\b|\bOPD\s+ADMIN\b/.test(jabatan)) ||
+      (NAMA_DEPT_PLANT.includes(dept) && /\bADMIN\s+PLANT\b|\bPLANT\s+ADMIN\b/.test(jabatan));
+  }
+
+  async wajibBolehUnggahBerkasInduksi(aktor: AktorMcu): Promise<void> {
+    if (!(await this.bolehUnggahBerkasInduksi(aktor))) {
+      throw new ForbiddenException('Unggah lampiran induksi hanya untuk Admin OPD Produksi atau Admin Plant');
+    }
   }
 
   wajibJadwalkanInduksi(aktor: AktorMcu): void {
@@ -170,9 +193,9 @@ export class McuAksesService {
     });
     const profil = await this.karyawanDariAkun(aktor);
     const namaAsli = akun?.departemen?.trim() || profil?.departemen?.namaDepartemen;
-    // OPD adalah sebutan unit operasi; pada master data MCU unit ini bernama PRODUKSI.
-    const kodeDept = namaAsli?.toLocaleUpperCase('id-ID');
-    const nama = kodeDept === 'OPD' || kodeDept === 'PRO' ? 'PRODUKSI' : namaAsli;
+    const kodeDept = namaAsli?.trim().toLocaleUpperCase('id-ID');
+    const nama = NAMA_DEPT_PRODUKSI.includes(kodeDept ?? '') ? 'PRODUKSI'
+      : NAMA_DEPT_PLANT.includes(kodeDept ?? '') ? 'PLANT' : namaAsli?.trim();
 
     if (!nama) {
       return [];

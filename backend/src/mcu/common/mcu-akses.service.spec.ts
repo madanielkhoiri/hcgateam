@@ -77,6 +77,40 @@ describe('McuAksesService.wajibPeran', () => {
   });
 });
 
+describe('McuAksesService.bolehUnggahBerkasInduksi', () => {
+  function buatAkses(departemen: string, jabatan: string, role = UserRole.KARYAWAN) {
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ isActive: true, departemen, jabatan, profilKaryawan: null }) },
+    };
+    return { akses: new McuAksesService(prisma as any), aktor: aktor(role) };
+  }
+
+  it.each([
+    ['PRODUKSI', 'Admin OPD'],
+    ['OPD', 'ADMIN OPD'],
+    ['PLANT', 'Admin Plant'],
+    ['PLT', 'PLANT ADMIN'],
+  ])('mengizinkan penanggung jawab %s / %s', async (departemen, jabatan) => {
+    const { akses, aktor } = buatAkses(departemen, jabatan);
+    await expect(akses.bolehUnggahBerkasInduksi(aktor)).resolves.toBe(true);
+  });
+
+  it.each([
+    ['PRODUKSI', 'OPERATOR'],
+    ['PLANT', 'MEKANIK'],
+    ['FUEL', 'ADMIN OPD'],
+  ])('menolak jabatan/departemen yang bukan petugas (%s / %s)', async (departemen, jabatan) => {
+    const { akses, aktor } = buatAkses(departemen, jabatan);
+    await expect(akses.bolehUnggahBerkasInduksi(aktor)).resolves.toBe(false);
+  });
+
+  it('menolak akun tidak aktif walaupun jabatannya sesuai', async () => {
+    const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ isActive: false, departemen: 'PRODUKSI', jabatan: 'ADMIN OPD' }) } };
+    const akses = new McuAksesService(prisma as any);
+    await expect(akses.bolehUnggahBerkasInduksi(aktor(UserRole.KARYAWAN))).resolves.toBe(false);
+  });
+});
+
 describe('McuAksesService.tipePengunggah', () => {
   const akses = new McuAksesService({} as any);
 
@@ -118,6 +152,7 @@ describe('McuAksesService.wajibDepartemenSendiri', () => {
   it('Admin Dept ditolak kalau departemenId bukan yang dia pegang', async () => {
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
+      karyawan: { findUnique: jest.fn().mockResolvedValue(null) },
       departemen: { findMany: jest.fn().mockResolvedValue([{ id: 1, namaDepartemen: 'GA' }]) },
     };
     const akses = new McuAksesService(prisma as any);
@@ -130,6 +165,7 @@ describe('McuAksesService.wajibDepartemenSendiri', () => {
   it('Admin Dept diizinkan untuk departemen yang memang dia pegang', async () => {
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
+      karyawan: { findUnique: jest.fn().mockResolvedValue(null) },
       departemen: { findMany: jest.fn().mockResolvedValue([{ id: 5, namaDepartemen: 'GA' }]) },
     };
     const akses = new McuAksesService(prisma as any);
@@ -145,13 +181,14 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
     const findMany = jest.fn().mockResolvedValue([{ id: 5, namaDepartemen: 'PLANT' }]);
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ departemen: ' plant ' }) },
+      karyawan: { findUnique: jest.fn().mockResolvedValue(null) },
       departemen: { findMany },
     };
     const akses = new McuAksesService(prisma as any);
 
     await expect(akses.departemenDariAkun(aktorAdminDept as any)).resolves.toEqual([{ id: 5, namaDepartemen: 'PLANT' }]);
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ namaDepartemen: { equals: 'plant', mode: 'insensitive' } }) }),
+      expect.objectContaining({ where: expect.objectContaining({ namaDepartemen: { equals: 'PLANT', mode: 'insensitive' } }) }),
     );
   });
 
@@ -159,6 +196,7 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
     const findMany = jest.fn().mockResolvedValue([{ id: 7, namaDepartemen: 'PRODUKSI' }]);
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ departemen: kode }) },
+      karyawan: { findUnique: jest.fn().mockResolvedValue(null) },
       departemen: { findMany },
     };
     const akses = new McuAksesService(prisma as any);
@@ -169,7 +207,7 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
 
   it('akun tanpa departemen tidak memegang departemen apa pun', async () => {
     const findMany = jest.fn();
-    const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ departemen: null }) }, departemen: { findMany } };
+    const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ departemen: null }) }, karyawan: { findUnique: jest.fn().mockResolvedValue(null) }, departemen: { findMany } };
     const akses = new McuAksesService(prisma as any);
 
     await expect(akses.departemenDariAkun(aktorAdminDept as any)).resolves.toEqual([]);
@@ -181,6 +219,7 @@ describe('McuAksesService.departemenLingkup / saringDepartemen', () => {
   function buat(departemenAkun: string | null, master: Array<{ id: number; namaDepartemen: string }>) {
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ departemen: departemenAkun }) },
+      karyawan: { findUnique: jest.fn().mockResolvedValue(null) },
       departemen: { findMany: jest.fn().mockResolvedValue(master) },
     };
     return new McuAksesService(prisma as any);

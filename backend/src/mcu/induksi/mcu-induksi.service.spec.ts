@@ -2,7 +2,6 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { StatusInduksiUlang, StatusKerja, StatusKesehatanDirumahkan, StatusRekomendasi, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
-import { MCU_HAK_UNGGAH_BERKAS_INDUKSI } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
@@ -58,6 +57,7 @@ function buatService(overrides: {
   karyawanUpdate?: jest.Mock;
   induksiUpdateDalamTx?: jest.Mock;
   karyawanUpdateDalamTx?: jest.Mock;
+  userAccount?: { departemen?: string; jabatan?: string; isActive?: boolean };
 } = {}) {
   const create = overrides.create ?? jest.fn(({ data }) => Promise.resolve({ id: 1, ...data, karyawan: { id: 7, nik: '1', nama: 'Budi' }, departemen: { id: 3 } }));
   const update = overrides.update ?? jest.fn(({ data }) => Promise.resolve({ ...(induksiFixture() as object), ...data }));
@@ -85,7 +85,7 @@ function buatService(overrides: {
       ),
       update: karyawanUpdate,
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA" }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ departemen: "GA", jabatan: null, isActive: true, ...overrides.userAccount }) },
     departemen: { findMany: overrides.departemenFindMany ?? jest.fn().mockResolvedValue([{ id: 3 }]) },
     $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
       callback({
@@ -438,10 +438,7 @@ describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => 
 });
 
 describe('McuInduksiService.tambahLampiran', () => {
-  const operator = {
-    ...aktor(UserRole.KARYAWAN, 99),
-    accessKeys: [MCU_HAK_UNGGAH_BERKAS_INDUKSI],
-  };
+  const adminDept = aktor(UserRole.ADMIN_DEPT, 99);
 
   it('menyimpan banyak berkas dummy beserta keterangan, menjaga posisi label berkas lama', async () => {
     const existing = {
@@ -449,7 +446,7 @@ describe('McuInduksiService.tambahLampiran', () => {
       fileLampiranTambahan: ['mcu/induksi-ulang/berkas-lama.pdf'],
       fileLampiranKeterangan: [],
     };
-    const { service, update } = buatService({ induksi: existing });
+    const { service, update } = buatService({ induksi: existing, userAccount: { departemen: 'PRODUKSI', jabatan: 'ADMIN OPD' } });
     const paths = [
       'mcu/induksi-ulang/sim-operator.jpg',
       'mcu/induksi-ulang/sertifikat-k3.pdf',
@@ -457,7 +454,7 @@ describe('McuInduksiService.tambahLampiran', () => {
     ];
     const keterangan = ['SIM Operator', 'Sertifikat K3', 'COF dan SUK'];
 
-    await service.tambahLampiran(1, paths, keterangan, operator);
+    await service.tambahLampiran(1, paths, keterangan, adminDept);
 
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 1 },
@@ -469,10 +466,10 @@ describe('McuInduksiService.tambahLampiran', () => {
   });
 
   it('mengizinkan lampiran dengan keterangan yang hanya diisi sebagian', async () => {
-    const { service, update } = buatService();
+    const { service, update } = buatService({ userAccount: { departemen: 'PRODUKSI', jabatan: 'ADMIN OPD' } });
     const paths = ['mcu/induksi-ulang/sim.jpg', 'mcu/induksi-ulang/cof.pdf'];
 
-    await service.tambahLampiran(1, paths, ['SIM Operator'], operator);
+    await service.tambahLampiran(1, paths, ['SIM Operator'], adminDept);
 
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
@@ -483,9 +480,9 @@ describe('McuInduksiService.tambahLampiran', () => {
   });
 
   it('mengizinkan semua lampiran tanpa keterangan', async () => {
-    const { service, update } = buatService();
+    const { service, update } = buatService({ userAccount: { departemen: 'PLANT', jabatan: 'ADMIN PLANT' } });
 
-    await service.tambahLampiran(1, ['mcu/induksi-ulang/sim.jpg'], undefined, operator);
+    await service.tambahLampiran(1, ['mcu/induksi-ulang/sim.jpg'], undefined, adminDept);
 
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ fileLampiranKeterangan: [''] }),
@@ -493,14 +490,23 @@ describe('McuInduksiService.tambahLampiran', () => {
   });
 
   it('menolak keterangan lebih banyak daripada berkas', async () => {
-    const { service, update } = buatService();
+    const { service, update } = buatService({ userAccount: { departemen: 'PLANT', jabatan: 'ADMIN PLANT' } });
 
     await expect(service.tambahLampiran(
       1,
       ['mcu/induksi-ulang/sim.jpg'],
       ['SIM', 'SUK'],
-      operator,
+      adminDept,
     )).rejects.toThrow('tidak boleh melebihi jumlah berkas');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('menolak akun Operator meskipun masih memiliki access key lama', async () => {
+    const { service, update } = buatService({ userAccount: { departemen: 'PRODUKSI', jabatan: 'OPERATOR', isActive: true } });
+    const operatorLama = { ...aktor(UserRole.KARYAWAN, 99), accessKeys: ['MCU_INDUKSI_UNGGAH_BERKAS'] };
+
+    await expect(service.tambahLampiran(1, ['mcu/induksi-ulang/sim.jpg'], undefined, operatorLama))
+      .rejects.toThrow(ForbiddenException);
     expect(update).not.toHaveBeenCalled();
   });
 });

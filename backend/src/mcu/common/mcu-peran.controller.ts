@@ -7,15 +7,11 @@
 // ==================================================
 
 import {
-  BadRequestException,
-  ForbiddenException,
   Controller,
   Get,
   NotFoundException,
   Param,
   Post,
-  Put,
-  Body,
   Res,
   UploadedFile,
   UseGuards,
@@ -25,23 +21,16 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
-import { IsBoolean, IsOptional } from 'class-validator';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RequireAccessKey } from '../../auth/require-access-key.decorator';
 import {
   LABEL_PERAN,
   McuAksesService,
-  MCU_HAK_JADWALKAN_INDUKSI,
-  MCU_HAK_UNGGAH_BERKAS_INDUKSI,
 } from './mcu-akses.service';
 import { Aktor } from './mcu-aktor';
 import type { AktorMcu } from './mcu-aktor';
 import { McuFileService } from './mcu-file.service';
 import { PrismaService } from '../../prisma/prisma.service';
-
-class AturHakPetugasInduksiDto {
-  @IsOptional() @IsBoolean() bisaUnggahBerkas?: boolean;
-}
 
 @Controller('mcu')
 @UseGuards(JwtAuthGuard)
@@ -72,69 +61,57 @@ export class McuPeranController {
       departemen,
       hakInduksi: {
         bisaJadwalkan: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC),
-        bisaUnggahBerkas: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC) || this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI),
+        bisaUnggahBerkas: await this.akses.bolehUnggahBerkasInduksi(aktor),
       },
     };
   }
 
-  /** Daftar akun dengan jabatan Operator dari profil akun atau data karyawan. */
+  /** Daftar Admin OPD/Admin Plant yang bertugas mengunggah lampiran induksi. */
   @Get('petugas-induksi')
   async daftarPetugasInduksi(@Aktor() aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
-    return this.prisma.user.findMany({
+    const rows = await this.prisma.user.findMany({
       where: {
         isActive: true,
         OR: [
-          { jabatan: { contains: 'OPERATOR', mode: 'insensitive' } },
-          { profilKaryawan: { is: { jabatan: { contains: 'OPERATOR', mode: 'insensitive' } } } },
+          { jabatan: { contains: 'ADMIN OPD', mode: 'insensitive' } },
+          { jabatan: { contains: 'OPD ADMIN', mode: 'insensitive' } },
+          { jabatan: { contains: 'ADMIN PLANT', mode: 'insensitive' } },
+          { jabatan: { contains: 'PLANT ADMIN', mode: 'insensitive' } },
+          { profilKaryawan: { is: { OR: [
+            { jabatan: { contains: 'ADMIN OPD', mode: 'insensitive' } },
+            { jabatan: { contains: 'OPD ADMIN', mode: 'insensitive' } },
+            { jabatan: { contains: 'ADMIN PLANT', mode: 'insensitive' } },
+            { jabatan: { contains: 'PLANT ADMIN', mode: 'insensitive' } },
+          ] } } },
         ],
       },
       select: {
-        id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true,
+        id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, isActive: true,
         profilKaryawan: { select: { nik: true, jabatan: true, departemen: { select: { namaDepartemen: true } } } },
       },
       orderBy: [{ departemen: 'asc' }, { name: 'asc' }],
-    }).then((rows) => rows.map((user) => ({
-      id: user.id,
-      name: user.name,
-      nrp: user.profilKaryawan?.nik ?? user.nrp,
-      departemen: user.profilKaryawan?.departemen.namaDepartemen ?? user.departemen,
-      jabatan: user.profilKaryawan?.jabatan ?? user.jabatan,
-      role: user.role,
-      hakInduksi: {
-        bisaJadwalkan: false,
-        bisaUnggahBerkas: user.accessKeys.includes(MCU_HAK_UNGGAH_BERKAS_INDUKSI),
-      },
-    })));
-  }
-
-  /** Admin HC hanya dapat menunjuk akun dengan jabatan Operator. */
-  @Put('petugas-induksi/:id')
-  async aturPetugasInduksi(
-    @Aktor() aktor: AktorMcu,
-    @Param('id') id: string,
-    @Body() dto: AturHakPetugasInduksiDto,
-  ) {
-    this.akses.wajibPeran(aktor, UserRole.HC);
-    const userId = Number(id);
-    if (!Number.isSafeInteger(userId) || userId < 1) throw new BadRequestException('ID akun tidak valid');
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true, departemen: true, jabatan: true, accessKeys: true,
-        profilKaryawan: { select: { jabatan: true, departemen: { select: { namaDepartemen: true } } } },
-      },
     });
-    if (!user) throw new NotFoundException('Akun tidak ditemukan');
-    const jabatan = (user.profilKaryawan?.jabatan ?? user.jabatan)?.toLocaleUpperCase('id-ID') ?? '';
-    if (!jabatan.includes('OPERATOR')) {
-      throw new BadRequestException('Hak unggah lampiran induksi hanya dapat diberikan kepada akun dengan jabatan Operator');
-    }
-    const keys = user.accessKeys.filter((key) => key !== MCU_HAK_JADWALKAN_INDUKSI && key !== MCU_HAK_UNGGAH_BERKAS_INDUKSI);
-    if (dto.bisaUnggahBerkas) keys.push(MCU_HAK_UNGGAH_BERKAS_INDUKSI);
-    if (dto.bisaUnggahBerkas && !keys.includes('HC_MCU')) keys.push('HC_MCU');
-    await this.prisma.user.update({ where: { id: user.id }, data: { accessKeys: keys } });
-    return { id: user.id, hakInduksi: { bisaJadwalkan: false, bisaUnggahBerkas: Boolean(dto.bisaUnggahBerkas) } };
+    return rows.map((user) => {
+      const departemen = user.departemen?.trim() || user.profilKaryawan?.departemen.namaDepartemen;
+      const kode = departemen?.trim().toLocaleUpperCase('id-ID');
+      const namaDepartemen = ['OPD', 'PRO'].includes(kode ?? '') ? 'PRODUKSI' : kode === 'PLT' ? 'PLANT' : departemen;
+      const jabatan = user.jabatan?.trim() || user.profilKaryawan?.jabatan;
+      const jabatanNormal = (jabatan ?? '').toLocaleUpperCase('id-ID').replace(/[._-]+/g, ' ');
+      const deptProduksi = namaDepartemen?.toLocaleUpperCase('id-ID') === 'PRODUKSI';
+      const deptPlant = namaDepartemen?.toLocaleUpperCase('id-ID') === 'PLANT';
+      const petugasBerkas = (deptProduksi && /\bADMIN\s+OPD\b|\bOPD\s+ADMIN\b/.test(jabatanNormal)) ||
+        (deptPlant && /\bADMIN\s+PLANT\b|\bPLANT\s+ADMIN\b/.test(jabatanNormal));
+      return {
+        id: user.id,
+        name: user.name,
+        nrp: user.profilKaryawan?.nik ?? user.nrp,
+        departemen: namaDepartemen,
+        jabatan,
+        role: user.role,
+        hakInduksi: { bisaJadwalkan: user.role === UserRole.ADMIN_DEPT, bisaUnggahBerkas: petugasBerkas },
+      };
+    }).filter((user) => user.hakInduksi.bisaUnggahBerkas);
   }
 
   /**
@@ -143,17 +120,14 @@ export class McuPeranController {
    */
   @Post('dokumen/:kategori')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  unggahDokumen(
+  async unggahDokumen(
     @Aktor() aktor: AktorMcu,
     @Param('kategori') kategoriValue: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
     const kategori = this.berkas.parseKategori(kategoriValue);
     if (kategori === 'induksi-ulang') {
-      if (
-        !this.akses.punyaPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT) &&
-        !this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)
-      ) throw new ForbiddenException('Akun ini belum diberi hak untuk mengunggah berkas induksi');
+      await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
     } else {
       this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.KLINIK, UserRole.ADMIN_DEPT);
     }
