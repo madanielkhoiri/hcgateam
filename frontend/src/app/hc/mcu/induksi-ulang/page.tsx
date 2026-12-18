@@ -142,6 +142,7 @@ export default function InduksiUlangPage() {
   const [inputCatatan, setInputCatatan] = useState('');
   const [inputAlasan, setInputAlasan] = useState('');
   const [inputBerkas, setInputBerkas] = useState<string[]>([]);
+  const [inputKeteranganBerkas, setInputKeteranganBerkas] = useState<string[]>([]);
   const [mengunggah, setMengunggah] = useState(false);
 
   const [cari, setCari] = useState('');
@@ -227,6 +228,7 @@ export default function InduksiUlangPage() {
     setInputCatatan('');
     setInputAlasan('');
     setInputBerkas([]);
+    setInputKeteranganBerkas([]);
   }
 
   async function jalankan(aksi: () => Promise<unknown>, pesanSukses: string, tutup: () => void) {
@@ -259,6 +261,7 @@ export default function InduksiUlangPage() {
         paths.push(hasil.path);
       }
       setInputBerkas((lama) => [...lama, ...paths]);
+      setInputKeteranganBerkas((lama) => [...lama, ...paths.map(() => '')]);
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -286,10 +289,10 @@ export default function InduksiUlangPage() {
   }
 
   function simpanBerkasTambahan() {
-    if (!dialogBerkas || !inputBerkas.length) return;
+    if (!dialogBerkas || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length || inputKeteranganBerkas.some((item) => !item.trim())) return;
     const item = dialogBerkas;
     void jalankan(
-      () => mcuApi.kirim(`/induksi-ulang/${item.id}/berkas`, { paths: inputBerkas }),
+      () => mcuApi.kirim(`/induksi-ulang/${item.id}/berkas`, { paths: inputBerkas, keterangan: inputKeteranganBerkas }),
       `${inputBerkas.length} berkas ditambahkan untuk ${item.karyawan.nama}.`,
       () => setDialogBerkas(null),
     );
@@ -711,7 +714,10 @@ export default function InduksiUlangPage() {
                               Lampiran
                             </button>
                           ) : null}
-                          {item.fileLampiranTambahan?.map((_, index) => <button key={`lampiran-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `lampiran-${index + 2}`)}><FileText size={12}/> Lampiran {index + 2}</button>)}
+                          {item.fileLampiranTambahan?.map((_, index) => {
+                            const label = item.fileLampiranKeterangan?.[index]?.trim() || `Lampiran ${index + 2}`;
+                            return <button key={`lampiran-${index}`} type="button" title={label} className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `lampiran-${index + 2}`)}><FileText size={12}/> {label}</button>;
+                          })}
                           {item.fileBukti ? (
                             <button
                               type="button"
@@ -1065,9 +1071,19 @@ export default function InduksiUlangPage() {
           judul={`Tambah Berkas - ${dialogBerkas.karyawan.nama}`}
           keterangan="Unggah berkas pendukung atau sertifikat tambahan. Bisa memilih beberapa foto/PDF atau mengambil foto langsung dari kamera."
           onTutup={() => setDialogBerkas(null)}
-          aksi={<>{tombolBatal(() => setDialogBerkas(null))}<button type="button" className={styles.tombol} onClick={simpanBerkasTambahan} disabled={proses || mengunggah || !inputBerkas.length}>{proses ? 'Menyimpan...' : 'Simpan Berkas'}</button></>}
+          aksi={<>{tombolBatal(() => setDialogBerkas(null))}<button type="button" className={styles.tombol} onClick={simpanBerkasTambahan} disabled={proses || mengunggah || !inputBerkas.length || inputKeteranganBerkas.length !== inputBerkas.length || inputKeteranganBerkas.some((item) => !item.trim())}>{proses ? 'Menyimpan...' : 'Simpan Berkas'}</button></>}
         >
           <div className={styles.formGrid}>{inputUnggah('Berkas / Sertifikat (bisa lebih dari satu)')}</div>
+          {inputBerkas.map((path, index) => <Field key={`${path}-${index}`} label={`Keterangan berkas ${index + 1}`} lebar>
+            <input
+              type="text"
+              value={inputKeteranganBerkas[index] ?? ''}
+              onChange={(event) => setInputKeteranganBerkas((lama) => lama.map((nilai, i) => i === index ? event.target.value : nilai))}
+              placeholder="Contoh: SIM, COF, SUK, sertifikat MCU"
+              maxLength={120}
+              style={{ width: '100%', minHeight: 40, padding: '9px 11px', border: '1px solid #d6e0ed', borderRadius: 9, background: '#fff' }}
+            />
+          </Field>)}
         </Dialog>
       ) : null}
 

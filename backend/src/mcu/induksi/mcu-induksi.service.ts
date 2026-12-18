@@ -16,7 +16,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { IsArray, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
   Prisma,
@@ -122,8 +122,11 @@ export class UnggahBuktiInduksiDto {
 }
 
 export class TambahBerkasInduksiDto {
-  @IsArray() @IsString({ each: true })
+  @IsArray() @ArrayMinSize(1) @IsString({ each: true })
   paths: string[];
+
+  @IsArray() @ArrayMinSize(1) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(120, { each: true })
+  keterangan: string[];
 }
 
 export class SelesaikanInduksiDto {
@@ -296,18 +299,26 @@ export class McuInduksiService {
     });
   }
 
-  async tambahLampiran(id: number, paths: string[], aktor: AktorMcu) {
+  async tambahLampiran(id: number, paths: string[], keterangan: string[], aktor: AktorMcu) {
     if (!this.akses.punyaHakInduksi(aktor, MCU_HAK_UNGGAH_BERKAS_INDUKSI)) {
       this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
     }
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
-    if (!paths.length || paths.some((path) => !path.startsWith('mcu/induksi-ulang/'))) {
+    if (!paths.length || paths.length !== keterangan.length || keterangan.some((item) => !item.trim() || item.trim().length > 120)) {
+      throw new BadRequestException('Setiap berkas wajib memiliki keterangan maksimal 120 karakter');
+    }
+    if (paths.some((path) => !path.startsWith('mcu/induksi-ulang/'))) {
       throw new BadRequestException('Pilih minimal satu berkas induksi yang valid');
     }
+    const keteranganLama = [...(induksi.fileLampiranKeterangan ?? [])];
+    while (keteranganLama.length < (induksi.fileLampiranTambahan ?? []).length) keteranganLama.push('');
     return this.prisma.induksiUlang.update({
       where: { id },
-      data: { fileLampiranTambahan: { push: paths } },
+      data: {
+        fileLampiranTambahan: { push: paths },
+        fileLampiranKeterangan: [...keteranganLama, ...keterangan.map((item) => item.trim())],
+      },
       include: INDUKSI_INCLUDE,
     });
   }

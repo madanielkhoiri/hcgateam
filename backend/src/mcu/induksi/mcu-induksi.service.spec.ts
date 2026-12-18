@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { StatusInduksiUlang, StatusKerja, StatusKesehatanDirumahkan, StatusRekomendasi, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { McuAksesService } from '../common/mcu-akses.service';
+import { MCU_HAK_UNGGAH_BERKAS_INDUKSI } from '../common/mcu-akses.service';
 import { AktorMcu } from '../common/mcu-aktor';
 import { McuKaryawanService } from '../karyawan/mcu-karyawan.service';
 import { McuNotifikasiService } from '../notifikasi/mcu-notifikasi.service';
@@ -433,5 +434,61 @@ describe('McuInduksiService — induksi ulang tambahan (tanpa MCU baru)', () => 
     await service.selesaikan(1, {} as any, aktor(UserRole.SHE, 8));
     expect(induksiUpdateDalamTx).toHaveBeenCalled();
     expect(karyawanService.perbaruiMasaBerlaku).not.toHaveBeenCalled();
+  });
+});
+
+describe('McuInduksiService.tambahLampiran', () => {
+  const operator = {
+    ...aktor(UserRole.KARYAWAN, 99),
+    accessKeys: [MCU_HAK_UNGGAH_BERKAS_INDUKSI],
+  };
+
+  it('menyimpan banyak berkas dummy beserta keterangan, menjaga posisi label berkas lama', async () => {
+    const existing = {
+      ...induksiFixture(),
+      fileLampiranTambahan: ['mcu/induksi-ulang/berkas-lama.pdf'],
+      fileLampiranKeterangan: [],
+    };
+    const { service, update } = buatService({ induksi: existing });
+    const paths = [
+      'mcu/induksi-ulang/sim-operator.jpg',
+      'mcu/induksi-ulang/sertifikat-k3.pdf',
+      'mcu/induksi-ulang/cof-suk.png',
+    ];
+    const keterangan = ['SIM Operator', 'Sertifikat K3', 'COF dan SUK'];
+
+    await service.tambahLampiran(1, paths, keterangan, operator);
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 1 },
+      data: {
+        fileLampiranTambahan: { push: paths },
+        fileLampiranKeterangan: ['', ...keterangan],
+      },
+    }));
+  });
+
+  it('menolak jumlah keterangan yang tidak sama dengan jumlah berkas', async () => {
+    const { service, update } = buatService();
+
+    await expect(service.tambahLampiran(
+      1,
+      ['mcu/induksi-ulang/sim.jpg', 'mcu/induksi-ulang/cof.pdf'],
+      ['SIM Operator'],
+      operator,
+    )).rejects.toThrow('Setiap berkas wajib memiliki keterangan');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('menolak keterangan kosong', async () => {
+    const { service, update } = buatService();
+
+    await expect(service.tambahLampiran(
+      1,
+      ['mcu/induksi-ulang/sim.jpg'],
+      ['  '],
+      operator,
+    )).rejects.toThrow('Setiap berkas wajib memiliki keterangan');
+    expect(update).not.toHaveBeenCalled();
   });
 });

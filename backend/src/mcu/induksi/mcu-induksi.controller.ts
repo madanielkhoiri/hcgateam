@@ -126,7 +126,7 @@ export class McuInduksiController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: TambahBerkasInduksiDto,
   ) {
-    return this.service.tambahLampiran(id, dto.paths, aktor);
+    return this.service.tambahLampiran(id, dto.paths, dto.keterangan, aktor);
   }
 
   /** SHE: tolak bukti pelaksanaan (alasan wajib) - Admin Dept upload ulang. */

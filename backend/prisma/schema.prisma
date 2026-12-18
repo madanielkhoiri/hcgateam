@@ -1833,6 +1833,8 @@ model InduksiUlang {
   fileLampiran       String?            @map("file_lampiran")
   /// Lampiran tambahan tanpa batas jumlah; kolom file_lampiran tetap untuk kompatibilitas data lama.
   fileLampiranTambahan String[]          @default([]) @map("file_lampiran_tambahan")
+  /// Keterangan tiap lampiran tambahan, sejajar indeksnya dengan file_lampiran_tambahan.
+  fileLampiranKeterangan String[]         @default([]) @map("file_lampiran_keterangan")
   /// Bukti pelaksanaan induksi (absensi/foto) dari Admin Dept.
   fileBukti          String?            @map("file_bukti")
   /// Bukti tambahan tanpa batas jumlah; kolom file_bukti tetap untuk kompatibilitas data lama.

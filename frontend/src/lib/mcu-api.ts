@@ -333,6 +333,7 @@ export type InduksiUlang = {
   catatan: string | null;
   fileLampiran?: string | null;
   fileLampiranTambahan?: string[];
+  fileLampiranKeterangan?: string[];
   fileBukti?: string | null;
   fileBuktiTambahan?: string[];
   rekomendasiPemic?: { id: number; tanggalSubmit: string; siklusKe: number; fileCof?: string | null; fileSuk?: string | null; fileCofTambahan?: string[]; fileSukTambahan?: string[] } | null;
