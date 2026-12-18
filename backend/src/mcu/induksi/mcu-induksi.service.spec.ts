@@ -145,6 +145,14 @@ describe('McuInduksiService.daftarkan', () => {
     await expect(service.daftarkan(1, {} as any, aktor(UserRole.ADMIN_DEPT))).rejects.toThrow(ForbiddenException);
   });
 
+  it('Admin OPD ber-role Admin Dept tetap tidak dapat mendaftarkan jadwal', async () => {
+    const { service, create } = buatService({ userAccount: { departemen: 'PRODUKSI', jabatan: 'Admin OPD', isActive: true } });
+
+    await expect(service.daftarkan(1, { tanggalPelaksanaan: '2099-01-11' } as any, aktor(UserRole.ADMIN_DEPT)))
+      .rejects.toThrow(ForbiddenException);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('menolak pendaftaran tanpa tanggal pelaksanaan', async () => {
     const { service, create } = buatService();
 
@@ -192,6 +200,23 @@ describe('McuInduksiService.daftarkan', () => {
         }),
       }),
     );
+  });
+});
+
+describe('McuInduksiService.menungguPendaftaran', () => {
+  it.each([
+    ['PRODUKSI', 'ADMIN OPD'],
+    ['PLANT', 'ADMIN PLANT'],
+  ])('%s %s dapat membuka halaman petugas tanpa hak mendaftarkan jadwal', async (departemen, jabatan) => {
+    const { service } = buatService({ userAccount: { departemen, jabatan, isActive: true } });
+
+    await expect(service.menungguPendaftaran(aktor(UserRole.KARYAWAN))).resolves.toEqual([]);
+  });
+
+  it('akun karyawan biasa tetap tidak bisa membuka daftar pendaftaran', async () => {
+    const { service } = buatService({ userAccount: { departemen: 'PRODUKSI', jabatan: 'OPERATOR', isActive: true } });
+
+    await expect(service.menungguPendaftaran(aktor(UserRole.KARYAWAN))).rejects.toThrow(ForbiddenException);
   });
 });
 

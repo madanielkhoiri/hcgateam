@@ -109,7 +109,7 @@ export default function InduksiUlangPage() {
   const lihatRiwayat = punyaPeran('HC', 'DOKTER', 'SHE', 'ADMIN_DEPT') || hakJadwal || hakBerkas;
   // Admin Dept mengajukan & mengupload bukti; SHE menyetujui/menolak.
   // HC menjadi cadangan untuk kedua sisi.
-  const bolehAjukan = punyaPeran('ADMIN_DEPT', 'HC') || hakJadwal;
+  const bolehAjukan = hakJadwal || punyaPeran('HC');
   const bolehPutus = punyaPeran('SHE', 'HC');
   const adalahShe = punyaPeran('SHE');
   // SHE juga karyawan: induksi ulang miliknya sendiri diproses SHE lain /

@@ -270,6 +270,9 @@ export class McuInduksiService {
 
   /** Rekomendasi FIT yang belum didaftarkan induksi ulangnya. */
   async menungguPendaftaran(aktor: AktorMcu) {
+    // Admin OPD/Plant menerima berkas setelah Admin Dept mendaftarkan induksi;
+    // mereka tidak mengajukan jadwal sendiri, jadi tidak perlu daftar FIT ini.
+    if (await this.akses.bolehUnggahBerkasInduksi(aktor)) return [];
     this.akses.wajibPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT);
     const lingkup = this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
 
@@ -430,12 +433,12 @@ export class McuInduksiService {
     return tanggal;
   }
 
-  private wajibJadwalkan(aktor: AktorMcu) {
-    this.akses.wajibJadwalkanInduksi(aktor);
+  private async wajibJadwalkan(aktor: AktorMcu) {
+    await this.akses.wajibJadwalkanInduksi(aktor);
   }
 
-  private wajibUnggah(aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC);
+  private async wajibUnggah(aktor: AktorMcu) {
+    await this.akses.wajibUnggahBuktiInduksi(aktor);
   }
 
   /** SHE/HC pemutus: SHE tidak boleh memutus induksinya sendiri. */
@@ -456,7 +459,7 @@ export class McuInduksiService {
     dto: DaftarInduksiDto,
     aktor: AktorMcu,
   ) {
-    this.wajibJadwalkan(aktor);
+    await this.wajibJadwalkan(aktor);
 
     const rekomendasi = await this.prisma.rekomendasiMcu.findUnique({
       where: { id: rekomendasiId },
@@ -584,7 +587,7 @@ export class McuInduksiService {
    * mengubah tanggal yang sudah disetujui). Status kembali DIAJUKAN.
    */
   async ajukanUlang(id: number, dto: AjukanUlangInduksiDto, aktor: AktorMcu) {
-    this.wajibJadwalkan(aktor);
+    await this.wajibJadwalkan(aktor);
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
 
@@ -713,7 +716,7 @@ export class McuInduksiService {
 
   /** Admin Dept/HC upload bukti pelaksanaan -> menunggu verifikasi SHE. */
   async unggahBukti(id: number, dto: UnggahBuktiInduksiDto, aktor: AktorMcu) {
-    this.wajibUnggah(aktor);
+    await this.wajibUnggah(aktor);
     const induksi = await this.detail(id);
     await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
 
@@ -788,6 +791,9 @@ export class McuInduksiService {
    */
   async hapus(id: number, aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC, UserRole.SHE);
+    if (this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT) && !(await this.akses.bolehJadwalkanInduksi(aktor))) {
+      await this.akses.wajibJadwalkanInduksi(aktor);
+    }
     const induksi = await this.detail(id);
 
     if (induksi.status === StatusInduksiUlang.SELESAI) {

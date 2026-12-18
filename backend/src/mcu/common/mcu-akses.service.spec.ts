@@ -109,6 +109,17 @@ describe('McuAksesService.bolehUnggahBerkasInduksi', () => {
     const akses = new McuAksesService(prisma as any);
     await expect(akses.bolehUnggahBerkasInduksi(aktor(UserRole.KARYAWAN))).resolves.toBe(false);
   });
+
+  it('Admin OPD ber-role Admin Dept hanya punya hak unggah, bukan jadwal', async () => {
+    const { akses, aktor } = buatAkses('PRODUKSI', 'Admin OPD', UserRole.ADMIN_DEPT);
+    await expect(akses.bolehUnggahBerkasInduksi(aktor)).resolves.toBe(true);
+    await expect(akses.bolehJadwalkanInduksi(aktor)).resolves.toBe(false);
+  });
+
+  it('Admin Produksi ber-role Admin Dept tetap dapat menjadwalkan', async () => {
+    const { akses, aktor } = buatAkses('PRODUKSI', 'Admin Produksi', UserRole.ADMIN_DEPT);
+    await expect(akses.bolehJadwalkanInduksi(aktor)).resolves.toBe(true);
+  });
 });
 
 describe('McuAksesService.tipePengunggah', () => {

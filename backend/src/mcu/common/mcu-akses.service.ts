@@ -104,10 +104,21 @@ export class McuAksesService {
     }
   }
 
-  wajibJadwalkanInduksi(aktor: AktorMcu): void {
-    if (!this.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC)) {
+  /** Admin OPD/Plant yang kebetulan ber-role Admin Dept tetap hanya petugas berkas. */
+  async bolehJadwalkanInduksi(aktor: AktorMcu): Promise<boolean> {
+    if (this.punyaPeran(aktor, UserRole.HC)) return true;
+    if (!this.punyaPeran(aktor, UserRole.ADMIN_DEPT)) return false;
+    return !(await this.bolehUnggahBerkasInduksi(aktor));
+  }
+
+  async wajibJadwalkanInduksi(aktor: AktorMcu): Promise<void> {
+    if (!(await this.bolehJadwalkanInduksi(aktor))) {
       throw new ForbiddenException('Akun ini belum diberi hak untuk menjadwalkan induksi ulang');
     }
+  }
+
+  async wajibUnggahBuktiInduksi(aktor: AktorMcu): Promise<void> {
+    await this.wajibJadwalkanInduksi(aktor);
   }
 
   /** Lempar 403 bila role akun bukan salah satu role yang diminta. */

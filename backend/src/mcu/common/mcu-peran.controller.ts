@@ -60,7 +60,7 @@ export class McuPeranController {
       klinik,
       departemen,
       hakInduksi: {
-        bisaJadwalkan: this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT, UserRole.HC),
+        bisaJadwalkan: await this.akses.bolehJadwalkanInduksi(aktor),
         bisaUnggahBerkas: await this.akses.bolehUnggahBerkasInduksi(aktor),
       },
     };
@@ -109,7 +109,7 @@ export class McuPeranController {
         departemen: namaDepartemen,
         jabatan,
         role: user.role,
-        hakInduksi: { bisaJadwalkan: user.role === UserRole.ADMIN_DEPT, bisaUnggahBerkas: petugasBerkas },
+        hakInduksi: { bisaJadwalkan: false, bisaUnggahBerkas: petugasBerkas },
       };
     }).filter((user) => user.hakInduksi.bisaUnggahBerkas);
   }
@@ -127,7 +127,9 @@ export class McuPeranController {
   ) {
     const kategori = this.berkas.parseKategori(kategoriValue);
     if (kategori === 'induksi-ulang') {
-      await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
+      if (!(await this.akses.bolehUnggahBerkasInduksi(aktor)) && !(await this.akses.bolehJadwalkanInduksi(aktor))) {
+        await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
+      }
     } else {
       this.akses.wajibPeran(aktor, UserRole.HC, UserRole.DOKTER, UserRole.KLINIK, UserRole.ADMIN_DEPT);
     }
