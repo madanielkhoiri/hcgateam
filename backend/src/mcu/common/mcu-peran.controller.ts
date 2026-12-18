@@ -77,24 +77,16 @@ export class McuPeranController {
     };
   }
 
-  /** Daftar akun Admin OPD pada departemen PRODUKSI, memakai profil akun atau data karyawan. */
+  /** Daftar akun dengan jabatan Operator dari profil akun atau data karyawan. */
   @Get('petugas-induksi')
   async daftarPetugasInduksi(@Aktor() aktor: AktorMcu) {
     this.akses.wajibPeran(aktor, UserRole.HC);
     return this.prisma.user.findMany({
       where: {
         isActive: true,
-        AND: [
-          { OR: [
-            { departemen: { contains: 'PRODUKSI', mode: 'insensitive' } },
-            { departemen: { equals: 'PRO', mode: 'insensitive' } },
-            { departemen: { equals: 'OPD', mode: 'insensitive' } },
-            { profilKaryawan: { is: { departemen: { namaDepartemen: { contains: 'PRODUKSI', mode: 'insensitive' } } } } },
-          ] },
-          { OR: [
-            { jabatan: { contains: 'ADMIN OPD', mode: 'insensitive' } },
-            { profilKaryawan: { is: { jabatan: { contains: 'ADMIN OPD', mode: 'insensitive' } } } },
-          ] },
+        OR: [
+          { jabatan: { contains: 'OPERATOR', mode: 'insensitive' } },
+          { profilKaryawan: { is: { jabatan: { contains: 'OPERATOR', mode: 'insensitive' } } } },
         ],
       },
       select: {
@@ -116,7 +108,7 @@ export class McuPeranController {
     })));
   }
 
-  /** Admin HC hanya dapat menunjuk akun dengan jabatan Admin OPD di PRODUKSI. */
+  /** Admin HC hanya dapat menunjuk akun dengan jabatan Operator. */
   @Put('petugas-induksi/:id')
   async aturPetugasInduksi(
     @Aktor() aktor: AktorMcu,
@@ -134,11 +126,9 @@ export class McuPeranController {
       },
     });
     if (!user) throw new NotFoundException('Akun tidak ditemukan');
-    const dept = (user.profilKaryawan?.departemen.namaDepartemen ?? user.departemen)?.toLocaleUpperCase('id-ID') ?? '';
     const jabatan = (user.profilKaryawan?.jabatan ?? user.jabatan)?.toLocaleUpperCase('id-ID') ?? '';
-    const produksi = dept.includes('PRODUKSI') || dept === 'OPD' || dept === 'PRO';
-    if (!produksi || !jabatan.includes('ADMIN OPD')) {
-      throw new BadRequestException('Hak unggah lampiran induksi hanya dapat diberikan kepada jabatan Admin OPD di departemen PRODUKSI');
+    if (!jabatan.includes('OPERATOR')) {
+      throw new BadRequestException('Hak unggah lampiran induksi hanya dapat diberikan kepada akun dengan jabatan Operator');
     }
     const keys = user.accessKeys.filter((key) => key !== MCU_HAK_JADWALKAN_INDUKSI && key !== MCU_HAK_UNGGAH_BERKAS_INDUKSI);
     if (dto.bisaUnggahBerkas) keys.push(MCU_HAK_UNGGAH_BERKAS_INDUKSI);
