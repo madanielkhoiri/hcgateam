@@ -15,6 +15,7 @@ import {
   WorkOrderPic,
   WorkOrderPriority,
   WorkOrderStatus,
+  StatusApprovalWorkOrder,
 } from '@prisma/client';
 
 export class CreateWorkOrderDto {
@@ -60,6 +61,11 @@ export class CreateWorkOrderDto {
 
   @IsEnum(WorkOrderStatus)
   status: WorkOrderStatus;
+
+  /** Hanya Admin yang boleh memilih tahap approval secara manual. */
+  @IsOptional()
+  @IsEnum(StatusApprovalWorkOrder)
+  statusApproval?: StatusApprovalWorkOrder;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)

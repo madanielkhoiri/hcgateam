@@ -26,7 +26,6 @@ type WorkOrderPic = "GA_INFRAS" | "GA_ELECTRIC";
 type StatusApprovalWorkOrder =
   | "MENUNGGU_GL"
   | "MENUNGGU_SH"
-  | "MENUNGGU_PJO"
   | "DISETUJUI"
   | "DITOLAK";
 
@@ -62,8 +61,9 @@ type WorkOrder = {
   imagePaths: string[];
   statusApproval: StatusApprovalWorkOrder;
   disetujuiGlOleh?: Penyetuju;
+  disetujuiGlPada?: string | null;
   disetujuiShOleh?: Penyetuju;
-  disetujuiPjoOleh?: Penyetuju;
+  disetujuiShPada?: string | null;
   alasanTolakApproval?: string | null;
   handover?: {
     id: number;
@@ -182,9 +182,8 @@ function getCurrentUser(): LoginUser | null {
 }
 
 function approvalLabel(status: StatusApprovalWorkOrder): string {
-  if (status === "MENUNGGU_GL") return "Menunggu GL";
-  if (status === "MENUNGGU_SH") return "Menunggu SH";
-  if (status === "MENUNGGU_PJO") return "Menunggu PJO";
+  if (status === "MENUNGGU_GL") return "Menunggu Approval GL";
+  if (status === "MENUNGGU_SH") return "Menunggu Approval SH";
   if (status === "DISETUJUI") return "Disetujui";
   return "Ditolak";
 }
@@ -195,8 +194,17 @@ function bisaMenyetujuiTahap(row: WorkOrder, user: LoginUser | null): boolean {
   if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") return true;
   if (row.statusApproval === "MENUNGGU_GL") return user.role === "GRUP_LEADER" || user.role === "GRUP_LEADER_GA";
   if (row.statusApproval === "MENUNGGU_SH") return user.role === "SECTION_HEAD";
-  if (row.statusApproval === "MENUNGGU_PJO") return user.role === "PJO";
   return false;
+}
+
+function ApprovalStamp({ tahap, oleh, pada }: { tahap: string; oleh?: Penyetuju; pada?: string | null }) {
+  if (!oleh) return null;
+  return (
+    <div className={styles.approvalStamp}>
+      <strong>Approval {tahap}</strong>
+      <span>{oleh.name} · {formatDate(pada ?? null)}</span>
+    </div>
+  );
 }
 
 function formatDate(value: string | null): string {
@@ -232,7 +240,7 @@ export default function WorkOrdersPage() {
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingApprovalStatus, setEditingApprovalStatus] =
-    useState<StatusApprovalWorkOrder>("MENUNGGU_GL");
+    useState<StatusApprovalWorkOrder>("DISETUJUI");
 
   const [existingImages, setExistingImages] = useState<string[]>([]);
 
@@ -395,7 +403,7 @@ export default function WorkOrdersPage() {
   function resetModalState() {
     setForm(initialForm());
     setEditingId(null);
-    setEditingApprovalStatus("MENUNGGU_GL");
+    setEditingApprovalStatus("DISETUJUI");
     setExistingImages([]);
     setNewFiles([]);
     setError("");
@@ -492,7 +500,7 @@ export default function WorkOrdersPage() {
 
   function openEdit(row: WorkOrder) {
     setEditingId(row.id);
-    setEditingApprovalStatus(row.statusApproval);
+    setEditingApprovalStatus(row.statusApproval === "DITOLAK" ? "DISETUJUI" : row.statusApproval);
 
     setForm({
       workOrderName: row.workOrderName,
@@ -641,6 +649,7 @@ export default function WorkOrdersPage() {
         location: undefined,
         requestedAt: form.requestedAt,
         status: form.status,
+        ...(bolehDihapus() ? { statusApproval: editingApprovalStatus } : {}),
         priority: form.priority,
         // Durasi pekerjaan (hari) diinput manual; kosong saat edit = hapus nilai.
         workDurationDays:
@@ -1085,7 +1094,7 @@ export default function WorkOrdersPage() {
                           Close
                         </option>
                       </select>
-                      {row.statusApproval !== "DISETUJUI" && (
+                      {(row.disetujuiGlOleh || row.disetujuiShOleh || row.statusApproval !== "DISETUJUI") && (
                         <div
                           className={styles.approvalHint}
                           title={
@@ -1094,7 +1103,9 @@ export default function WorkOrdersPage() {
                               : undefined
                           }
                         >
-                          {approvalLabel(row.statusApproval)}
+                          <ApprovalStamp tahap="GL" oleh={row.disetujuiGlOleh} pada={row.disetujuiGlPada} />
+                          <ApprovalStamp tahap="SH" oleh={row.disetujuiShOleh} pada={row.disetujuiShPada} />
+                          {row.statusApproval !== "DISETUJUI" && approvalLabel(row.statusApproval)}
                         </div>
                       )}
                       {bisaMenyetujuiTahap(row, user) && (
@@ -1323,24 +1334,27 @@ export default function WorkOrdersPage() {
                   <select
                     value={form.status}
                     onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        status: event.target.value as WorkOrderStatus,
-                      }))
+                      {
+                        const status = event.target.value as WorkOrderStatus;
+                        setForm((current) => ({ ...current, status }));
+                        if (bolehDihapus() && status === "OPEN") {
+                          setEditingApprovalStatus("DISETUJUI");
+                        }
+                      }
                     }
                   >
                     <option value="OPEN">Open</option>
 
                     <option
                       value="ON_PROGRESS"
-                      disabled={editingApprovalStatus !== "DISETUJUI" && !bolehDihapus()}
+                      disabled={editingApprovalStatus !== "DISETUJUI"}
                     >
                       On Progress
                     </option>
 
                     <option
                       value="CLOSE"
-                      disabled={editingApprovalStatus !== "DISETUJUI" && !bolehDihapus()}
+                      disabled={editingApprovalStatus !== "DISETUJUI"}
                     >
                       Close
                     </option>
@@ -1351,6 +1365,29 @@ export default function WorkOrdersPage() {
                     </span>
                   )}
                 </label>
+
+                {bolehDihapus() && (
+                  <label>
+                    <span>Tahap Approval</span>
+                    <select
+                      value={editingApprovalStatus}
+                      onChange={(event) => {
+                        const tahap = event.target.value as StatusApprovalWorkOrder;
+                        setEditingApprovalStatus(tahap);
+                        if (tahap !== "DISETUJUI") {
+                          setForm((current) => ({ ...current, status: "OPEN" }));
+                        }
+                      }}
+                    >
+                      <option value="DISETUJUI">Approval GL &amp; SH selesai</option>
+                      <option value="MENUNGGU_GL">Waiting Approval GL</option>
+                      <option value="MENUNGGU_SH">Waiting Approval SH</option>
+                    </select>
+                    <span className={styles.approvalHint}>
+                      Tahap PJO tidak digunakan. Jika menunggu SH, approval GL dicatat atas nama Admin.
+                    </span>
+                  </label>
+                )}
 
                 <label>
                   <span>Prioritas</span>
