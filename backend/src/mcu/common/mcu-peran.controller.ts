@@ -138,41 +138,4 @@ export class McuPeranController {
     return { path, namaFileAsli: file.originalname ?? null };
   }
 
-  @Get('dokumen-saya/sim')
-  async daftarSim(@Aktor() aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
-    const karyawan = await this.akses.karyawanDariAkun(aktor);
-    if (!karyawan) throw new NotFoundException('Akun belum tertaut ke data karyawan');
-    return this.prisma.mcuDokumenKaryawan.findMany({
-      where: { karyawanId: karyawan.id, jenis: 'SIM' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, namaFileAsli: true, createdAt: true },
-    });
-  }
-
-  @Post('dokumen-saya/sim')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async unggahSim(@Aktor() aktor: AktorMcu, @UploadedFile() file: Express.Multer.File) {
-    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
-    const karyawan = await this.akses.karyawanDariAkun(aktor);
-    if (!karyawan) throw new NotFoundException('Akun belum tertaut ke data karyawan');
-    const path = this.berkas.simpan(file, 'sim');
-    return this.prisma.mcuDokumenKaryawan.create({
-      data: { karyawanId: karyawan.id, jenis: 'SIM', path, namaFileAsli: file.originalname ?? null, diunggahOlehId: aktor.id },
-      select: { id: true, namaFileAsli: true, createdAt: true },
-    });
-  }
-
-  @Get('dokumen-saya/sim/:id/berkas')
-  async bukaSim(@Aktor() aktor: AktorMcu, @Param('id') idValue: string, @Res() response: Response) {
-    this.akses.wajibPeran(aktor, UserRole.KARYAWAN, UserRole.HC, UserRole.SHE);
-    const id = Number(idValue);
-    const file = await this.prisma.mcuDokumenKaryawan.findUnique({ where: { id } });
-    if (!file) throw new NotFoundException('Dokumen SIM tidak ditemukan');
-    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE)) {
-      const karyawan = await this.akses.karyawanDariAkun(aktor);
-      if (karyawan?.id !== file.karyawanId) throw new NotFoundException('Dokumen SIM tidak ditemukan');
-    }
-    return response.sendFile(this.berkas.resolveAbsolut(file.path));
-  }
 }

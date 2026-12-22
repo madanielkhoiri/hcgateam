@@ -38,7 +38,7 @@ function induksiFixture(overrides: Partial<{ status: StatusInduksiUlang; statusK
     tanggalPelaksanaan: new Date('2020-01-10T12:00:00.000Z'),
     fileLampiran: null,
     fileBukti: null,
-    karyawan: { id: 7, nik: '1', nama: 'Budi', email: 'b@x.com', akunId: 70, statusKerja: overrides.statusKerjaKaryawan ?? StatusKerja.AKTIF },
+    karyawan: { id: 7, nik: '1', nama: 'Budi', jabatan: 'OPERATOR HD', email: 'b@x.com', akunId: 70, statusKerja: overrides.statusKerjaKaryawan ?? StatusKerja.AKTIF },
     departemen: { id: 3, namaDepartemen: 'GA', adminAkunId: 30, adminAkun: { id: 30, email: 'a@x.com' } },
     rekomendasiPemic: { hasilMcu: { jadwalMcu: { tanggalMcu: new Date() } } },
   };
@@ -69,6 +69,7 @@ function buatService(overrides: {
     rekomendasiMcu: {
       findUnique: jest.fn().mockResolvedValue('rekomendasi' in overrides ? overrides.rekomendasi : rekomendasiFixture()),
     },
+    mcuDokumenKaryawan: { findMany: jest.fn().mockResolvedValue([]) },
     induksiUlang: {
       findUnique: jest.fn().mockResolvedValue('induksi' in overrides ? overrides.induksi : induksiFixture()),
       findFirst: jest.fn().mockResolvedValue(overrides.induksiBerjalan ?? null),
@@ -568,5 +569,20 @@ describe('McuInduksiService.tambahLampiran', () => {
     await expect(service.tambahLampiran(1, ['mcu/induksi-ulang/sim.jpg'], undefined, operatorLama))
       .rejects.toThrow(ForbiddenException);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('mengizinkan karyawan Operator melengkapi SIM/JMO pada re-induksi miliknya', async () => {
+    const { service, update } = buatService({ karyawanAkun: { id: 7, jabatan: 'OPERATOR HD' } });
+    const operator = aktor(UserRole.KARYAWAN, 70);
+
+    await service.tambahLampiran(1, ['mcu/induksi-ulang/jmo.jpg'], ['JMO'], operator);
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 1 },
+      data: expect.objectContaining({
+        fileLampiranTambahan: { push: ['mcu/induksi-ulang/jmo.jpg'] },
+        fileLampiranKeterangan: ['JMO'],
+      }),
+    }));
   });
 });

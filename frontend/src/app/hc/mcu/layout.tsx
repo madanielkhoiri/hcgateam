@@ -72,7 +72,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Monitoring', href: '/hc/mcu/pantauan', initial: 'MO', icon: <Activity size={18} />, peran: ['HC'] },
   { label: 'Tidak Boleh Bekerja', href: '/hc/mcu/tidak-boleh-bekerja', initial: 'TB', icon: <ShieldAlert size={18} />, peran: ['HC', 'SHE', 'ADMIN_DEPT'] },
   { label: 'Jadwal', href: '/hc/mcu/jadwal', initial: 'JD', icon: <CalendarDays size={18} />, peran: ['HC', 'ADMIN_DEPT', 'KARYAWAN'], pribadi: true },
-  { label: 'Upload SIM', href: '/hc/mcu/dokumen-saya', initial: 'SIM', icon: <FileText size={18} />, peran: ['KARYAWAN'], pribadi: true },
+  { label: 'Upload SIM & JMO', href: '/hc/mcu/dokumen-saya', initial: 'SIM', icon: <FileText size={18} />, peran: ['KARYAWAN'], pribadi: true },
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-klinik', initial: 'SP', icon: <FileText size={18} />, peran: ['KLINIK'], khususKlinik: true },

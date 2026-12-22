@@ -70,6 +70,7 @@ describe('McuFileService', () => {
       expect(path).toMatch(/^mcu\/sim\/\d+-[0-9a-f-]+\.heic$/);
       expect(existsSync(join(direktoriUji, 'uploads', path))).toBe(true);
     });
+
   });
 
   describe('resolveAbsolut', () => {

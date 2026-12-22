@@ -102,9 +102,10 @@ function tahapInduksi(status: string): { teks: string; warna: WarnaMcu; langkah:
   }
 }
 
-function operatorBelumAdaSim(item: InduksiUlang) {
-  return /\bOPERATOR\b/i.test(item.karyawan.jabatan ?? '') &&
-    !(item.fileLampiranKeterangan ?? []).some((label) => /\bSIM\b/i.test(label));
+function berkasOperatorKurang(item: InduksiUlang) {
+  if (!/\bOPERATOR\b/i.test(item.karyawan.jabatan ?? '')) return null;
+  const labels = item.fileLampiranKeterangan ?? [];
+  return ['SIM', 'JMO'].filter((jenis) => !labels.some((label) => new RegExp(`\\b${jenis}\\b`, 'i').test(label)));
 }
 
 export default function InduksiUlangPage() {
@@ -683,6 +684,7 @@ export default function InduksiUlangPage() {
                   const sendiri = milikSendiri(item.karyawan.id);
                   const putus = bolehPutus && !sendiri;
                   const tahap = tahapInduksi(item.status);
+                  const berkasKurang = berkasOperatorKurang(item);
                   return (
                     <tr key={item.id} {...barisWarna(item.status === 'DITOLAK' ? 'merah' : null)}>
                       <td>
@@ -764,7 +766,7 @@ export default function InduksiUlangPage() {
                             </button>
                           ) : null}
                           {item.fileBuktiTambahan?.map((_, index) => <button key={`bukti-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `bukti-${index + 2}`)}><FileText size={12}/> Bukti {index + 2}</button>)}
-                          {operatorBelumAdaSim(item) ? <span style={{ alignSelf: 'center', color: '#b45309', fontSize: 11, fontWeight: 700 }}>SIM belum ada · sertifikat opsional</span> : null}
+                          {berkasKurang ? <span style={{ alignSelf: 'center', color: berkasKurang.length ? '#b45309' : '#08783f', fontSize: 11, fontWeight: 700 }}>{berkasKurang.length ? `Berkas operator belum lengkap: ${berkasKurang.join(', ')}` : 'Berkas operator lengkap: SIM & JMO'} · sertifikat opsional</span> : null}
                           {item.rekomendasiPemic?.fileCof ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'cof')}>COF</button> : null}
                           {item.rekomendasiPemic?.fileCofTambahan?.map((_, index) => <button key={`cof-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, `cof-${index + 2}`)}>COF {index + 2}</button>)}
                           {item.rekomendasiPemic?.fileSuk ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'suk')}>SUK</button> : null}
@@ -938,6 +940,12 @@ export default function InduksiUlangPage() {
                   <div style={{ display: 'grid', gap: 8 }}>
                     <label className={styles.input}>Pilih foto/PDF SIM (boleh beberapa sisi) <input type="file" multiple accept="image/*,.heic,.heif,.avif,.pdf" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'SIM'); event.currentTarget.value = ''; }} /></label>
                     <label className={styles.input}>Ambil foto SIM <input type="file" accept="image/*,.heic,.heif,.avif" capture="environment" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'SIM'); event.currentTarget.value = ''; }} /></label>
+                  </div>
+                </Field>
+                <Field label="JMO Operator (opsional)" lebar>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label className={styles.input}>Pilih foto JMO <input type="file" multiple accept="image/*,.heic,.heif,.avif,.gif,.bmp,.tif,.tiff" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'JMO'); event.currentTarget.value = ''; }} /></label>
+                    <label className={styles.input}>Ambil foto JMO <input type="file" accept="image/*,.heic,.heif,.avif" capture="environment" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'JMO'); event.currentTarget.value = ''; }} /></label>
                   </div>
                 </Field>
                 <Field label="Sertifikat (opsional; bisa lebih dari satu)" lebar>

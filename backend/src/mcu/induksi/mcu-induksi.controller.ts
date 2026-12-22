@@ -14,7 +14,11 @@ import {
   Query,
   Res,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { StatusInduksiUlang } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
@@ -127,6 +131,18 @@ export class McuInduksiController {
     @Body() dto: TambahBerkasInduksiDto,
   ) {
     return this.service.tambahLampiran(id, dto.paths, dto.keterangan, aktor);
+  }
+
+  /** Karyawan Operator dapat mengunggah SIM/JMO setelah pengajuan tercatat. */
+  @Post(':id/berkas-operator/:jenis')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  unggahBerkasOperator(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('jenis') jenis: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.service.unggahBerkasOperator(id, jenis, file, aktor);
   }
 
   /** SHE: tolak bukti pelaksanaan (alasan wajib) - Admin Dept upload ulang. */

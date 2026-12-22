@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { ArrayMinSize, IsArray, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
+import { extname } from 'node:path';
 import {
   Prisma,
   StatusInduksiUlang,
@@ -305,9 +306,27 @@ export class McuInduksiService {
   }
 
   async tambahLampiran(id: number, paths: string[], keterangan: string[] | undefined, aktor: AktorMcu) {
-    await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
-    const induksi = await this.detail(id);
-    await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+    const unggahSendiri = this.akses.punyaPeran(aktor, UserRole.KARYAWAN);
+    let induksi: InduksiLengkap;
+    if (unggahSendiri) {
+      this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+      const karyawan = await this.akses.karyawanDariAkun(aktor);
+      if (!karyawan) throw new ForbiddenException('Akun belum tertaut ke data karyawan');
+      induksi = await this.detail(id);
+      if (induksi.karyawanId !== karyawan.id) {
+        throw new ForbiddenException('Anda hanya dapat melengkapi berkas re-induksi milik sendiri');
+      }
+      if (!/\bOPERATOR\b/i.test(induksi.karyawan.jabatan ?? '')) {
+        throw new ForbiddenException('Upload SIM/JMO melalui re-induksi hanya untuk karyawan Operator');
+      }
+      if (induksi.status === StatusInduksiUlang.SELESAI) {
+        throw new BadRequestException('Lampiran re-induksi yang sudah selesai tidak dapat diubah');
+      }
+    } else {
+      await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
+      induksi = await this.detail(id);
+      await this.akses.wajibDepartemenSendiri(aktor, induksi.departemenId);
+    }
     if (!paths.length || (keterangan?.length ?? 0) > paths.length || (keterangan ?? []).some((item) => item.trim().length > 120)) {
       throw new BadRequestException('Keterangan lampiran maksimal 120 karakter dan tidak boleh melebihi jumlah berkas');
     }
@@ -328,6 +347,35 @@ export class McuInduksiService {
       },
       include: INDUKSI_INCLUDE,
     });
+  }
+
+  /** Karyawan Operator melampirkan foto SIM/JMO ke record re-induksi miliknya. */
+  async unggahBerkasOperator(id: number, jenis: string, file: Express.Multer.File, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+    const tipe = jenis.trim().toUpperCase();
+    if (tipe !== 'SIM' && tipe !== 'JMO') {
+      throw new BadRequestException('Jenis lampiran hanya SIM atau JMO');
+    }
+    const induksi = await this.detailUntuk(id, aktor);
+    if (!/\bOPERATOR\b/i.test(induksi.karyawan.jabatan ?? '')) {
+      throw new ForbiddenException('Upload SIM/JMO melalui re-induksi hanya untuk karyawan Operator');
+    }
+    if (induksi.status === StatusInduksiUlang.SELESAI) {
+      throw new BadRequestException('Lampiran re-induksi yang sudah selesai tidak dapat diubah');
+    }
+    const ekstensi = extname(file?.originalname ?? '').toLowerCase();
+    const fotoHeif = ['.heic', '.heif', '.avif'].includes(ekstensi);
+    if (!file?.buffer?.length || (ekstensi === '.pdf' || (!file.mimetype?.startsWith('image/') && !fotoHeif))) {
+      throw new BadRequestException(`${tipe} harus berupa file foto, bukan PDF`);
+    }
+    if (!this.berkas) throw new BadRequestException('Layanan penyimpanan berkas MCU belum tersedia');
+    const path = this.berkas.simpan(file, 'induksi-ulang');
+    try {
+      return await this.tambahLampiran(id, [path], [tipe], aktor);
+    } catch (error) {
+      this.berkas.hapus(path);
+      throw error;
+    }
   }
 
   /** H-9 sebelum MCU expired: ingatkan PIC Admin Dept untuk mengajukan induksi. */
@@ -503,6 +551,24 @@ export class McuInduksiService {
 
     const tanggalPelaksanaan = this.tanggalValid(dto.tanggalPelaksanaan);
 
+    // SIM/JMO yang pernah diunggah karyawan sebelum pengajuan tetap dipakai
+    // pada record re-induksi ini agar karyawan/Admin tidak perlu upload ulang.
+    const dokumenKaryawan = await this.prisma.mcuDokumenKaryawan.findMany({
+      where: { karyawanId: jadwal.karyawanId, jenis: { in: ['SIM', 'JMO'] } },
+      select: { path: true, jenis: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const lampiranPengajuan = [dto.fileLampiran, ...(dto.fileLampiranTambahan ?? [])]
+      .filter((path): path is string => Boolean(path));
+    const keteranganPengajuan = dto.fileLampiranKeterangan ?? [];
+    const pathSudahAda = new Set(lampiranPengajuan);
+    const dokumenTambahan = dokumenKaryawan.filter((dokumen) => !pathSudahAda.has(dokumen.path));
+    const semuaLampiran = [...lampiranPengajuan, ...dokumenTambahan.map((dokumen) => dokumen.path)];
+    const semuaKeterangan = [
+      ...lampiranPengajuan.map((_, index) => keteranganPengajuan[index] ?? ''),
+      ...dokumenTambahan.map((dokumen) => dokumen.jenis),
+    ];
+
     const induksi = await this.prisma.induksiUlang.create({
       data: {
         karyawanId: jadwal.karyawanId,
@@ -511,9 +577,9 @@ export class McuInduksiService {
         status: StatusInduksiUlang.DIAJUKAN,
         tanggalPelaksanaan,
         catatan: dto.catatan?.trim() || null,
-        fileLampiran: dto.fileLampiran || null,
-        fileLampiranTambahan: dto.fileLampiranTambahan ?? [],
-        fileLampiranKeterangan: dto.fileLampiranKeterangan ?? [],
+        fileLampiran: semuaLampiran[0] ?? null,
+        fileLampiranTambahan: semuaLampiran.slice(1),
+        fileLampiranKeterangan: semuaKeterangan,
       },
       include: INDUKSI_INCLUDE,
     });
@@ -824,7 +890,7 @@ export class McuInduksiService {
 
   /** Buka lampiran pengajuan / bukti pelaksanaan (petugas sesuai lingkup). */
   async pathBerkas(id: number, jenis: string, aktor: AktorMcu) {
-    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT)) {
+    if (!this.akses.punyaPeran(aktor, UserRole.HC, UserRole.SHE, UserRole.ADMIN_DEPT, UserRole.KARYAWAN)) {
       await this.akses.wajibBolehUnggahBerkasInduksi(aktor);
     }
     const tambahan = /^(lampiran|bukti)-(\d+)$/.exec(jenis);
