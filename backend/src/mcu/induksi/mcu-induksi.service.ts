@@ -56,6 +56,10 @@ export class DaftarInduksiDto {
 
   @IsOptional() @IsArray() @IsString({ each: true })
   fileLampiranTambahan?: string[];
+
+  /** Label lampiran mengikuti urutan [fileLampiran, ...fileLampiranTambahan]. */
+  @IsOptional() @IsArray() @IsString({ each: true })
+  fileLampiranKeterangan?: string[];
 }
 
 /** Induksi ulang tambahan tanpa MCU baru (Admin HC). */
@@ -289,7 +293,7 @@ export class McuInduksiService {
               select: {
                 id: true,
                 tanggalMcu: true,
-                karyawan: { select: { id: true, nik: true, nama: true } },
+                karyawan: { select: { id: true, nik: true, nama: true, jabatan: true } },
                 departemen: { select: { id: true, namaDepartemen: true } },
               },
             },
@@ -311,7 +315,11 @@ export class McuInduksiService {
       throw new BadRequestException('Pilih minimal satu berkas induksi yang valid');
     }
     const keteranganLama = [...(induksi.fileLampiranKeterangan ?? [])];
-    while (keteranganLama.length < (induksi.fileLampiranTambahan ?? []).length) keteranganLama.push('');
+    const jumlahLama = (induksi.fileLampiran ? 1 : 0) + (induksi.fileLampiranTambahan ?? []).length;
+    // Data lama menyimpan label untuk file tambahan saja. Normalisasikan agar
+    // label selalu sejajar dengan [file utama, ...file tambahan].
+    if (induksi.fileLampiran && keteranganLama.length !== jumlahLama) keteranganLama.unshift('');
+    while (keteranganLama.length < jumlahLama) keteranganLama.push('');
     return this.prisma.induksiUlang.update({
       where: { id },
       data: {
@@ -505,6 +513,7 @@ export class McuInduksiService {
         catatan: dto.catatan?.trim() || null,
         fileLampiran: dto.fileLampiran || null,
         fileLampiranTambahan: dto.fileLampiranTambahan ?? [],
+        fileLampiranKeterangan: dto.fileLampiranKeterangan ?? [],
       },
       include: INDUKSI_INCLUDE,
     });

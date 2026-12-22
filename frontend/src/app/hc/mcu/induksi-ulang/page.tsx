@@ -75,7 +75,7 @@ type RekomFitMenunggu = {
     jadwalMcu: {
       id: number;
       tanggalMcu: string;
-      karyawan: { id: number; nik: string; nama: string };
+      karyawan: { id: number; nik: string; nama: string; jabatan?: string | null };
       departemen: { id: number; namaDepartemen: string };
     };
   };
@@ -100,6 +100,11 @@ function tahapInduksi(status: string): { teks: string; warna: WarnaMcu; langkah:
     default:
       return { teks: 'Menunggu SHE', warna: 'abu', langkah: 1 };
   }
+}
+
+function operatorBelumAdaSim(item: InduksiUlang) {
+  return /\bOPERATOR\b/i.test(item.karyawan.jabatan ?? '') &&
+    !(item.fileLampiranKeterangan ?? []).some((label) => /\bSIM\b/i.test(label));
 }
 
 export default function InduksiUlangPage() {
@@ -269,6 +274,27 @@ export default function InduksiUlangPage() {
     }
   }
 
+  async function unggahBerkasBerlabel(fileDipilih: File[], label: string) {
+    setMengunggah(true);
+    setGalat(null);
+    try {
+      const paths: string[] = [];
+      for (const fileAsli of fileDipilih) {
+        const file = fileAsli.type.startsWith('image/')
+          ? await compressImage(fileAsli).catch(() => fileAsli)
+          : fileAsli;
+        const hasil = await mcuApi.unggah<{ path: string }>('/dokumen/induksi-ulang', file);
+        paths.push(hasil.path);
+      }
+      setInputBerkas((lama) => [...lama, ...paths]);
+      setInputKeteranganBerkas((lama) => [...lama, ...paths.map(() => label)]);
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setMengunggah(false);
+    }
+  }
+
   async function bukaBerkas(item: InduksiUlang, jenis: string) {
     setGalat(null);
     try {
@@ -308,6 +334,7 @@ export default function InduksiUlangPage() {
           catatan: inputCatatan.trim() || undefined,
           fileLampiran: inputBerkas[0],
           fileLampiranTambahan: inputBerkas.slice(1),
+          fileLampiranKeterangan: inputKeteranganBerkas,
         }),
       `Pengajuan induksi ulang ${nama} tanggal ${formatTanggal(inputTanggal)} terkirim ke SHE untuk disetujui.`,
       () => setDialogDaftar(null),
@@ -708,14 +735,21 @@ export default function InduksiUlangPage() {
                               type="button"
                               className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`}
                               onClick={() => void bukaBerkas(item, 'lampiran')}
-                              title="Lampiran pengajuan"
+                              title={item.fileLampiranKeterangan?.length === 1 + (item.fileLampiranTambahan?.length ?? 0) && item.fileLampiranKeterangan[0]
+                                ? item.fileLampiranKeterangan[0]
+                                : 'Lampiran pengajuan'}
                             >
                               <FileText size={12} />
-                              Lampiran
+                              {item.fileLampiranKeterangan?.length === 1 + (item.fileLampiranTambahan?.length ?? 0) && item.fileLampiranKeterangan[0]
+                                ? item.fileLampiranKeterangan[0]
+                                : 'Lampiran'}
                             </button>
                           ) : null}
                           {item.fileLampiranTambahan?.map((_, index) => {
-                            const label = item.fileLampiranKeterangan?.[index]?.trim() || `Lampiran ${index + 2}`;
+                            const labelIndex = item.fileLampiranKeterangan?.length === (item.fileLampiran ? 1 : 0) + (item.fileLampiranTambahan?.length ?? 0)
+                              ? index + (item.fileLampiran ? 1 : 0)
+                              : index;
+                            const label = item.fileLampiranKeterangan?.[labelIndex]?.trim() || `Lampiran ${index + 2}`;
                             return <button key={`lampiran-${index}`} type="button" title={label} className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `lampiran-${index + 2}`)}><FileText size={12}/> {label}</button>;
                           })}
                           {item.fileBukti ? (
@@ -730,6 +764,7 @@ export default function InduksiUlangPage() {
                             </button>
                           ) : null}
                           {item.fileBuktiTambahan?.map((_, index) => <button key={`bukti-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaBerkas(item, `bukti-${index + 2}`)}><FileText size={12}/> Bukti {index + 2}</button>)}
+                          {operatorBelumAdaSim(item) ? <span style={{ alignSelf: 'center', color: '#b45309', fontSize: 11, fontWeight: 700 }}>SIM belum ada · sertifikat opsional</span> : null}
                           {item.rekomendasiPemic?.fileCof ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'cof')}>COF</button> : null}
                           {item.rekomendasiPemic?.fileCofTambahan?.map((_, index) => <button key={`cof-${index}`} type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, `cof-${index + 2}`)}>COF {index + 2}</button>)}
                           {item.rekomendasiPemic?.fileSuk ? <button type="button" className={`${styles.pil} ${styles.pil_abu} ${styles.pilTombol}`} onClick={() => void bukaSertifikat(item, 'suk')}>SUK</button> : null}
@@ -897,7 +932,23 @@ export default function InduksiUlangPage() {
               />
               <small>Hanya Selasa, Kamis, atau Minggu · pukul 13.30 WITA · pendaftaran minimal H-7.</small>
             </Field>
-            {inputUnggah('Lampiran (opsional)')}
+            {/\bOPERATOR\b/i.test(dialogDaftar.hasilMcu.jadwalMcu.karyawan.jabatan ?? '') ? (
+              <>
+                <Field label="SIM Operator (opsional)" lebar>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label className={styles.input}>Pilih foto/PDF SIM (boleh beberapa sisi) <input type="file" multiple accept="image/*,.heic,.heif,.avif,.pdf" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'SIM'); event.currentTarget.value = ''; }} /></label>
+                    <label className={styles.input}>Ambil foto SIM <input type="file" accept="image/*,.heic,.heif,.avif" capture="environment" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'SIM'); event.currentTarget.value = ''; }} /></label>
+                  </div>
+                </Field>
+                <Field label="Sertifikat (opsional; bisa lebih dari satu)" lebar>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label className={styles.input}>Pilih foto/PDF sertifikat <input type="file" multiple accept="image/*,.heic,.heif,.avif,.pdf" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'Sertifikat'); event.currentTarget.value = ''; }} /></label>
+                    <label className={styles.input}>Ambil foto sertifikat <input type="file" accept="image/*,.heic,.heif,.avif" capture="environment" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void unggahBerkasBerlabel(files, 'Sertifikat'); event.currentTarget.value = ''; }} /></label>
+                    <small>{mengunggah ? 'Mengunggah berkas...' : `${inputBerkas.length} berkas siap dikirim.`}</small>
+                  </div>
+                </Field>
+              </>
+            ) : inputUnggah('Lampiran (opsional)')}
             <Field label="Catatan (opsional)" lebar>
               <textarea
                 className={styles.textarea}

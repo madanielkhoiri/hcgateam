@@ -201,6 +201,23 @@ describe('McuInduksiService.daftarkan', () => {
       }),
     );
   });
+
+  it('menyimpan label SIM dan sertifikat sejajar dengan berkas saat pengajuan dibuat', async () => {
+    const { service, create } = buatService();
+
+    await service.daftarkan(1, {
+      tanggalPelaksanaan: '2099-01-11',
+      fileLampiran: 'induksi-ulang/sim.jpg',
+      fileLampiranTambahan: ['induksi-ulang/sertifikat.pdf'],
+      fileLampiranKeterangan: ['SIM', 'Sertifikat'],
+    } as any, aktor(UserRole.HC));
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        fileLampiranKeterangan: ['SIM', 'Sertifikat'],
+      }),
+    }));
+  });
 });
 
 describe('McuInduksiService.menungguPendaftaran', () => {
@@ -500,6 +517,24 @@ describe('McuInduksiService.tambahLampiran', () => {
       data: expect.objectContaining({
         fileLampiranTambahan: { push: paths },
         fileLampiranKeterangan: ['SIM Operator', ''],
+      }),
+    }));
+  });
+
+  it('mempertahankan label berkas utama saat menambahkan berkas ke induksi yang sudah ada', async () => {
+    const existing = {
+      ...induksiFixture(),
+      fileLampiran: 'mcu/induksi-ulang/sim-lama.jpg',
+      fileLampiranTambahan: ['mcu/induksi-ulang/sertifikat-lama.pdf'],
+      fileLampiranKeterangan: ['Sertifikat lama'],
+    };
+    const { service, update } = buatService({ induksi: existing, userAccount: { departemen: 'PRODUKSI', jabatan: 'ADMIN OPD' } });
+
+    await service.tambahLampiran(1, ['mcu/induksi-ulang/sim-baru.jpg'], ['SIM baru'], adminDept);
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        fileLampiranKeterangan: ['', 'Sertifikat lama', 'SIM baru'],
       }),
     }));
   });
