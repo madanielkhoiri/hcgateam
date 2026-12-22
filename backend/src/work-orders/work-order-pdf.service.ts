@@ -11,21 +11,6 @@ type ResolvedImage = {
   path: string;
 };
 
-/** Tahap GL bisa disetujui salah satu dari 2 orang - file ttd mengikuti siapa yang benar-benar menyetujui. */
-function fileTandaTanganGl(nama: string | null | undefined): string | null {
-  const n = (nama ?? '').trim().toLowerCase();
-
-  if (n.startsWith('arief')) {
-    return 'arief-rahman.png';
-  }
-
-  if (n.startsWith('herfit')) {
-    return 'herfit-almiya.png';
-  }
-
-  return null;
-}
-
 @Injectable()
 export class WorkOrderPdfService {
   private readonly signatureDirectory = join(
@@ -602,7 +587,7 @@ export class WorkOrderPdfService {
 
     const firstColumnWidth = 111;
     const approvalWidth = width - firstColumnWidth;
-    const approvalColumnWidth = approvalWidth / 3;
+    const approvalColumnWidth = approvalWidth / 2;
 
     const headerHeight = 22;
     const signatureHeight = 69;
@@ -616,7 +601,6 @@ export class WorkOrderPdfService {
 
     const columnWidths = [
       firstColumnWidth,
-      approvalColumnWidth,
       approvalColumnWidth,
       approvalColumnWidth,
     ];
@@ -662,12 +646,14 @@ export class WorkOrderPdfService {
         align: 'center',
       });
 
-    document.text('Persetujuan', left + firstColumnWidth, top + 7, {
-      width: approvalWidth,
+    document.text('Approval GL', left + firstColumnWidth, top + 7, {
+      width: approvalColumnWidth,
       align: 'center',
     });
-
-    const requestedDate = this.formatShortDate(workOrder.requestedAt);
+    document.text('Approval SH', left + firstColumnWidth + approvalColumnWidth, top + 7, {
+      width: approvalColumnWidth,
+      align: 'center',
+    });
 
     const userName = String(workOrder.userDepartmentName ?? '-').toUpperCase();
 
@@ -675,60 +661,37 @@ export class WorkOrderPdfService {
 
     const glApproved = Boolean(workOrder.disetujuiGlOleh);
     const shApproved = Boolean(workOrder.disetujuiShOleh);
-    const pjoApproved = Boolean(workOrder.disetujuiPjoOleh);
     const ditolak = workOrder.statusApproval === 'DITOLAK';
 
-    // Kalau ditolak, tahap yang sedang berjalan saat itu adalah tahap pertama yang belum disetujui.
-    const tahapDitolak = !glApproved ? 'gl' : !shApproved ? 'sh' : 'pjo';
-
-    const glSignatureFile = fileTandaTanganGl(workOrder.disetujuiGlOleh?.name);
+    const tahapDitolak = !glApproved ? 'gl' : 'sh';
 
     const signers: Array<{
       name: string;
       position: string;
-      signature: string | null;
-      showDate: boolean;
+      approvedAt: Date | null;
       pending: string | null;
       ditolakDiSini: boolean;
     }> = [
       {
         name: userName,
         position: userPosition,
-        signature: null,
-        showDate: false,
+        approvedAt: null,
         pending: null,
         ditolakDiSini: false,
       },
       {
         name: glApproved ? String(workOrder.disetujuiGlOleh?.name ?? '').toUpperCase() : '',
         position: '(GL GA)',
-        signature:
-          glApproved && glSignatureFile
-            ? join(this.signatureDirectory, glSignatureFile)
-            : null,
-        showDate: true,
+        approvedAt: workOrder.disetujuiGlPada ?? null,
         pending: glApproved ? null : '(Menunggu Persetujuan GL)',
         ditolakDiSini: ditolak && tahapDitolak === 'gl',
       },
       {
-        name: 'SINGGIEH PRANANDA',
-        position: '(HCGA SH)',
-        signature: shApproved
-          ? join(this.signatureDirectory, 'singgieh-prananda.png')
-          : null,
-        showDate: true,
+        name: shApproved ? String(workOrder.disetujuiShOleh?.name ?? '').toUpperCase() : '',
+        position: '(SECTION HEAD)',
+        approvedAt: workOrder.disetujuiShPada ?? null,
         pending: shApproved ? null : '(Menunggu Persetujuan SH)',
         ditolakDiSini: ditolak && tahapDitolak === 'sh',
-      },
-      {
-        name: 'WAHYU BINUKO',
-        position: '(Project Manager)',
-        signature: pjoApproved
-          ? join(this.signatureDirectory, 'wahyu-binuko.png')
-          : null,
-        showDate: true,
-        pending: pjoApproved ? null : '(Menunggu Persetujuan PJO)',
-        ditolakDiSini: ditolak && tahapDitolak === 'pjo',
       },
     ];
 
@@ -737,17 +700,7 @@ export class WorkOrderPdfService {
     signers.forEach((signer, index) => {
       const columnWidth = columnWidths[index];
 
-      if (signer.signature && existsSync(signer.signature)) {
-        try {
-          document.image(signer.signature, x + 14, top + headerHeight + 5, {
-            fit: [columnWidth - 28, signatureHeight - 9],
-            align: 'center',
-            valign: 'center',
-          });
-        } catch {
-          // Abaikan file tanda tangan rusak.
-        }
-      } else if (signer.ditolakDiSini) {
+      if (signer.ditolakDiSini) {
         document
           .font('Helvetica-Bold')
           .fontSize(9)
@@ -763,6 +716,16 @@ export class WorkOrderPdfService {
           .fontSize(6.5)
           .fillColor('#8a6a12')
           .text(signer.pending, x + 4, top + headerHeight + signatureHeight / 2 - 5, {
+            width: columnWidth - 8,
+            align: 'center',
+          })
+          .fillColor('#000000');
+      } else if (signer.approvedAt) {
+        document
+          .font('Helvetica-Bold')
+          .fontSize(9)
+          .fillColor('#1f5f3b')
+          .text('APPROVED', x + 4, top + headerHeight + signatureHeight / 2 - 5, {
             width: columnWidth - 8,
             align: 'center',
           })
@@ -793,11 +756,11 @@ export class WorkOrderPdfService {
           },
         );
 
-      if (signer.showDate && !signer.pending && !signer.ditolakDiSini) {
+      if (signer.approvedAt && !signer.pending && !signer.ditolakDiSini) {
         document
           .font('Helvetica')
           .fontSize(6.4)
-          .text(requestedDate, x + 4, top + totalHeight - 11, {
+          .text(this.formatShortDate(signer.approvedAt), x + 4, top + totalHeight - 11, {
             width: columnWidth - 8,
             align: 'right',
           });

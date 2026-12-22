@@ -1920,6 +1920,19 @@
   white-space: normal !important;
 }
 
+.approvalStamp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  line-height: 1.35;
+}
+
+.approvalStamp strong {
+  color: #1f5f3b;
+  font-weight: 700;
+}
+
 .workOrderTable .approvalActions {
   display: grid !important;
   grid-template-columns: repeat(2, 1fr);

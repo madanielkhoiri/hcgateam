@@ -630,6 +630,7 @@ enum WorkOrderPic {
 enum StatusApprovalWorkOrder {
   MENUNGGU_GL
   MENUNGGU_SH
+  /// Nilai lama; record yang menunggu PJO dipindah ke DISETUJUI karena alur berakhir di SH.
   MENUNGGU_PJO
   DISETUJUI
   DITOLAK

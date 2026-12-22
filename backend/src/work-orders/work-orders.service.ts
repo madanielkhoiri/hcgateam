@@ -53,7 +53,7 @@ export class WorkOrdersService {
     return aktor.role === UserRole.ADMIN || aktor.role === UserRole.SUPER_ADMIN;
   }
 
-  /** Tahap GL: role Grup Leader. Tahap SH: Section Head. Tahap PJO: role PJO. */
+  /** Approval Work Order berakhir di Section Head; PJO tidak menjadi tahap approval. */
   private bolehSetujuiTahap(
     aktor: AktorWorkOrder,
     statusApproval: StatusApprovalWorkOrder,
@@ -68,10 +68,6 @@ export class WorkOrdersService {
 
     if (statusApproval === StatusApprovalWorkOrder.MENUNGGU_SH) {
       return aktor.role === UserRole.SECTION_HEAD;
-    }
-
-    if (statusApproval === StatusApprovalWorkOrder.MENUNGGU_PJO) {
-      return aktor.role === UserRole.PJO;
     }
 
     return false;
@@ -95,7 +91,7 @@ export class WorkOrdersService {
     }
   }
 
-  /** ON_PROGRESS/CLOSE hanya boleh setelah lolos approval GL -> SH -> PJO. OPEN selalu bebas. */
+  /** ON_PROGRESS/CLOSE hanya boleh setelah lolos approval GL -> SH. OPEN selalu bebas. */
   private wajibStatusApprovalUntukStatus(
     status: WorkOrderStatus,
     statusApproval: StatusApprovalWorkOrder,
@@ -106,31 +102,58 @@ export class WorkOrdersService {
       statusApproval !== StatusApprovalWorkOrder.DISETUJUI
     ) {
       throw new BadRequestException(
-        'Work Order belum disetujui GL/SH/PJO, tidak bisa diubah ke status ini',
+        'Work Order belum disetujui GL/SH, tidak bisa diubah ke status ini',
       );
     }
   }
 
-  /**
-   * Admin tidak perlu menunggu rantai GL -> SH -> PJO. Tahap yang belum
-   * disetujui diisi atas nama Admin supaya jejak persetujuan tetap lengkap.
-   */
+  /** Admin dapat menetapkan status langsung; approval GL dan SH dicatat atas nama Admin. */
   private dataApprovalAdmin(
     adminId: number,
+    statusApproval: StatusApprovalWorkOrder = StatusApprovalWorkOrder.DISETUJUI,
     current?: {
       disetujuiGlOlehId?: number | null;
       disetujuiShOlehId?: number | null;
-      disetujuiPjoOlehId?: number | null;
     },
   ) {
     const now = new Date();
+    if (statusApproval === StatusApprovalWorkOrder.MENUNGGU_GL) {
+      return {
+        statusApproval,
+        alasanTolakApproval: null,
+        disetujuiGlOlehId: null,
+        disetujuiGlPada: null,
+        disetujuiShOlehId: null,
+        disetujuiShPada: null,
+      };
+    }
+    if (statusApproval === StatusApprovalWorkOrder.MENUNGGU_SH) {
+      return {
+        statusApproval,
+        alasanTolakApproval: null,
+        disetujuiGlOlehId: current?.disetujuiGlOlehId ?? adminId,
+        disetujuiGlPada: current?.disetujuiGlOlehId ? undefined : now,
+        disetujuiShOlehId: null,
+        disetujuiShPada: null,
+      };
+    }
     return {
       statusApproval: StatusApprovalWorkOrder.DISETUJUI,
       alasanTolakApproval: null,
       ...(current?.disetujuiGlOlehId ? {} : { disetujuiGlOlehId: adminId, disetujuiGlPada: now }),
       ...(current?.disetujuiShOlehId ? {} : { disetujuiShOlehId: adminId, disetujuiShPada: now }),
-      ...(current?.disetujuiPjoOlehId ? {} : { disetujuiPjoOlehId: adminId, disetujuiPjoPada: now }),
     };
+  }
+
+  private validasiTahapApprovalAdmin(status?: StatusApprovalWorkOrder): void {
+    if (
+      status !== undefined &&
+      status !== StatusApprovalWorkOrder.MENUNGGU_GL &&
+      status !== StatusApprovalWorkOrder.MENUNGGU_SH &&
+      status !== StatusApprovalWorkOrder.DISETUJUI
+    ) {
+      throw new BadRequestException('Admin hanya dapat memilih Waiting Approval GL, Waiting Approval SH, atau Disetujui');
+    }
   }
 
   private parseDate(value: string): Date {
@@ -589,11 +612,17 @@ export class WorkOrdersService {
   }
 
   async create(dto: CreateWorkOrderDto, createdBy: number, role?: UserRole) {
-    // WO yang diinput Admin otomatis disetujui penuh (tanpa menunggu GL/SH/PJO).
     const olehAdmin = role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
+    this.validasiTahapApprovalAdmin(dto.statusApproval);
+    if (dto.statusApproval !== undefined && !olehAdmin) {
+      throw new ForbiddenException('Hanya Admin yang dapat memilih tahap approval Work Order');
+    }
+    const tahapApproval = olehAdmin
+      ? dto.statusApproval ?? StatusApprovalWorkOrder.DISETUJUI
+      : StatusApprovalWorkOrder.MENUNGGU_GL;
     this.wajibStatusApprovalUntukStatus(
       dto.status,
-      olehAdmin ? StatusApprovalWorkOrder.DISETUJUI : StatusApprovalWorkOrder.MENUNGGU_GL,
+      tahapApproval,
     );
 
     const requestedAt = this.parseDate(dto.requestedAt);
@@ -631,7 +660,7 @@ export class WorkOrdersService {
           imagePaths: dto.imagePaths ?? [],
           workDurationDays: dto.workDurationDays ?? null,
           createdBy,
-          ...(olehAdmin ? this.dataApprovalAdmin(createdBy) : {}),
+          ...(olehAdmin ? this.dataApprovalAdmin(createdBy, tahapApproval) : {}),
         },
         include: PENYETUJU_INCLUDE,
       });
@@ -655,17 +684,15 @@ export class WorkOrdersService {
 
     const nextStatus = dto.status ?? existing.status;
 
-    // Admin boleh langsung ON PROGRESS / CLOSE walau approval belum selesai;
-    // approval yang tertunda ikut dianggap disetujui oleh Admin.
     const olehAdmin = role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
-    const butuhApproval =
-      nextStatus === WorkOrderStatus.ON_PROGRESS || nextStatus === WorkOrderStatus.CLOSE;
-    const adminLewatiApproval =
-      olehAdmin && butuhApproval && existing.statusApproval !== StatusApprovalWorkOrder.DISETUJUI;
-
-    if (!adminLewatiApproval) {
-      this.wajibStatusApprovalUntukStatus(nextStatus, existing.statusApproval);
+    this.validasiTahapApprovalAdmin(dto.statusApproval);
+    if (dto.statusApproval !== undefined && !olehAdmin) {
+      throw new ForbiddenException('Hanya Admin yang dapat memilih tahap approval Work Order');
     }
+    const tahapApprovalBerikutnya = olehAdmin
+      ? dto.statusApproval ?? (dto.status !== undefined ? StatusApprovalWorkOrder.DISETUJUI : existing.statusApproval)
+      : existing.statusApproval;
+    this.wajibStatusApprovalUntukStatus(nextStatus, tahapApprovalBerikutnya);
 
     const hasilUpdate = await this.prisma.$transaction(async (tx) => {
       const becomesClosed =
@@ -748,7 +775,11 @@ export class WorkOrdersService {
                 workDurationDays: dto.workDurationDays,
               }
             : {}),
-          ...(adminLewatiApproval ? this.dataApprovalAdmin(updatedBy, existing) : {}),
+          ...(olehAdmin && dto.statusApproval !== undefined
+            ? this.dataApprovalAdmin(updatedBy, dto.statusApproval, existing)
+            : olehAdmin && dto.status !== undefined
+              ? this.dataApprovalAdmin(updatedBy, StatusApprovalWorkOrder.DISETUJUI, existing)
+              : {}),
           ...(becomesClosed
             ? {
                 closedAt,
@@ -869,21 +900,9 @@ export class WorkOrdersService {
       return this.prisma.workOrder.update({
         where: { id },
         data: {
-          statusApproval: StatusApprovalWorkOrder.MENUNGGU_PJO,
+          statusApproval: StatusApprovalWorkOrder.DISETUJUI,
           disetujuiShOlehId: aktor.id,
           disetujuiShPada: new Date(),
-        },
-        include: PENYETUJU_INCLUDE,
-      });
-    }
-
-    if (workOrder.statusApproval === StatusApprovalWorkOrder.MENUNGGU_PJO) {
-      return this.prisma.workOrder.update({
-        where: { id },
-        data: {
-          statusApproval: StatusApprovalWorkOrder.DISETUJUI,
-          disetujuiPjoOlehId: aktor.id,
-          disetujuiPjoPada: new Date(),
         },
         include: PENYETUJU_INCLUDE,
       });
@@ -898,8 +917,7 @@ export class WorkOrdersService {
 
     if (
       workOrder.statusApproval !== StatusApprovalWorkOrder.MENUNGGU_GL &&
-      workOrder.statusApproval !== StatusApprovalWorkOrder.MENUNGGU_SH &&
-      workOrder.statusApproval !== StatusApprovalWorkOrder.MENUNGGU_PJO
+      workOrder.statusApproval !== StatusApprovalWorkOrder.MENUNGGU_SH
     ) {
       throw new BadRequestException('Work Order sudah diproses sebelumnya');
     }
