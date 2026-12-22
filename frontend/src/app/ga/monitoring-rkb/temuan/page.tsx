@@ -58,7 +58,7 @@ export default function TemuanRkbPage() {
   const counts = ["TIDAK_SESUAI", "BARANG_TIDAK_ADA"].map(
     (k) => tampil.filter((b) => b.keterangan === k).length,
   );
-  const categories = ["PROJECT", "MAINTENANCE", "ATK", "FURNITURE", "BANGUNAN"];
+  const categories = ["PROJECT", "MAINTENANCE", "ATK", "MATERIAL_ALAM", "MEP", "CIVIL", ...["FURNITURE", "BANGUNAN"].filter((c) => projects.some((project) => project.kategori === c))];
   function unduh() {
     const rows = [
       ["Barang", "Proyek", "Nomor RKB", "Jumlah", "Satuan", "Kondisi", "Catatan", "Riwayat"],

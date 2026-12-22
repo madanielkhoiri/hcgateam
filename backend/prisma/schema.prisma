@@ -3770,6 +3770,9 @@ enum KategoriRkb {
   ATK
   FURNITURE
   BANGUNAN
+  MATERIAL_ALAM
+  MEP
+  CIVIL
 }
 
 enum StatusRkb {

@@ -11,6 +11,11 @@ const KATEGORI: Array<{ value: KategoriRkb; label: string }> = [
   { value: "PROJECT", label: "Project" },
   { value: "MAINTENANCE", label: "Maintenance" },
   { value: "ATK", label: "ATK" },
+  { value: "MATERIAL_ALAM", label: "Material Alam" },
+  { value: "MEP", label: "MEP" },
+  { value: "CIVIL", label: "Civil" },
+];
+const LEGACY_KATEGORI: Array<{ value: KategoriRkb; label: string }> = [
   { value: "FURNITURE", label: "Furniture" },
   { value: "BANGUNAN", label: "Bangunan" },
 ];
@@ -133,7 +138,7 @@ export default function DaftarProjectRkb() {
           ))}
         </select>
       </div>
-      {KATEGORI.map((c) => {
+      {[...KATEGORI, ...LEGACY_KATEGORI.filter((legacy) => data.some((project) => project.kategori === legacy.value))].map((c) => {
         const list = hasilFilter.filter((p) => p.kategori === c.value);
         if (!list.length) return null;
         return (
@@ -152,6 +157,26 @@ export default function DaftarProjectRkb() {
             <div className="cards">
               {list.map((project) => (
                 <article key={project.id} className="card">
+                  {(() => {
+                    const closeCount = project.rkb.filter((rkb) => rkb.status === "CLOSE").length;
+                    const openCount = project.rkb.length - closeCount;
+                    const notSuitableCount = project.rkb.reduce(
+                      (total, rkb) => total + rkb.barang.filter((item) => item.keterangan === "TIDAK_SESUAI").length,
+                      0,
+                    );
+                    const missingCount = project.rkb.reduce(
+                      (total, rkb) => total + rkb.barang.filter((item) => item.keterangan === "BARANG_TIDAK_ADA").length,
+                      0,
+                    );
+                    return (
+                      <div className={styles.projectMetrics} aria-label="Ringkasan status RKB proyek">
+                        <span><strong>{closeCount}</strong> Close</span>
+                        <span><strong>{openCount}</strong> Open</span>
+                        <span><strong>{notSuitableCount}</strong> Tidak sesuai</span>
+                        <span><strong>{missingCount}</strong> Barang tidak ada</span>
+                      </div>
+                    );
+                  })()}
                   <div className="item-title">
                     <span
                       className={

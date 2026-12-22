@@ -8,15 +8,21 @@ const kategori: Array<{ value: KategoriRkb; label: string }> = [
   { value: "PROJECT", label: "Project" },
   { value: "MAINTENANCE", label: "Maintenance" },
   { value: "ATK", label: "ATK" },
-  { value: "FURNITURE", label: "Furniture" },
-  { value: "BANGUNAN", label: "Bangunan" },
+  { value: "MATERIAL_ALAM", label: "Material Alam" },
+  { value: "MEP", label: "MEP" },
+  { value: "CIVIL", label: "Civil" },
 ];
 
 export default function DashboardRkb() {
   const [data, setData] = useState<ProjectRkb[]>([]);
   useEffect(() => { monitoringRkbApi.daftarProject().then(setData).catch(() => setData([])); }, []);
   const semuaRkb = useMemo(() => data.flatMap((project) => project.rkb), [data]);
-  const grafikKategori = kategori.map((item) => ({ ...item, total: data.filter((project) => project.kategori === item.value).length }));
+  const legacyKategori: Array<{ value: KategoriRkb; label: string }> = [
+    { value: "FURNITURE", label: "Furniture (data lama)" },
+    { value: "BANGUNAN", label: "Bangunan (data lama)" },
+  ];
+  const grafikKategori = [...kategori, ...legacyKategori.filter((item) => data.some((project) => project.kategori === item.value))]
+    .map((item) => ({ ...item, total: data.filter((project) => project.kategori === item.value).length }));
   const grafikStatus = [
     { label: "Menunggu Approval", total: semuaRkb.filter((rkb) => rkb.status === "WAITING_APPROVAL").length, className: "barApproval" },
     { label: "Menunggu Supply", total: semuaRkb.filter((rkb) => rkb.status === "WAITING_SUPPLY").length, className: "barSupply" },

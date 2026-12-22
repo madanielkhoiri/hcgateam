@@ -1,7 +1,7 @@
 import { getAccessToken } from './access-control';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
-export type KategoriRkb = 'PROJECT' | 'MAINTENANCE' | 'ATK' | 'FURNITURE' | 'BANGUNAN';
+export type KategoriRkb = 'PROJECT' | 'MAINTENANCE' | 'ATK' | 'FURNITURE' | 'BANGUNAN' | 'MATERIAL_ALAM' | 'MEP' | 'CIVIL';
 export type StatusRkb = 'WAITING_APPROVAL' | 'WAITING_SUPPLY' | 'CLOSE';
 export type KeteranganRkb = 'SESUAI' | 'TIDAK_SESUAI' | 'BARANG_TIDAK_ADA';
 export const SATUAN_INVENTORY = ['BATANG','BOTOL','BUAH','CM','DERIJEN','DUS','KARUNG','KG','KOLI','KOTAK','LEMBAR','LITER','LUSI','M2','M3','METER','MM','PAC','PC','RET','RIM','ROLL','SAK','SET','TABUNG','TUBE','UNIT'] as const;
