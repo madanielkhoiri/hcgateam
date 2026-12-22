@@ -587,7 +587,7 @@ export class WorkOrderPdfService {
 
     const firstColumnWidth = 111;
     const approvalWidth = width - firstColumnWidth;
-    const approvalColumnWidth = approvalWidth / 2;
+    const approvalColumnWidth = approvalWidth / 3;
 
     const headerHeight = 22;
     const signatureHeight = 69;
@@ -601,6 +601,7 @@ export class WorkOrderPdfService {
 
     const columnWidths = [
       firstColumnWidth,
+      approvalColumnWidth,
       approvalColumnWidth,
       approvalColumnWidth,
     ];
@@ -638,19 +639,20 @@ export class WorkOrderPdfService {
       .lineTo(left + width, top + headerHeight + signatureHeight + nameHeight)
       .stroke();
 
-    document
-      .font('Helvetica-Bold')
-      .fontSize(8)
-      .text('Jabatan', left, top + 7, {
-        width: firstColumnWidth,
-        align: 'center',
-      });
-
+    document.font('Helvetica-Bold').fontSize(8);
+    document.text('Pemohon', left, top + 7, {
+      width: firstColumnWidth,
+      align: 'center',
+    });
     document.text('Approval GL', left + firstColumnWidth, top + 7, {
       width: approvalColumnWidth,
       align: 'center',
     });
     document.text('Approval SH', left + firstColumnWidth + approvalColumnWidth, top + 7, {
+      width: approvalColumnWidth,
+      align: 'center',
+    });
+    document.text('Tanda Tangan PJO', left + firstColumnWidth + approvalColumnWidth * 2, top + 7, {
       width: approvalColumnWidth,
       align: 'center',
     });
@@ -661,6 +663,7 @@ export class WorkOrderPdfService {
 
     const glApproved = Boolean(workOrder.disetujuiGlOleh);
     const shApproved = Boolean(workOrder.disetujuiShOleh);
+    const pjoApproved = Boolean(workOrder.disetujuiPjoOleh);
     const ditolak = workOrder.statusApproval === 'DITOLAK';
 
     const tahapDitolak = !glApproved ? 'gl' : 'sh';
@@ -671,13 +674,15 @@ export class WorkOrderPdfService {
       approvedAt: Date | null;
       pending: string | null;
       ditolakDiSini: boolean;
+      signature: string | null;
     }> = [
       {
         name: userName,
         position: userPosition,
-        approvedAt: null,
+        approvedAt: workOrder.createdAt ?? workOrder.requestedAt,
         pending: null,
         ditolakDiSini: false,
+        signature: null,
       },
       {
         name: glApproved ? String(workOrder.disetujuiGlOleh?.name ?? '').toUpperCase() : '',
@@ -685,6 +690,7 @@ export class WorkOrderPdfService {
         approvedAt: workOrder.disetujuiGlPada ?? null,
         pending: glApproved ? null : '(Menunggu Persetujuan GL)',
         ditolakDiSini: ditolak && tahapDitolak === 'gl',
+        signature: null,
       },
       {
         name: shApproved ? String(workOrder.disetujuiShOleh?.name ?? '').toUpperCase() : '',
@@ -692,6 +698,15 @@ export class WorkOrderPdfService {
         approvedAt: workOrder.disetujuiShPada ?? null,
         pending: shApproved ? null : '(Menunggu Persetujuan SH)',
         ditolakDiSini: ditolak && tahapDitolak === 'sh',
+        signature: null,
+      },
+      {
+        name: 'WAHYU BINUKO',
+        position: '(PROJECT MANAGER)',
+        approvedAt: null,
+        pending: null,
+        ditolakDiSini: false,
+        signature: pjoApproved ? join(this.signatureDirectory, 'wahyu-binuko.png') : null,
       },
     ];
 
@@ -700,7 +715,17 @@ export class WorkOrderPdfService {
     signers.forEach((signer, index) => {
       const columnWidth = columnWidths[index];
 
-      if (signer.ditolakDiSini) {
+      if (signer.signature && existsSync(signer.signature)) {
+        try {
+          document.image(signer.signature, x + 14, top + headerHeight + 5, {
+            fit: [columnWidth - 28, signatureHeight - 9],
+            align: 'center',
+            valign: 'center',
+          });
+        } catch {
+          // Abaikan file tanda tangan PJO rusak.
+        }
+      } else if (signer.ditolakDiSini) {
         document
           .font('Helvetica-Bold')
           .fontSize(9)
@@ -721,14 +746,28 @@ export class WorkOrderPdfService {
           })
           .fillColor('#000000');
       } else if (signer.approvedAt) {
+        const stampWidth = Math.min(132, columnWidth - 16);
+        const stampLeft = x + (columnWidth - stampWidth) / 2;
         document
+          .save()
+          .lineWidth(1.2)
+          .strokeColor('#1f8a4c')
+          .roundedRect(stampLeft, top + headerHeight + 10, stampWidth, 44, 6)
+          .stroke()
           .font('Helvetica-Bold')
-          .fontSize(9)
-          .fillColor('#1f5f3b')
-          .text('APPROVED', x + 4, top + headerHeight + signatureHeight / 2 - 5, {
-            width: columnWidth - 8,
+          .fontSize(11)
+          .fillColor('#1f8a4c')
+          .text('APPROVED', stampLeft, top + headerHeight + 16, {
+            width: stampWidth,
             align: 'center',
           })
+          .font('Helvetica')
+          .fontSize(6.5)
+          .text(this.formatApprovalTimestamp(signer.approvedAt), stampLeft + 2, top + headerHeight + 35, {
+            width: stampWidth - 4,
+            align: 'center',
+          })
+          .restore()
           .fillColor('#000000');
       }
 
@@ -755,16 +794,6 @@ export class WorkOrderPdfService {
             ellipsis: true,
           },
         );
-
-      if (signer.approvedAt && !signer.pending && !signer.ditolakDiSini) {
-        document
-          .font('Helvetica')
-          .fontSize(6.4)
-          .text(this.formatShortDate(signer.approvedAt), x + 4, top + totalHeight - 11, {
-            width: columnWidth - 8,
-            align: 'right',
-          });
-      }
 
       x += columnWidth;
     });
@@ -993,5 +1022,17 @@ export class WorkOrderPdfService {
     })
       .format(new Date(value))
       .replace(/\//g, '-');
+  }
+
+  private formatApprovalTimestamp(value: Date | string): string {
+    return `${new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Makassar',
+    }).format(new Date(value))} WITA`;
   }
 }

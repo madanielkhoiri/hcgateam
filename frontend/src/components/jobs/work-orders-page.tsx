@@ -36,11 +36,6 @@ type LoginUser = {
   role: string;
 };
 
-type Penyetuju = {
-  id: number;
-  name: string;
-} | null;
-
 type WorkOrder = {
   id: number;
   workOrderNumber: string;
@@ -60,10 +55,6 @@ type WorkOrder = {
   workDurationDays?: number | null;
   imagePaths: string[];
   statusApproval: StatusApprovalWorkOrder;
-  disetujuiGlOleh?: Penyetuju;
-  disetujuiGlPada?: string | null;
-  disetujuiShOleh?: Penyetuju;
-  disetujuiShPada?: string | null;
   alasanTolakApproval?: string | null;
   handover?: {
     id: number;
@@ -195,16 +186,6 @@ function bisaMenyetujuiTahap(row: WorkOrder, user: LoginUser | null): boolean {
   if (row.statusApproval === "MENUNGGU_GL") return user.role === "GRUP_LEADER" || user.role === "GRUP_LEADER_GA";
   if (row.statusApproval === "MENUNGGU_SH") return user.role === "SECTION_HEAD";
   return false;
-}
-
-function ApprovalStamp({ tahap, oleh, pada }: { tahap: string; oleh?: Penyetuju; pada?: string | null }) {
-  if (!oleh) return null;
-  return (
-    <div className={styles.approvalStamp}>
-      <strong>Approval {tahap}</strong>
-      <span>{oleh.name} · {formatDate(pada ?? null)}</span>
-    </div>
-  );
 }
 
 function formatDate(value: string | null): string {
@@ -1094,7 +1075,7 @@ export default function WorkOrdersPage() {
                           Close
                         </option>
                       </select>
-                      {(row.disetujuiGlOleh || row.disetujuiShOleh || row.statusApproval !== "DISETUJUI") && (
+                      {row.statusApproval !== "DISETUJUI" && (
                         <div
                           className={styles.approvalHint}
                           title={
@@ -1103,9 +1084,7 @@ export default function WorkOrdersPage() {
                               : undefined
                           }
                         >
-                          <ApprovalStamp tahap="GL" oleh={row.disetujuiGlOleh} pada={row.disetujuiGlPada} />
-                          <ApprovalStamp tahap="SH" oleh={row.disetujuiShOleh} pada={row.disetujuiShPada} />
-                          {row.statusApproval !== "DISETUJUI" && approvalLabel(row.statusApproval)}
+                          {approvalLabel(row.statusApproval)}
                         </div>
                       )}
                       {bisaMenyetujuiTahap(row, user) && (
