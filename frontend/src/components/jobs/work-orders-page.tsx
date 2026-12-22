@@ -231,6 +231,14 @@ export default function WorkOrdersPage() {
 
   const [zoomImage, setZoomImage] = useState<string | null>(null);
 
+  const [stpPhotoPrompt, setStpPhotoPrompt] = useState<{
+    id: number;
+    stpNumber: string;
+  } | null>(null);
+  const [stpPhotoFiles, setStpPhotoFiles] = useState<File[]>([]);
+  const [stpPhotoBusy, setStpPhotoBusy] = useState(false);
+  const [stpPhotoError, setStpPhotoError] = useState("");
+
   const [modalOpen, setModalOpen] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -444,6 +452,8 @@ export default function WorkOrdersPage() {
         throw new Error(responseMessage || "Work Order gagal diperbarui");
       }
 
+      const updatedRow = (await response.json().catch(() => null)) as WorkOrder | null;
+
       const fieldLabel =
         field === "pic" ? "PIC" : field === "status" ? "Status" : "Prioritas";
 
@@ -459,6 +469,20 @@ export default function WorkOrdersPage() {
       }
 
       setSuccess(`${fieldLabel} berhasil diperbarui`);
+
+      if (
+        field === "status" &&
+        value === "CLOSE" &&
+        previousValue !== "CLOSE" &&
+        updatedRow?.handover?.id
+      ) {
+        setStpPhotoFiles([]);
+        setStpPhotoError("");
+        setStpPhotoPrompt({
+          id: updatedRow.handover.id,
+          stpNumber: updatedRow.handover.stpNumber,
+        });
+      }
     } catch (updateError) {
       setRows((currentRows) =>
         currentRows.map((currentRow) =>
@@ -615,6 +639,10 @@ export default function WorkOrdersPage() {
     setMessage("");
 
     try {
+      const previousStatus = editingId === null
+        ? null
+        : rows.find((row) => row.id === editingId)?.status ?? null;
+      const justClosed = form.status === "CLOSE" && previousStatus !== "CLOSE";
       const payload = {
         workOrderName: form.workOrderName.trim(),
         department: form.department.trim(),
@@ -660,6 +688,8 @@ export default function WorkOrdersPage() {
 
       await uploadImages(workOrderId);
 
+      const handover = result.handover as WorkOrder["handover"] | undefined;
+
       closeModal();
 
       setMessage(
@@ -669,6 +699,11 @@ export default function WorkOrdersPage() {
       );
 
       await loadRows();
+      if (justClosed && handover?.id) {
+        setStpPhotoFiles([]);
+        setStpPhotoError("");
+        setStpPhotoPrompt({ id: handover.id, stpNumber: handover.stpNumber });
+      }
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -677,6 +712,64 @@ export default function WorkOrdersPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function selectStpPhotos(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    setStpPhotoBusy(true);
+    setStpPhotoError("");
+    try {
+      const compressed = await compressImages(files);
+      setStpPhotoFiles((current) => [...current, ...compressed]);
+    } catch (selectionError) {
+      setStpPhotoError(
+        selectionError instanceof Error
+          ? selectionError.message
+          : "Foto STP gagal diproses",
+      );
+    } finally {
+      setStpPhotoBusy(false);
+    }
+  }
+
+  async function uploadStpPhotos() {
+    if (!stpPhotoPrompt || stpPhotoFiles.length === 0) return;
+    setStpPhotoBusy(true);
+    setStpPhotoError("");
+    try {
+      const formData = new FormData();
+      stpPhotoFiles.forEach((file) => formData.append("images", file));
+      const response = await fetch(
+        `${API_URL}/handovers/${stpPhotoPrompt.id}/images`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${getToken()}` },
+          body: formData,
+        },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(result.message)
+            ? result.message[0]
+            : result.message || "Foto STP gagal diunggah",
+        );
+      }
+      setStpPhotoPrompt(null);
+      setStpPhotoFiles([]);
+      setSuccess("Foto dokumentasi berhasil ditambahkan ke STP");
+      await loadRows();
+    } catch (uploadError) {
+      setStpPhotoError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Foto STP gagal diunggah",
+      );
+    } finally {
+      setStpPhotoBusy(false);
     }
   }
 
@@ -1532,6 +1625,84 @@ export default function WorkOrdersPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {stpPhotoPrompt && (
+        <div className={styles.modalBackdrop}>
+          <div
+            className={styles.stpPhotoModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stp-photo-title"
+          >
+            <div className={styles.stpPhotoHeader}>
+              <div>
+                <h2 id="stp-photo-title">Upload Foto STP</h2>
+                <p>{stpPhotoPrompt.stpNumber} sudah dibuat untuk WO yang ditutup.</p>
+              </div>
+              <button
+                type="button"
+                className={styles.closeButton}
+                aria-label="Tutup"
+                onClick={() => setStpPhotoPrompt(null)}
+                disabled={stpPhotoBusy}
+              >
+                &times;
+              </button>
+            </div>
+            <p className={styles.stpPhotoHelp}>
+              Tambahkan foto dokumentasi pekerjaan ke STP. Proses approval dan tanda tangan STP tetap seperti sebelumnya.
+            </p>
+            {stpPhotoError && <div className={styles.errorAlert}>{stpPhotoError}</div>}
+            <label className={styles.stpPhotoPicker}>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                onChange={(event) => void selectStpPhotos(event)}
+                disabled={stpPhotoBusy}
+              />
+              <span>{stpPhotoBusy ? "Memproses foto..." : "Pilih foto atau ambil dari kamera"}</span>
+              <small>{stpPhotoFiles.length ? `${stpPhotoFiles.length} foto dipilih` : "Bisa memilih beberapa foto"}</small>
+            </label>
+            {stpPhotoFiles.length > 0 && (
+              <div className={styles.stpPhotoSelected}>
+                {stpPhotoFiles.map((file, index) => (
+                  <div key={`${file.name}-${index}`}>
+                    <span>{file.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${file.name}`}
+                      onClick={() => setStpPhotoFiles((current) => current.filter((_, i) => i !== index))}
+                      disabled={stpPhotoBusy}
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className={styles.stpPhotoActions}>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={() => setStpPhotoPrompt(null)}
+                disabled={stpPhotoBusy}
+              >
+                Nanti
+              </button>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => void uploadStpPhotos()}
+                disabled={stpPhotoBusy || stpPhotoFiles.length === 0}
+              >
+                {stpPhotoBusy ? "Mengunggah..." : "Upload Foto STP"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
