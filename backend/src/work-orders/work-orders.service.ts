@@ -146,11 +146,9 @@ export class WorkOrdersService {
 
     const difference = end.getTime() - start.getTime();
 
-    if (difference <= 0) {
-      return 0;
-    }
-
-    return Math.floor(difference / (1000 * 60 * 60 * 24));
+    // Durasi WO dihitung inklusif: tanggal dibuat dan tanggal ditutup sama
+    // tetap tercatat sebagai 1 hari, bukan 0.
+    return Math.max(1, Math.floor(difference / (1000 * 60 * 60 * 24)) + 1);
   }
 
   private async createAutomaticHandover(

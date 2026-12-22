@@ -125,7 +125,7 @@ function durasiWo(row: {
 }): { hari: number; terlambat: number | null } {
   let hari: number;
   if (row.status === "CLOSE") {
-    hari = row.closedDurationDays ?? 0;
+    hari = Math.max(1, row.closedDurationDays ?? 0);
   } else {
     const mulai = new Date(row.requestedAt.slice(0, 10) + "T00:00:00Z").getTime();
     const wita = new Date(Date.now() + 8 * 60 * 60 * 1000);
