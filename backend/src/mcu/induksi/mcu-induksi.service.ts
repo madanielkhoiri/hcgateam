@@ -245,6 +245,17 @@ export class McuInduksiService {
     });
   }
 
+  /** Pengajuan re-induksi milik sendiri, termasuk akun Admin Dept/PIC tertaut karyawan. */
+  async daftarSaya(aktor: AktorMcu) {
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    if (!karyawan) throw new NotFoundException('Akun ini belum tertaut ke data karyawan manapun');
+    return this.prisma.induksiUlang.findMany({
+      where: { karyawanId: karyawan.id },
+      include: INDUKSI_INCLUDE,
+      orderBy: [{ status: 'asc' }, { tanggalDaftar: 'desc' }],
+    });
+  }
+
   async detail(id: number) {
     const induksi = await this.prisma.induksiUlang.findUnique({
       where: { id },
@@ -305,11 +316,13 @@ export class McuInduksiService {
     });
   }
 
-  async tambahLampiran(id: number, paths: string[], keterangan: string[] | undefined, aktor: AktorMcu) {
-    const unggahSendiri = this.akses.punyaPeran(aktor, UserRole.KARYAWAN);
+  async tambahLampiran(id: number, paths: string[], keterangan: string[] | undefined, aktor: AktorMcu, unggahPribadi = false) {
+    const unggahSendiri = this.akses.punyaPeran(aktor, UserRole.KARYAWAN) || unggahPribadi;
     let induksi: InduksiLengkap;
     if (unggahSendiri) {
-      this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+      if (!this.akses.punyaPeran(aktor, UserRole.KARYAWAN) && !this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT)) {
+        throw new ForbiddenException('Akun ini tidak dapat mengunggah lampiran pribadi');
+      }
       const karyawan = await this.akses.karyawanDariAkun(aktor);
       if (!karyawan) throw new ForbiddenException('Akun belum tertaut ke data karyawan');
       induksi = await this.detail(id);
@@ -351,12 +364,20 @@ export class McuInduksiService {
 
   /** Karyawan Operator melampirkan foto SIM/JMO ke record re-induksi miliknya. */
   async unggahBerkasOperator(id: number, jenis: string, file: Express.Multer.File, aktor: AktorMcu) {
-    this.akses.wajibPeran(aktor, UserRole.KARYAWAN);
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    const bisaAksesPribadi = this.akses.punyaPeran(aktor, UserRole.KARYAWAN) ||
+      (this.akses.punyaPeran(aktor, UserRole.ADMIN_DEPT) && Boolean(karyawan));
+    if (!bisaAksesPribadi || !karyawan) {
+      throw new ForbiddenException('Akun belum tertaut ke data karyawan untuk melengkapi berkas pribadi');
+    }
     const tipe = jenis.trim().toUpperCase();
     if (tipe !== 'SIM' && tipe !== 'JMO') {
       throw new BadRequestException('Jenis lampiran hanya SIM atau JMO');
     }
     const induksi = await this.detailUntuk(id, aktor);
+    if (induksi.karyawanId !== karyawan.id) {
+      throw new ForbiddenException('Anda hanya dapat mengunggah SIM/JMO untuk re-induksi milik sendiri');
+    }
     if (!/\bOPERATOR\b/i.test(induksi.karyawan.jabatan ?? '')) {
       throw new ForbiddenException('Upload SIM/JMO melalui re-induksi hanya untuk karyawan Operator');
     }
@@ -371,7 +392,7 @@ export class McuInduksiService {
     if (!this.berkas) throw new BadRequestException('Layanan penyimpanan berkas MCU belum tersedia');
     const path = this.berkas.simpan(file, 'induksi-ulang');
     try {
-      return await this.tambahLampiran(id, [path], [tipe], aktor);
+      return await this.tambahLampiran(id, [path], [tipe], aktor, true);
     } catch (error) {
       this.berkas.hapus(path);
       throw error;

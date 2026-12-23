@@ -330,6 +330,17 @@ export class McuFollowUpService {
     return this.daftar({ karyawanId: karyawan.id }, aktor);
   }
 
+  /** Upload hasil FU sendiri untuk karyawan yang juga bertugas sebagai Admin Dept/PIC. */
+  async unggahHasilSaya(id: number, file: Express.Multer.File, aktor: AktorMcu) {
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    if (!karyawan) throw new NotFoundException('Akun ini belum tertaut ke data karyawan manapun');
+    const followUp = await this.detail(id, aktor);
+    if (followUp.karyawanId !== karyawan.id) {
+      throw new ForbiddenException('Anda hanya dapat mengunggah hasil Follow Up milik sendiri');
+    }
+    return this.unggahHasil(id, file, aktor);
+  }
+
   /**
    * HC mengoreksi rentang FU dari Dokter dan menetapkan pembiayaan / klinik
    * rujukan. Rentang utama tetap ditentukan Dokter saat rekomendasi.

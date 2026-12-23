@@ -147,6 +147,17 @@ export class McuJadwalService {
   // BACA
   // ==================================================
 
+  /** Jadwal MCU milik akun sendiri, termasuk Admin Dept/PIC yang tertaut karyawan. */
+  async jadwalSaya(aktor: AktorMcu) {
+    const karyawan = await this.akses.karyawanDariAkun(aktor);
+    if (!karyawan) throw new NotFoundException('Akun ini belum tertaut ke data karyawan manapun');
+    return this.prisma.jadwalMcu.findMany({
+      where: { karyawanId: karyawan.id },
+      include: JADWAL_INCLUDE,
+      orderBy: [{ tanggalMcu: 'desc' }, { id: 'desc' }],
+    }).then((daftar) => daftar.map((jadwal) => this.lengkapiStatusLock(jadwal)));
+  }
+
   async daftar(
     filter: {
       status?: StatusPendaftaran;

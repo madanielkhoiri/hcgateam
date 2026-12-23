@@ -29,7 +29,7 @@ export default function DokumenSayaPage() {
   const [pesan, setPesan] = useState('');
   const [galat, setGalat] = useState('');
   const muat = useCallback(async () => {
-    try { setDaftar(await mcuApi.ambil<InduksiUlang[]>('/induksi-ulang')); }
+    try { setDaftar(await mcuApi.ambil<InduksiUlang[]>('/induksi-ulang/saya')); }
     catch (e) { setGalat((e as Error).message); }
     finally { setMemuat(false); }
   }, []);
@@ -50,7 +50,7 @@ export default function DokumenSayaPage() {
     finally { setProsesId(null); }
   }
 
-  if (!punyaPeran('KARYAWAN')) return <Pesan jenis="error">Halaman ini untuk karyawan.</Pesan>;
+  if (!punyaPeran('KARYAWAN', 'ADMIN_DEPT')) return <Pesan jenis="error">Halaman ini hanya untuk karyawan yang memiliki pengajuan re-induksi pribadi.</Pesan>;
   return <>
     <div className={styles.pageHead}>
       <div className={styles.pageTitle}>
