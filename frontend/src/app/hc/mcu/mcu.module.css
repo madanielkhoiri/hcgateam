@@ -1892,3 +1892,52 @@
 
 /* Dialog lebar untuk form bertabel. */
 .dialog.dialogLebar { width: min(1000px, 100%); }
+
+/* Pengelolaan PIC tambahan per departemen. */
+.picDepartemenTable { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; }
+.picDepartemenTable th, .picDepartemenTable td { vertical-align: middle; text-align: center; }
+.picDepartemenTable th { white-space: nowrap; }
+.picDepartemenTable th:nth-child(1) { width: 18%; }
+.picDepartemenTable th:nth-child(2) { width: 23%; }
+.picDepartemenTable th:nth-child(3) { width: 35%; }
+.picDepartemenTable th:nth-child(4), .picDepartemenTable th:nth-child(5) { width: 12%; }
+.picDepartemenTable td:first-child { font-weight: 750; }
+.picDepartemenCell { display: grid; justify-items: center; gap: 9px; min-width: 210px; }
+.picChipList { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.picChip {
+  display: inline-flex; align-items: center; max-width: 100%; padding: 5px 9px;
+  border: 1px solid #cfe0fb; border-radius: 999px; background: #eff6ff;
+  color: #244a7c; font-size: 11.5px; font-weight: 650; line-height: 1.25;
+}
+.picBelumAda { color: #8794a5; font-size: 12px; }
+.picAturButton { min-height: 34px; padding: 6px 10px; gap: 7px; }
+.picCount {
+  display: inline-grid; min-width: 19px; height: 19px; place-items: center;
+  padding: 0 5px; border-radius: 999px; background: #e7eef8; color: #244a7c;
+  font-size: 10px; font-weight: 800;
+}
+.picPickerToolbar { display: flex; align-items: center; gap: 10px; }
+.picPickerToolbar .input { flex: 1; min-width: 0; }
+.picSelectedCount {
+  flex: 0 0 auto; padding: 8px 11px; border: 1px solid #d9e2ee;
+  border-radius: 10px; background: #f5f8fc; color: #244a7c;
+  font-size: 12px; font-weight: 750;
+}
+.picPickerList { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; margin-top: 12px; padding: 1px 3px 2px 1px; }
+.picPickerOption {
+  display: flex; align-items: center; gap: 12px; padding: 11px 13px;
+  border: 1px solid #d9e2ee; border-radius: 12px; background: #ffffff;
+  cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.picPickerOption:hover { border-color: #a8c4ee; background: #f8fbff; }
+.picPickerOptionSelected { border-color: #75a7ef; background: #eff6ff; box-shadow: 0 0 0 1px #75a7ef; }
+.picPickerOption input { width: 17px; height: 17px; accent-color: #1769d2; flex: 0 0 auto; }
+.picPickerIdentity { display: grid; min-width: 0; gap: 3px; }
+.picPickerIdentity strong { color: #1d2734; font-size: 13px; }
+.picPickerIdentity small { color: #64748b; font-size: 11.5px; line-height: 1.4; }
+
+@media (max-width: 640px) {
+  .picPickerToolbar { align-items: stretch; flex-direction: column; }
+  .picSelectedCount { align-self: flex-start; }
+  .picDepartemenCell { min-width: 190px; }
+}

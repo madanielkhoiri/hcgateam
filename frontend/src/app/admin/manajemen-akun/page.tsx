@@ -1012,10 +1012,11 @@ export default function AccountManagementPage() {
                   >
                     <option value="">Pilih departemen...</option>
                     {form.departemen &&
+                      form.departemen.trim().toLocaleUpperCase('id-ID') !== 'FLEET OPERATIONS' &&
                       !departemenList.some((d) => d.namaDepartemen === form.departemen) && (
                         <option value={form.departemen}>{form.departemen}</option>
                       )}
-                    {departemenList.map((d) => (
+                    {departemenList.filter((d) => d.namaDepartemen.trim().toLocaleUpperCase('id-ID') !== 'FLEET OPERATIONS').map((d) => (
                       <option key={d.id} value={d.namaDepartemen}>
                         {d.namaDepartemen}
                       </option>

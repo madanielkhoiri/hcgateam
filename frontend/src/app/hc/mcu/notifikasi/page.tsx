@@ -156,6 +156,14 @@ export default function NotifikasiMcuPage() {
     return kandidatPic.filter((akun) => !q || `${akun.name} ${akun.nrp ?? ''} ${akun.departemen ?? ''} ${akun.jabatan ?? ''}`.toLocaleLowerCase('id-ID').includes(q));
   }, [kandidatPic, cariPic]);
 
+  const departemenMcu = useMemo(
+    () => departemen.filter((item) => {
+      const nama = item.namaDepartemen.trim().toLocaleUpperCase('id-ID');
+      return nama !== 'MANAGEMENT' && nama !== 'FLEET OPERATIONS';
+    }),
+    [departemen],
+  );
+
   return (
     <>
       <div className={styles.breadcrumb}>
@@ -205,7 +213,7 @@ export default function NotifikasiMcuPage() {
 
       <Panel
         judul="Master Departemen"
-        keterangan={`${departemen.length} departemen terdaftar. Admin Dept diambil dari kolom Departemen akun; PIC MCU tambahan dapat ditunjuk untuk departemen tertentu.`}
+        keterangan={`${departemenMcu.length} departemen MCU. Pilih PIC tambahan per departemen; setiap departemen dapat memiliki lebih dari satu PIC.`}
         aksi={
           adalahHc ? (
             <button
@@ -221,35 +229,44 @@ export default function NotifikasiMcuPage() {
       >
         {memuat ? (
           <Memuat />
-        ) : departemen.length === 0 ? (
+        ) : departemenMcu.length === 0 ? (
           <Kosong
             judul="Belum ada departemen"
             keterangan="Tambahkan departemen agar dapat dipilih saat mengisi data karyawan."
           />
         ) : (
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${styles.picDepartemenTable}`}>
               <thead>
                 <tr>
                   <th>Nama Departemen</th>
                   <th>Admin Dept</th>
-                <th>PIC MCU Tambahan</th>
+                  <th>PIC MCU Tambahan</th>
                   <th>Jumlah Karyawan</th>
                   <th>Status</th>
                 </tr>
               </thead>
 
               <tbody>
-                {departemen.map((item) => (
+                {departemenMcu.map((item) => (
                   <tr key={item.id}>
                     <td>
                       <strong>{item.namaDepartemen}</strong>
                     </td>
                     <td>{item.adminDept?.length ? item.adminDept.map((akun) => akun.name).join(', ') : '-'}</td>
                     <td>
-                      <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
-                        <span>{item.picMcu?.length ? item.picMcu.map((akun) => akun.name).join(', ') : '-'}</span>
-                        {adalahHc ? <button type="button" className={`${styles.tombol} ${styles.tombolNetral}`} onClick={() => { setDepartemenPic(item); setAkunPicDipilih(item.picMcu?.map((akun) => akun.id) ?? []); setCariPic(''); }}><Users size={14} /> Atur PIC MCU</button> : null}
+                      <div className={styles.picDepartemenCell}>
+                        <div className={styles.picChipList}>
+                          {item.picMcu?.length ? item.picMcu.map((akun) => (
+                            <span className={styles.picChip} key={akun.id}>{akun.name}</span>
+                          )) : <span className={styles.picBelumAda}>Belum ada PIC tambahan</span>}
+                        </div>
+                        {adalahHc ? (
+                          <button type="button" className={`${styles.tombol} ${styles.tombolNetral} ${styles.picAturButton}`} onClick={() => { setDepartemenPic(item); setAkunPicDipilih(item.picMcu?.map((akun) => akun.id) ?? []); setCariPic(''); }}>
+                            <Users size={14} /> {item.picMcu?.length ? 'Ubah PIC' : 'Pilih PIC'}
+                            {item.picMcu?.length ? <span className={styles.picCount}>{item.picMcu.length}</span> : null}
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                     <td>{item._count?.karyawan ?? 0}</td>
@@ -376,25 +393,28 @@ export default function NotifikasiMcuPage() {
 
       {departemenPic ? (
         <Dialog
-          judul={`PIC MCU · ${departemenPic.namaDepartemen}`}
-          keterangan="PIC mendapat akses MCU setara Admin Dept, terbatas pada departemen ini. Role akun dan akses modul lainnya tidak berubah."
+          judul={`Pilih PIC MCU · ${departemenPic.namaDepartemen}`}
+          keterangan="Pilih satu atau beberapa PIC. Mereka mendapat akses MCU setara Admin Dept hanya untuk departemen ini; role dan akses modul lain tidak berubah."
           lebar
           onTutup={() => setDepartemenPic(null)}
           aksi={
             <>
               <button type="button" className={`${styles.tombol} ${styles.tombolNetral}`} onClick={() => setDepartemenPic(null)} disabled={proses}>Batal</button>
-              <button type="button" className={styles.tombol} onClick={simpanPicMcu} disabled={proses}>{proses ? 'Menyimpan...' : 'Simpan PIC'}</button>
+              <button type="button" className={styles.tombol} onClick={simpanPicMcu} disabled={proses}>{proses ? 'Menyimpan...' : `Simpan ${akunPicDipilih.length} PIC`}</button>
             </>
           }
         >
-          <input className={styles.input} placeholder="Cari nama, NRP, departemen, atau jabatan..." value={cariPic} onChange={(event) => setCariPic(event.target.value)} />
-          <div style={{ display: 'grid', gap: 8, maxHeight: '52vh', overflowY: 'auto', marginTop: 12 }}>
+          <div className={styles.picPickerToolbar}>
+            <input className={styles.input} placeholder="Cari nama, NRP, departemen, atau jabatan..." value={cariPic} onChange={(event) => setCariPic(event.target.value)} />
+            <span className={styles.picSelectedCount}>{akunPicDipilih.length} dipilih</span>
+          </div>
+          <div className={styles.picPickerList}>
             {kandidatPicTampil.length ? kandidatPicTampil.map((akun) => {
               const checked = akunPicDipilih.includes(akun.id);
               return (
-                <label key={akun.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 13px', border: '1px solid #d9e2ee', borderRadius: 10, cursor: 'pointer', background: checked ? '#eff6ff' : '#fff' }}>
+                <label key={akun.id} className={`${styles.picPickerOption} ${checked ? styles.picPickerOptionSelected : ''}`}>
                   <input type="checkbox" checked={checked} onChange={() => setAkunPicDipilih((current) => checked ? current.filter((id) => id !== akun.id) : [...current, akun.id])} />
-                  <span style={{ display: 'grid', gap: 3 }}>
+                  <span className={styles.picPickerIdentity}>
                     <strong>{akun.name}</strong>
                     <small style={{ color: '#64748b' }}>{[akun.nrp, akun.jabatan, akun.departemen].filter(Boolean).join(' · ') || akun.role}</small>
                   </span>
