@@ -319,11 +319,13 @@ export class UsersService {
       ? await bcrypt.hash(dto.password, 12)
       : undefined;
 
+    const picMcuKeys = (current.accessKeys ?? []).filter((key) => /^MCU_PIC_DEPT:[1-9]\d*$/.test(key));
     const accessKeys = dto.accessKeys
       ? sanitizeAccessKeys(dto.accessKeys)
       : dto.role && dto.role !== current.role
         ? this.defaultAccessKeys(nextRole)
         : undefined;
+    if (accessKeys && picMcuKeys.length) accessKeys.push(...picMcuKeys.filter((key) => !accessKeys.includes(key)));
 
     // Password diganti admin atau akun dinonaktifkan -> cabut semua sesi yang
     // sedang aktif (token lama langsung ditolak di request berikutnya, tidak
@@ -484,7 +486,10 @@ export class UsersService {
     this.assertAdmin(actor);
 
     try {
+      const current = await this.prisma.user.findUnique({ where: { id }, select: { accessKeys: true } });
+      if (!current) throw new NotFoundException('Pengguna tidak ditemukan');
       const accessKeys = sanitizeAccessKeys(dto.accessKeys);
+      accessKeys.push(...(current.accessKeys ?? []).filter((key) => /^MCU_PIC_DEPT:[1-9]\d*$/.test(key) && !accessKeys.includes(key)));
       const user = await this.prisma.user.update({
         where: { id },
         data: { accessKeys },

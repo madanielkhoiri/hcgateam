@@ -11,6 +11,8 @@ export type AktorMcu = {
   username: string | null;
   role: UserRole;
   accessKeys?: string[];
+  mcuPicDepartemenIds?: number[];
+  mcuPicOnly?: boolean;
 };
 
 export const Aktor = createParamDecorator(
@@ -18,6 +20,26 @@ export const Aktor = createParamDecorator(
     const request = context.switchToHttp().getRequest<{ user: AktorMcu }>();
 
     const user = request.user;
+    const picDepartemen = (user.accessKeys ?? [])
+      .map((key) => /^MCU_PIC_DEPT:(\d+)$/.exec(key))
+      .filter((hasil): hasil is RegExpExecArray => Boolean(hasil))
+      .map((hasil) => Number(hasil[1]));
+    // Penugasan PIC hanya mengubah hak efektif di modul MCU; role global akun
+    // dan akses ke modul lain tetap seperti semula.
+    const roleAdminPortal = user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.role === UserRole.SECTION_HEAD;
+    const rolePicLayak = [
+      UserRole.KARYAWAN,
+      UserRole.ADMIN_DEPT,
+      UserRole.GRUP_LEADER,
+      UserRole.GRUP_LEADER_IR,
+      UserRole.GRUP_LEADER_COMBEN,
+      UserRole.GRUP_LEADER_GA,
+      UserRole.GRUP_LEADER_RND,
+      UserRole.ELEKTRIK,
+    ].some((role) => role === user.role);
+    if (picDepartemen.length && rolePicLayak && !roleAdminPortal) {
+      return { ...user, role: UserRole.ADMIN_DEPT, mcuPicDepartemenIds: picDepartemen, mcuPicOnly: user.role !== UserRole.ADMIN_DEPT };
+    }
     // Di modul MCU, Section Head dan Group Leader mengikuti alur mandiri
     // yang sama seperti Karyawan (bukan peran administratif MCU).
     if (

@@ -4,6 +4,7 @@
 // ==================================================
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -13,6 +14,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -49,6 +51,25 @@ export class McuKaryawanController {
   @Get('departemen')
   daftarDepartemen() {
     return this.service.daftarDepartemen();
+  }
+
+  @Get('departemen/pic-mcu/akun')
+  async daftarKandidatPicMcu(@Aktor() aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    return this.service.daftarKandidatPicMcu();
+  }
+
+  @Put('departemen/:id/pic-mcu')
+  async ubahPicMcu(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: { akunIds?: number[] },
+  ) {
+    this.akses.wajibPeran(aktor, UserRole.HC);
+    if (!dto || !Array.isArray(dto.akunIds) || dto.akunIds.some((akunId) => !Number.isInteger(akunId))) {
+      throw new BadRequestException('Daftar PIC tidak valid');
+    }
+    return this.service.ubahPicMcu(id, dto.akunIds);
   }
 
   @Post('departemen')

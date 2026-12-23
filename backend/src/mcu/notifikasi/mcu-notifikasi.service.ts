@@ -149,7 +149,7 @@ export class McuNotifikasiService {
       return [];
     }
 
-    const akun = await this.prisma.user.findMany({
+    const akunAdmin = await this.prisma.user.findMany({
       where: {
         role: UserRole.ADMIN_DEPT,
         isActive: true,
@@ -157,8 +157,18 @@ export class McuNotifikasiService {
       },
       select: { id: true, email: true },
     });
-
-    return akun.map((item) => ({ penerimaId: item.id, penerimaEmail: item.email }));
+    const normal = nama.toLocaleUpperCase('id-ID').replace(/[._-]+/g, ' ').trim();
+    const canonical = ['PRO', 'OPD'].includes(normal) ? 'PRODUKSI' : normal === 'PLT' ? 'PLANT' : normal;
+    const departemen = await this.prisma.departemen.findFirst({
+      where: { namaDepartemen: { equals: canonical, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    const akunPic = departemen ? await this.prisma.user.findMany({
+      where: { isActive: true, accessKeys: { has: `MCU_PIC_DEPT:${departemen.id}` } },
+      select: { id: true, email: true },
+    }) : [];
+    const gabung = new Map([...akunAdmin, ...akunPic].map((item) => [item.id, item]));
+    return [...gabung.values()].map((item) => ({ penerimaId: item.id, penerimaEmail: item.email }));
   }
 
   /** Admin OPD Produksi atau Admin Plant yang bertugas melengkapi sertifikat operator. */

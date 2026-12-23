@@ -79,7 +79,7 @@ function buatService(overrides: {
 
   const service = new McuKaryawanService(prisma, notifikasi, whatsapp);
 
-  return { service, create, update, whatsapp };
+  return { service, create, update, whatsapp, notifikasi };
 }
 
 describe('McuKaryawanService.buatDepartemen', () => {
@@ -410,6 +410,18 @@ describe('McuKaryawanService.jalankanReminderJatuhTempo', () => {
 
     expect(hasil.karyawan).toBe(1);
     expect(whatsapp.kirim).not.toHaveBeenCalled();
+  });
+
+  it('reminder H-3 bulan in-app hanya untuk karyawan dan Admin Dept/PIC, tanpa HC', async () => {
+    const { service, notifikasi } = buatService({
+      karyawanFindMany: jest.fn().mockResolvedValue([{ ...karyawanJatuhTempo, akunId: 21 }]),
+    });
+    (notifikasi.penerimaAdminDept as jest.Mock).mockResolvedValue([{ penerimaId: 35, penerimaEmail: null }]);
+
+    await service.jalankanReminderJatuhTempo();
+
+    expect(notifikasi.penerimaPeran).not.toHaveBeenCalled();
+    expect((notifikasi.duaKanal as jest.Mock).mock.calls.map(([payload]) => payload.penerimaId)).toEqual([21, 35]);
   });
 
   it('tidak kirim WA kalau karyawan tidak punya nomor telepon', async () => {

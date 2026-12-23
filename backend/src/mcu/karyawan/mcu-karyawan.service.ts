@@ -57,6 +57,17 @@ const KARYAWAN_INCLUDE = {
   akun: { select: { id: true, name: true, username: true, email: true } },
 } satisfies Prisma.KaryawanInclude;
 
+const MCU_PIC_KEY = (departemenId: number) => `MCU_PIC_DEPT:${departemenId}`;
+const ROLE_PIC_MCU = [
+  UserRole.KARYAWAN,
+  UserRole.GRUP_LEADER,
+  UserRole.GRUP_LEADER_IR,
+  UserRole.GRUP_LEADER_COMBEN,
+  UserRole.GRUP_LEADER_GA,
+  UserRole.GRUP_LEADER_RND,
+  UserRole.ELEKTRIK,
+];
+
 /** Rentang tanggal expired tiap tingkat warna masa berlaku MCU (eksklusif). */
 const RENTANG_TINGKAT = {
   merah: (acuan: Date) => ({ tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, 1) } }),
@@ -254,7 +265,7 @@ export class McuKaryawanService {
    * dari kolom Departemen pada akun (Manajemen Akun), bukan dari master ini.
    */
   async daftarDepartemen() {
-    const [daftar, adminDept] = await Promise.all([
+    const [daftar, adminDept, akunPic] = await Promise.all([
       this.prisma.departemen.findMany({
         include: { _count: { select: { karyawan: true } } },
         orderBy: { namaDepartemen: 'asc' },
@@ -264,6 +275,11 @@ export class McuKaryawanService {
         select: { id: true, name: true, email: true, departemen: true },
         orderBy: { name: 'asc' },
       }),
+      this.prisma.user.findMany({
+        where: { isActive: true, accessKeys: { has: 'HC_MCU' } },
+        select: { id: true, name: true, email: true, role: true, jabatan: true, accessKeys: true },
+        orderBy: { name: 'asc' },
+      }),
     ]);
 
     return daftar.map((item) => ({
@@ -271,7 +287,58 @@ export class McuKaryawanService {
       adminDept: adminDept
         .filter((akun) => akun.departemen?.trim().toLowerCase() === item.namaDepartemen.trim().toLowerCase())
         .map(({ id, name, email }) => ({ id, name, email })),
+      picMcu: akunPic
+        .filter((akun) => akun.accessKeys.includes(MCU_PIC_KEY(item.id)))
+        .map(({ id, name, email, role, jabatan }) => ({ id, name, email, role, jabatan })),
     }));
+  }
+
+  async daftarKandidatPicMcu() {
+    return this.prisma.user.findMany({
+      where: { isActive: true, role: { in: ROLE_PIC_MCU } },
+      select: { id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true },
+      orderBy: [{ departemen: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async ubahPicMcu(departemenId: number, akunIds: number[]) {
+    const departemen = await this.cariDepartemen(departemenId);
+    const ids = [...new Set(akunIds.map(Number))];
+    const akunTerpilih = ids.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: ids }, isActive: true, role: { in: ROLE_PIC_MCU } },
+          select: { id: true, accessKeys: true },
+        })
+      : [];
+    if (akunTerpilih.length !== ids.length) {
+      throw new BadRequestException('PIC harus akun aktif karyawan atau Group Leader yang tersedia');
+    }
+
+    const kunci = MCU_PIC_KEY(departemen.id);
+    const terpasang = await this.prisma.user.findMany({
+      where: { accessKeys: { has: kunci } },
+      select: { id: true, accessKeys: true },
+    });
+    const mapPilihan = new Map(akunTerpilih.map((akun) => [akun.id, akun]));
+    await this.prisma.$transaction([
+      ...terpasang
+        .filter((akun) => !mapPilihan.has(akun.id))
+        .map((akun) => this.prisma.user.update({
+          where: { id: akun.id },
+          data: { accessKeys: akun.accessKeys.filter((key) => key !== kunci) },
+        })),
+      ...akunTerpilih
+        .filter((akun) => !akun.accessKeys.includes(kunci))
+        .map((akun) => this.prisma.user.update({
+          where: { id: akun.id },
+          data: { accessKeys: [...new Set([...akun.accessKeys, 'HC_MCU', kunci])] },
+        })),
+    ]);
+    return { departemenId: departemen.id, picMcu: await this.prisma.user.findMany({
+      where: { isActive: true, accessKeys: { has: kunci } },
+      select: { id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true },
+      orderBy: { name: 'asc' },
+    }) };
   }
 
   async buatDepartemen(dto: BuatDepartemenDto) {
@@ -807,7 +874,6 @@ export class McuKaryawanService {
       return { dikirim: 0, karyawan: 0 };
     }
 
-    const tembusanHc = await this.notifikasi.penerimaPeran(UserRole.HC);
     let dikirim = 0;
 
     for (const karyawan of daftar) {
@@ -832,12 +898,11 @@ export class McuKaryawanService {
         continue;
       }
 
-      // In-app: karyawan bersangkutan + Admin Dept + tembusan HC.
-      // WA hanya ke karyawan (dikirim di bawah), bukan ke Admin Dept/HC.
+      // In-app: karyawan bersangkutan dan Admin Dept/PIC departemennya.
+      // WA hanya ke karyawan, bukan ke Admin Dept/PIC.
       const target = [
         ...(karyawan.akunId ? [{ penerimaId: karyawan.akunId, penerimaEmail: null }] : []),
         ...(await this.notifikasi.penerimaAdminDept(karyawan.departemen.namaDepartemen)),
-        ...tembusanHc,
       ].filter((item) => item.penerimaId);
 
       const payload = target.flatMap((item) =>

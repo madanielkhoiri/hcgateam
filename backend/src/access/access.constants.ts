@@ -454,6 +454,9 @@ function ancestorsOf(key: string): string[] {
 }
 
 export function sanitizeAccessKeys(values: string[] | undefined): string[] {
+  const mcuPicDepartemen = Array.from(new Set((values ?? [])
+    .map((value) => String(value).trim().toUpperCase())
+    .filter((value) => /^MCU_PIC_DEPT:[1-9]\d*$/.test(value))));
   const requested = new Set(
     (values ?? [])
       .map((value) => String(value).trim().toUpperCase())
@@ -466,7 +469,7 @@ export function sanitizeAccessKeys(values: string[] | undefined): string[] {
     }
   }
 
-  return ALL_ACCESS_KEYS.filter((key) => requested.has(key));
+  return [...ALL_ACCESS_KEYS.filter((key) => requested.has(key)), ...mcuPicDepartemen];
 }
 
 /**

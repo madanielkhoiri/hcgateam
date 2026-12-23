@@ -74,6 +74,7 @@ export type Departemen = {
   adminAkun?: { id: number; name: string; email: string | null } | null;
   /** Akun Admin Dept yang kolom Departemen-nya sama dengan departemen ini. */
   adminDept?: Array<{ id: number; name: string; email: string | null }>;
+  picMcu?: Array<{ id: number; name: string; email: string | null; role: string; jabatan: string | null }>;
   _count?: { karyawan: number };
 };
 

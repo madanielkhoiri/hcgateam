@@ -4,13 +4,12 @@
 // FILE: frontend/src/app/hc/mcu/notifikasi/page.tsx
 // FUNGSI: Log notifikasi & master departemen
 // Referensi: Bagian 2 & 4.13 alur-workflow-mcu-periodik-v3.md
-// Peran akun MCU (Admin Dept/HC/Dokter/SHE/Klinik) diatur lewat
-// kolom Role pada halaman Manajemen Akun - satu akun satu role,
-// bukan di halaman ini.
+// Role akun tetap diatur lewat Manajemen Akun. PIC MCU tambahan ditugaskan
+// per departemen di halaman ini tanpa mengubah role global.
 // ==================================================
 
 import Link from 'next/link';
-import { ArrowLeft, BellRing, Building2 } from 'lucide-react';
+import { ArrowLeft, BellRing, Building2, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BadgeStatus,
@@ -37,6 +36,7 @@ export default function NotifikasiMcuPage() {
 
   const [notifikasi, setNotifikasi] = useState<LogNotifikasi[]>([]);
   const [departemen, setDepartemen] = useState<Departemen[]>([]);
+  const [kandidatPic, setKandidatPic] = useState<Array<{ id: number; name: string; nrp: string | null; departemen: string | null; jabatan: string | null; role: string }>>([]);
 
   const [memuat, setMemuat] = useState(true);
   const [proses, setProses] = useState(false);
@@ -45,6 +45,9 @@ export default function NotifikasiMcuPage() {
 
   const [dialogDept, setDialogDept] = useState(false);
   const [namaDept, setNamaDept] = useState('');
+  const [departemenPic, setDepartemenPic] = useState<Departemen | null>(null);
+  const [akunPicDipilih, setAkunPicDipilih] = useState<number[]>([]);
+  const [cariPic, setCariPic] = useState('');
 
   const [cari, setCari] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -56,14 +59,16 @@ export default function NotifikasiMcuPage() {
     setGalat(null);
 
     try {
-      const [daftarNotif, daftarDept] = await Promise.all([
+      const [daftarNotif, daftarDept, daftarAkunPic] = await Promise.all([
         // HC melihat seluruh log; peran lain hanya notifikasi miliknya.
         mcuApi.ambil<LogNotifikasi[]>(adalahHc ? '/notifikasi' : '/notifikasi/saya'),
         mcuApi.ambil<Departemen[]>('/departemen'),
+        adalahHc ? mcuApi.ambil<typeof kandidatPic>('/departemen/pic-mcu/akun') : Promise.resolve([]),
       ]);
 
       setNotifikasi(daftarNotif);
       setDepartemen(daftarDept);
+      setKandidatPic(daftarAkunPic);
     } catch (error) {
       setGalat((error as Error).message);
     } finally {
@@ -130,6 +135,27 @@ export default function NotifikasiMcuPage() {
     }
   }
 
+  async function simpanPicMcu() {
+    if (!departemenPic) return;
+    setProses(true);
+    setGalat(null);
+    try {
+      await mcuApi.put(`/departemen/${departemenPic.id}/pic-mcu`, { akunIds: akunPicDipilih });
+      setSukses(`PIC MCU ${departemenPic.namaDepartemen} berhasil diperbarui.`);
+      setDepartemenPic(null);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  const kandidatPicTampil = useMemo(() => {
+    const q = cariPic.trim().toLocaleLowerCase('id-ID');
+    return kandidatPic.filter((akun) => !q || `${akun.name} ${akun.nrp ?? ''} ${akun.departemen ?? ''} ${akun.jabatan ?? ''}`.toLocaleLowerCase('id-ID').includes(q));
+  }, [kandidatPic, cariPic]);
+
   return (
     <>
       <div className={styles.breadcrumb}>
@@ -148,9 +174,9 @@ export default function NotifikasiMcuPage() {
             <h1>Notifikasi &amp; Master Departemen</h1>
             <p>
               Seluruh notifikasi operasional dikirim melalui aplikasi dan
-              WhatsApp. Peran akun MCU (Admin Dept, HC, Dokter, SHE, Klinik
-              Provider) diatur lewat kolom Role pada halaman Manajemen Akun -
-              satu akun satu role.
+              WhatsApp. Role akun tetap diatur lewat Manajemen Akun. PIC MCU
+              tambahan dapat ditunjuk per departemen dan mendapat akses Admin
+              Dept hanya pada departemen yang ditugaskan.
             </p>
           </div>
         </div>
@@ -179,7 +205,7 @@ export default function NotifikasiMcuPage() {
 
       <Panel
         judul="Master Departemen"
-        keterangan={`${departemen.length} departemen terdaftar. Admin Dept diambil dari kolom Departemen pada akun (Manajemen Akun).`}
+        keterangan={`${departemen.length} departemen terdaftar. Admin Dept diambil dari kolom Departemen akun; PIC MCU tambahan dapat ditunjuk untuk departemen tertentu.`}
         aksi={
           adalahHc ? (
             <button
@@ -207,6 +233,7 @@ export default function NotifikasiMcuPage() {
                 <tr>
                   <th>Nama Departemen</th>
                   <th>Admin Dept</th>
+                <th>PIC MCU Tambahan</th>
                   <th>Jumlah Karyawan</th>
                   <th>Status</th>
                 </tr>
@@ -219,6 +246,12 @@ export default function NotifikasiMcuPage() {
                       <strong>{item.namaDepartemen}</strong>
                     </td>
                     <td>{item.adminDept?.length ? item.adminDept.map((akun) => akun.name).join(', ') : '-'}</td>
+                    <td>
+                      <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+                        <span>{item.picMcu?.length ? item.picMcu.map((akun) => akun.name).join(', ') : '-'}</span>
+                        {adalahHc ? <button type="button" className={`${styles.tombol} ${styles.tombolNetral}`} onClick={() => { setDepartemenPic(item); setAkunPicDipilih(item.picMcu?.map((akun) => akun.id) ?? []); setCariPic(''); }}><Users size={14} /> Atur PIC MCU</button> : null}
+                      </div>
+                    </td>
                     <td>{item._count?.karyawan ?? 0}</td>
 
                     <td>
@@ -340,6 +373,37 @@ export default function NotifikasiMcuPage() {
           </div>
         )}
       </Panel>
+
+      {departemenPic ? (
+        <Dialog
+          judul={`PIC MCU · ${departemenPic.namaDepartemen}`}
+          keterangan="PIC mendapat akses MCU setara Admin Dept, terbatas pada departemen ini. Role akun dan akses modul lainnya tidak berubah."
+          lebar
+          onTutup={() => setDepartemenPic(null)}
+          aksi={
+            <>
+              <button type="button" className={`${styles.tombol} ${styles.tombolNetral}`} onClick={() => setDepartemenPic(null)} disabled={proses}>Batal</button>
+              <button type="button" className={styles.tombol} onClick={simpanPicMcu} disabled={proses}>{proses ? 'Menyimpan...' : 'Simpan PIC'}</button>
+            </>
+          }
+        >
+          <input className={styles.input} placeholder="Cari nama, NRP, departemen, atau jabatan..." value={cariPic} onChange={(event) => setCariPic(event.target.value)} />
+          <div style={{ display: 'grid', gap: 8, maxHeight: '52vh', overflowY: 'auto', marginTop: 12 }}>
+            {kandidatPicTampil.length ? kandidatPicTampil.map((akun) => {
+              const checked = akunPicDipilih.includes(akun.id);
+              return (
+                <label key={akun.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 13px', border: '1px solid #d9e2ee', borderRadius: 10, cursor: 'pointer', background: checked ? '#eff6ff' : '#fff' }}>
+                  <input type="checkbox" checked={checked} onChange={() => setAkunPicDipilih((current) => checked ? current.filter((id) => id !== akun.id) : [...current, akun.id])} />
+                  <span style={{ display: 'grid', gap: 3 }}>
+                    <strong>{akun.name}</strong>
+                    <small style={{ color: '#64748b' }}>{[akun.nrp, akun.jabatan, akun.departemen].filter(Boolean).join(' · ') || akun.role}</small>
+                  </span>
+                </label>
+              );
+            }) : <Kosong judul="Akun tidak ditemukan" keterangan="Cari akun karyawan atau Group Leader yang aktif." />}
+          </div>
+        </Dialog>
+      ) : null}
 
       {dialogDept ? (
         <Dialog

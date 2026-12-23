@@ -77,6 +77,22 @@ describe('McuNotifikasiService.penerimaPeran', () => {
   });
 });
 
+describe('McuNotifikasiService.penerimaAdminDept', () => {
+  it('menggabungkan Admin Dept dan PIC MCU departemen tanpa duplikasi', async () => {
+    const findMany = jest.fn()
+      .mockResolvedValueOnce([{ id: 1, email: 'admin@x.test' }])
+      .mockResolvedValueOnce([{ id: 2, email: 'pic@x.test' }, { id: 1, email: 'admin@x.test' }]);
+    const prisma = { user: { findMany }, departemen: { findFirst: jest.fn().mockResolvedValue({ id: 8 }) } } as unknown as PrismaService;
+    const service = new McuNotifikasiService(prisma);
+
+    await expect(service.penerimaAdminDept('PRODUKSI')).resolves.toEqual([
+      { penerimaId: 1, penerimaEmail: 'admin@x.test' },
+      { penerimaId: 2, penerimaEmail: 'pic@x.test' },
+    ]);
+    expect(findMany).toHaveBeenLastCalledWith({ where: { isActive: true, accessKeys: { has: 'MCU_PIC_DEPT:8' } }, select: { id: true, email: true } });
+  });
+});
+
 describe('McuNotifikasiService.tandaiDibaca', () => {
   it('hanya menandai notifikasi milik penerima yang benar', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });

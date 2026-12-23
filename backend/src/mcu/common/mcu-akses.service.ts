@@ -198,6 +198,12 @@ export class McuAksesService {
    * Departemen pada akun (Manajemen Akun), dicocokkan ke master Departemen.
    */
   async departemenDariAkun(aktor: AktorMcu) {
+    const deptPic = aktor.mcuPicDepartemenIds?.length ? await this.prisma.departemen.findMany({
+        where: { id: { in: aktor.mcuPicDepartemenIds }, aktif: true },
+        select: { id: true, namaDepartemen: true },
+      }) : [];
+    if (aktor.mcuPicOnly) return deptPic;
+
     const akun = await this.prisma.user.findUnique({
       where: { id: aktor.id },
       select: { departemen: true },
@@ -208,14 +214,12 @@ export class McuAksesService {
     const nama = NAMA_DEPT_PRODUKSI.includes(kodeDept ?? '') ? 'PRODUKSI'
       : NAMA_DEPT_PLANT.includes(kodeDept ?? '') ? 'PLANT' : namaAsli?.trim();
 
-    if (!nama) {
-      return [];
-    }
-
-    return this.prisma.departemen.findMany({
+    if (!nama) return deptPic;
+    const deptAkun = await this.prisma.departemen.findMany({
       where: { namaDepartemen: { equals: nama, mode: 'insensitive' }, aktif: true },
       select: { id: true, namaDepartemen: true },
     });
+    return [...new Map([...deptAkun, ...deptPic].map((item) => [item.id, item])).values()];
   }
 
   /**

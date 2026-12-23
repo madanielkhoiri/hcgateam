@@ -224,6 +224,15 @@ describe('McuAksesService.departemenDariAkun — dari kolom Departemen di akun',
     await expect(akses.departemenDariAkun(aktorAdminDept as any)).resolves.toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
+  it('PIC MCU hanya mendapat departemen yang ditugaskan', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 12, namaDepartemen: 'PRODUKSI' }]);
+    const akses = new McuAksesService({ departemen: { findMany } } as any);
+
+    await expect(akses.departemenDariAkun({
+      id: 55, role: UserRole.ADMIN_DEPT, username: 'gl', mcuPicOnly: true, mcuPicDepartemenIds: [12],
+    } as any)).resolves.toEqual([{ id: 12, namaDepartemen: 'PRODUKSI' }]);
+    expect(findMany).toHaveBeenCalledWith({ where: { id: { in: [12] }, aktif: true }, select: { id: true, namaDepartemen: true } });
+  });
 });
 
 describe('McuAksesService.departemenLingkup / saringDepartemen', () => {
