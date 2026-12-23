@@ -30,6 +30,18 @@ import {
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
 
+function kunciDepartemen(nilai: string | null | undefined): string {
+  const dasar = (nilai ?? '').trim().toLocaleUpperCase('id-ID').replace(/[^A-Z0-9]+/g, '');
+  const alias: Record<string, string> = {
+    ENG: 'ENGINEERING', ENGINEER: 'ENGINEERING',
+    PRO: 'PRODUKSI', OPD: 'PRODUKSI',
+    PLT: 'PLANT', HCG: 'HCGA',
+    COE: 'ICTMD', MD: 'ICTMD',
+    FLO: 'SCMFAW', FAW: 'SCMFAW',
+  };
+  return alias[dasar] ?? dasar;
+}
+
 export default function NotifikasiMcuPage() {
   const { punyaPeran } = useMcu();
   const adalahHc = punyaPeran('HC');
@@ -153,8 +165,16 @@ export default function NotifikasiMcuPage() {
 
   const kandidatPicTampil = useMemo(() => {
     const q = cariPic.trim().toLocaleLowerCase('id-ID');
-    return kandidatPic.filter((akun) => !q || `${akun.name} ${akun.nrp ?? ''} ${akun.departemen ?? ''} ${akun.jabatan ?? ''}`.toLocaleLowerCase('id-ID').includes(q));
-  }, [kandidatPic, cariPic]);
+    const departemenTujuan = kunciDepartemen(departemenPic?.namaDepartemen);
+    return kandidatPic.filter((akun) => {
+      const sudahDipilih = akunPicDipilih.includes(akun.id);
+      const departemenSesuai = kunciDepartemen(akun.departemen) === departemenTujuan;
+      const sesuaiCari = !q || `${akun.name} ${akun.nrp ?? ''} ${akun.departemen ?? ''} ${akun.jabatan ?? ''}`.toLocaleLowerCase('id-ID').includes(q);
+      // Kandidat baru dibatasi ke departemen yang sedang diatur. PIC lama
+      // yang lintas departemen tetap ditampilkan agar bisa dilepas.
+      return (departemenSesuai || sudahDipilih) && sesuaiCari;
+    });
+  }, [kandidatPic, cariPic, departemenPic, akunPicDipilih]);
 
   const departemenMcu = useMemo(
     () => departemen.filter((item) => {

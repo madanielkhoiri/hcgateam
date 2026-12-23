@@ -68,6 +68,18 @@ const ROLE_PIC_MCU = [
   UserRole.ELEKTRIK,
 ];
 
+function kunciDepartemenMcu(nilai: string | null | undefined): string {
+  const dasar = (nilai ?? '').trim().toLocaleUpperCase('id-ID').replace(/[^A-Z0-9]+/g, '');
+  const alias: Record<string, string> = {
+    ENG: 'ENGINEERING', ENGINEER: 'ENGINEERING',
+    PRO: 'PRODUKSI', OPD: 'PRODUKSI',
+    PLT: 'PLANT', HCG: 'HCGA',
+    COE: 'ICTMD', MD: 'ICTMD',
+    FLO: 'SCMFAW', FAW: 'SCMFAW',
+  };
+  return alias[dasar] ?? dasar;
+}
+
 /** Rentang tanggal expired tiap tingkat warna masa berlaku MCU (eksklusif). */
 const RENTANG_TINGKAT = {
   merah: (acuan: Date) => ({ tanggalMcuExpired: { gte: acuan, lte: tambahBulan(acuan, 1) } }),
@@ -294,11 +306,26 @@ export class McuKaryawanService {
   }
 
   async daftarKandidatPicMcu() {
-    return this.prisma.user.findMany({
+    const akun = await this.prisma.user.findMany({
       where: { isActive: true, role: { in: ROLE_PIC_MCU } },
-      select: { id: true, name: true, nrp: true, departemen: true, jabatan: true, role: true, accessKeys: true },
+      select: {
+        id: true,
+        name: true,
+        nrp: true,
+        departemen: true,
+        jabatan: true,
+        role: true,
+        accessKeys: true,
+        profilKaryawan: { select: { departemen: { select: { namaDepartemen: true } } } },
+      },
       orderBy: [{ departemen: 'asc' }, { name: 'asc' }],
     });
+    return akun.map(({ profilKaryawan, ...item }) => ({
+      ...item,
+      // Departemen profil karyawan lebih spesifik daripada label akun umum
+      // (mis. akun tersimpan sebagai HCGA, tetapi profilnya Engineering).
+      departemen: profilKaryawan?.departemen.namaDepartemen ?? item.departemen,
+    }));
   }
 
   async ubahPicMcu(departemenId: number, akunIds: number[]) {
@@ -307,11 +334,20 @@ export class McuKaryawanService {
     const akunTerpilih = ids.length
       ? await this.prisma.user.findMany({
           where: { id: { in: ids }, isActive: true, role: { in: ROLE_PIC_MCU } },
-          select: { id: true, accessKeys: true },
+          select: {
+            id: true,
+            accessKeys: true,
+            departemen: true,
+            profilKaryawan: { select: { departemen: { select: { namaDepartemen: true } } } },
+          },
         })
       : [];
     if (akunTerpilih.length !== ids.length) {
       throw new BadRequestException('PIC harus akun aktif karyawan atau Group Leader yang tersedia');
+    }
+    const kunciDeptTujuan = kunciDepartemenMcu(departemen.namaDepartemen);
+    if (akunTerpilih.some((akun) => kunciDepartemenMcu(akun.profilKaryawan?.departemen.namaDepartemen ?? akun.departemen) !== kunciDeptTujuan)) {
+      throw new BadRequestException(`PIC yang dipilih harus berasal dari departemen ${departemen.namaDepartemen}`);
     }
 
     const kunci = MCU_PIC_KEY(departemen.id);
