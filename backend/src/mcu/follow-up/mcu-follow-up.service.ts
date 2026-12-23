@@ -35,6 +35,7 @@ import {
   formatTanggalIndonesia,
   hariIni,
   selisihHari,
+  tambahHari,
   tambahBulan,
   tanggalSaja,
 } from '../mcu-date.util';
@@ -98,6 +99,7 @@ const FU_INCLUDE = {
       nik: true,
       nama: true,
       email: true,
+      noTelepon: true,
       akunId: true,
       departemenId: true,
       departemen: {
@@ -477,6 +479,7 @@ export class McuFollowUpService {
           pesan:
             `Follow Up siklus ke-${diperbarui.siklusKe} ${diperbarui.karyawan.nama} dijadwalkan ` +
             `${tanggalTeks} di ${namaKlinik}. Bawa surat rujukan dari Dokter.`,
+          waAktif: item.penerimaId === diperbarui.karyawan.akunId,
           ...item,
         }),
       ),
@@ -496,12 +499,60 @@ export class McuFollowUpService {
             `${diperbarui.karyawan.nama} (NIK ${diperbarui.karyawan.nik}, ` +
             `${diperbarui.karyawan.departemen.namaDepartemen}) - ${tanggalTeks}.\n\n` +
             'Setelah pemeriksaan, mohon upload hasilnya di menu Follow Up.',
-          waKeAkun: true,
         }),
       );
     }
 
     return this.lengkapiStatusBatas(diperbarui);
+  }
+
+  /** Reminder WA H-3 untuk jadwal FU yang ditetapkan Admin Dept. */
+  async kirimReminderH3() {
+    const targetTanggal = tambahHari(hariIni(), 3);
+    const awal = tanggalSaja(targetTanggal);
+    const akhir = new Date(awal.getTime() + 86_400_000);
+    const daftar = await this.prisma.followUp.findMany({
+      where: {
+        status: StatusFollowUp.TERJADWAL,
+        tanggalPilihanKaryawan: { gte: awal, lt: akhir },
+      },
+      include: FU_INCLUDE,
+    });
+
+    let terkirim = 0;
+    for (const followUp of daftar) {
+      const sudah = await this.prisma.logNotifikasiMcu.findFirst({
+        where: {
+          tipe: TipeNotifikasiMcu.PILIHAN_TANGGAL_FU,
+          refTabel: 'reminder_fu_h3',
+          refId: followUp.id,
+          createdAt: { gte: tanggalSaja(hariIni()) },
+        },
+        select: { id: true },
+      });
+      if (sudah) continue;
+
+      const tanggal = followUp.tanggalPilihanKaryawan;
+      if (!tanggal) continue;
+      const item = {
+        tipe: TipeNotifikasiMcu.PILIHAN_TANGGAL_FU,
+        refTabel: 'reminder_fu_h3',
+        refId: followUp.id,
+        judul: `Pengingat Follow Up H-3: ${followUp.karyawan.nama}`,
+        pesan:
+          `Follow Up MCU Anda dijadwalkan ${formatTanggalIndonesia(tanggal)}` +
+          `${followUp.klinik ? ` di ${followUp.klinik.namaKlinik}` : ''}. ` +
+          'Mohon hadir sesuai jadwal.',
+        penerimaId: followUp.karyawan.akunId,
+        penerimaEmail: followUp.karyawan.email,
+        waNomor: followUp.karyawan.noTelepon,
+        waNama: followUp.karyawan.nama,
+        waAktif: true,
+      };
+      await this.notifikasi.kirimBanyak(this.notifikasi.duaKanal(item));
+      terkirim += 1;
+    }
+    return { followUp: daftar.length, terkirim };
   }
 
   /**

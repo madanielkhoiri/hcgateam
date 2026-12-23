@@ -404,8 +404,8 @@ describe('McuJadwalService.batalkan', () => {
 
 describe('McuJadwalService.kunciJadwalJatuhTempo', () => {
   const jadwalAkanTerkunci = [
-    { id: 1, tanggalMcu: tambahHari(hariIni(), 3), karyawan: { nama: 'Budi', gender: null, noTelepon: '0812' } },
-    { id: 2, tanggalMcu: tambahHari(hariIni(), 3), karyawan: { nama: 'Ani', gender: null, noTelepon: null } },
+    { id: 1, tanggalMcu: tambahHari(hariIni(), 3), tanggalLock: hariIni(), karyawan: { nama: 'Budi', gender: null, noTelepon: '0812' } },
+    { id: 2, tanggalMcu: tambahHari(hariIni(), 3), tanggalLock: hariIni(), karyawan: { nama: 'Ani', gender: null, noTelepon: null } },
   ];
 
   it('mengunci semua jadwal DRAFT yang tanggalLock-nya sudah lewat', async () => {

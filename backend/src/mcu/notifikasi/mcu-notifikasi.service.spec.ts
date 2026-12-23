@@ -106,7 +106,7 @@ describe('McuNotifikasiService.kirimBanyak - WA ke nomor HP akun', () => {
 
   it('waKeAkun: akun tanpa data karyawan (Dokter/Klinik/Admin Dept) dikirimi WA ke nomor akun', async () => {
     const { service, whatsapp } = siapkan(null, { name: 'Dokter A', phoneNumber: '0812', isActive: true });
-    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true }]);
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true, waAktif: true }]);
     expect(whatsapp.kirim).toHaveBeenCalledWith('0812', expect.stringContaining('Dokter A'), undefined, 'HC');
   });
 
@@ -116,9 +116,15 @@ describe('McuNotifikasiService.kirimBanyak - WA ke nomor HP akun', () => {
     expect(whatsapp.kirim).not.toHaveBeenCalled();
   });
 
+  it('tidak mengirim WA tanpa opt-in pemicu meskipun penerima memiliki nomor', async () => {
+    const { service, whatsapp } = siapkan({ nama: 'Budi', noTelepon: '0812' }, null);
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true }]);
+    expect(whatsapp.kirim).not.toHaveBeenCalled();
+  });
+
   it('nomor WA karyawan tetap diutamakan', async () => {
     const { service, whatsapp } = siapkan({ nama: 'Budi', noTelepon: '0899' }, { name: 'x', phoneNumber: '0812', isActive: true });
-    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true }]);
+    await service.kirimBanyak([{ ...ISI_DASAR, penerimaId: 5, waKeAkun: true, waAktif: true }]);
     expect(whatsapp.kirim).toHaveBeenCalledWith('0899', expect.any(String), undefined, 'HC');
   });
 });

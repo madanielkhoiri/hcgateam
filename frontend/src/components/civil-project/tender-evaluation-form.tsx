@@ -626,6 +626,18 @@ export function TenderEvaluationForm({
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memfinalkan keputusan"); }
     finally { setSaving(false); }
   };
+  const reopenNegotiation = async () => {
+    if (!confirm("Buka kembali tender untuk melanjutkan negosiasi? Pemenang akan dilepas sementara, SPH terbaru tiap vendor dapat diperbarui atau ditambah, dan riwayat round serta nilai evaluasi tetap tersimpan.")) return;
+    setSaving(true); setError("");
+    try {
+      await epromApi.tender.bukaKembaliNegosiasi(tenderId);
+      const refreshed = await epromApi.tender.evaluasiVendor.daftar(tenderId);
+      setConfig(refreshed.config || {});
+      setReport(refreshed);
+      setDrafts(Object.fromEntries(refreshed.vendors.map((row) => [row.vendorId, normalizeEvaluation(row.data)])));
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal membuka kembali negosiasi"); }
+    finally { setSaving(false); }
+  };
   const pdf = async () => {
     const { blob } = await epromApi.tender.evaluasiVendor.pdf(tenderId);
     window.open(URL.createObjectURL(blob), "_blank");
@@ -707,6 +719,7 @@ export function TenderEvaluationForm({
       {locked && (
         <div style={{ ...box, color: "#08783f", background: "#e9f8ef", borderColor: "#a8dfbd" }}>
           <b>Evaluasi telah dikunci.</b> Pemenang tender sudah ditetapkan kepada <b>{report.pemenang?.namaVendor || config.finalDecision?.vendorName || "vendor terpilih"}</b>. Seluruh nilai, SPH, dan dokumen evaluasi hanya dapat dilihat dan tidak dapat diubah lagi.
+          {canSetWinner && <div style={{ marginTop: 12 }}><button style={{ ...btn, fontWeight: 800 }} onClick={reopenNegotiation} disabled={saving}>{saving ? "Membuka negosiasi..." : "Buka kembali negosiasi"}</button></div>}
         </div>
       )}
       {!locked && (

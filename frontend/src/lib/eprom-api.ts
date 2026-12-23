@@ -910,6 +910,8 @@ export const epromApi = {
       request<TenderDetail>(`/tender/${tenderId}/finalisasi`, { method: 'POST' }),
     tetapkanPemenang: (tenderId: number, vendorId: number) =>
       request<TenderDetail>(`/tender/${tenderId}/tetapkan-pemenang/${vendorId}`, { method: 'POST' }),
+    bukaKembaliNegosiasi: (tenderId: number) =>
+      request<TenderDetail>(`/tender/${tenderId}/buka-kembali-negosiasi`, { method: 'POST' }),
     evaluasiVendor: {
       daftar: (tenderId: number) =>
         request<TenderEvaluationReport>(`/tender/${tenderId}/evaluasi-vendor`),

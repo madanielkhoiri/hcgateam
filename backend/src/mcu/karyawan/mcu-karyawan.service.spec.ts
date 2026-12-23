@@ -401,7 +401,7 @@ describe('McuKaryawanService.jalankanReminderJatuhTempo', () => {
     expect(whatsapp.kirim).not.toHaveBeenCalled();
   });
 
-  it('kirim WA reminder H-3 bulan langsung ke karyawan yang punya nomor telepon', async () => {
+  it('tidak mengirim WA untuk reminder masa berlaku lama; hanya mencatat notifikasi in-app', async () => {
     const { service, whatsapp } = buatService({
       karyawanFindMany: jest.fn().mockResolvedValue([karyawanJatuhTempo]),
     });
@@ -409,12 +409,7 @@ describe('McuKaryawanService.jalankanReminderJatuhTempo', () => {
     const hasil = await service.jalankanReminderJatuhTempo();
 
     expect(hasil.karyawan).toBe(1);
-    expect(whatsapp.kirim).toHaveBeenCalledWith(
-      '0812',
-      expect.stringContaining('Reminder MCU Periodik'),
-      undefined,
-      'HC',
-    );
+    expect(whatsapp.kirim).not.toHaveBeenCalled();
   });
 
   it('tidak kirim WA kalau karyawan tidak punya nomor telepon', async () => {
@@ -458,7 +453,7 @@ describe('McuKaryawanService.karyawanSisaSatuBulan / jalankanReminderSisaSatuBul
     expect(hasil).toHaveLength(1);
   });
 
-  it('jalankanReminderSisaSatuBulan kirim WA nada mendesak ke tiap karyawan yang belum terjadwal', async () => {
+  it('jalankanReminderSisaSatuBulan tidak lagi mengirim WA di luar daftar pemicu aktif', async () => {
     const karyawanFindMany = jest.fn().mockResolvedValue([
       { ...karyawanFixture(), tanggalMcuExpired: tambahBulan(hariIni(), 1), noTelepon: '0812', gender: null },
     ]);
@@ -466,13 +461,8 @@ describe('McuKaryawanService.karyawanSisaSatuBulan / jalankanReminderSisaSatuBul
 
     const hasil = await service.jalankanReminderSisaSatuBulan();
 
-    expect(hasil).toEqual({ dikirim: 1, karyawan: 1 });
-    expect(whatsapp.kirim).toHaveBeenCalledWith(
-      '0812',
-      expect.stringContaining('belum ada jadwal'),
-      undefined,
-      'HC',
-    );
+    expect(hasil).toEqual({ dikirim: 0, karyawan: 1 });
+    expect(whatsapp.kirim).not.toHaveBeenCalled();
   });
 
   it('tidak menghitung dikirim kalau karyawan tidak punya nomor telepon', async () => {

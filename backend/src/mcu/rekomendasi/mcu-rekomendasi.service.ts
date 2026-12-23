@@ -533,7 +533,13 @@ export class McuRekomendasiService {
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
-      target.flatMap((item) => this.notifikasi.duaKanal({ ...isi, ...item })),
+      target.flatMap((item) =>
+        this.notifikasi.duaKanal({
+          ...isi,
+          ...item,
+          waAktif: 'waKeAkun' in item && Boolean(item.waKeAkun),
+        }),
+      ),
     );
 
     // Karyawan bersangkutan langsung menerima hasilnya (in-app + WA Fonnte).

@@ -21,7 +21,6 @@ import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
 import { PrismaService } from '../../prisma/prisma.service';
 import { WhatsappService } from '../../whatsapp/whatsapp.service';
-import { sapaanKaryawan } from '../../common/sapaan.util';
 import { hasilHalaman, paramHalaman } from '../../common/pagination.util';
 import { sanitizeAccessKeys } from '../../access/access.constants';
 import {
@@ -856,11 +855,6 @@ export class McuKaryawanService {
       await this.notifikasi.kirimBanyak(payload);
       dikirim += payload.length;
 
-      await this.kirimWaReminderKaryawan(
-        karyawan,
-        `🩺 MCU Anda akan *expired* pada ${formatTanggalIndonesia(karyawan.tanggalMcuExpired)} (± ${BULAN_REMINDER_SEBELUM_EXPIRED} bulan lagi).\n\n` +
-          'Mohon segera koordinasikan dengan Admin Departemen Anda untuk penjadwalan MCU berikutnya.',
-      );
     }
 
     return { dikirim, karyawan: daftar.length };
@@ -901,39 +895,7 @@ export class McuKaryawanService {
    */
   async jalankanReminderSisaSatuBulan() {
     const daftar = await this.karyawanSisaSatuBulan();
-    let dikirim = 0;
-
-    for (const karyawan of daftar) {
-      const terkirim = await this.kirimWaReminderKaryawan(
-        karyawan,
-        `⚠️ MCU Anda akan *expired* pada ${formatTanggalIndonesia(karyawan.tanggalMcuExpired)} (tinggal ± ${BULAN_REMINDER_KEDUA_SEBELUM_EXPIRED} bulan lagi) dan *belum ada jadwal* yang terdaftar.\n\n` +
-          'Mohon segera hubungi Admin Departemen Anda agar MCU segera dijadwalkan.',
-      );
-
-      if (terkirim) {
-        dikirim += 1;
-      }
-    }
-
-    return { dikirim, karyawan: daftar.length };
-  }
-
-  /** Kirim satu pesan WA reminder MCU ke karyawan yang bersangkutan (bukan Admin Dept). */
-  private async kirimWaReminderKaryawan(
-    karyawan: { nama: string; gender: GenderKaryawan | null; noTelepon: string | null },
-    isiUtama: string,
-  ): Promise<boolean> {
-    if (!this.whatsapp.aktif || !karyawan.noTelepon) {
-      return false;
-    }
-
-    const pesan =
-      `Halo ${sapaanKaryawan(karyawan.gender)} *${karyawan.nama}* 👋\n\n` +
-      `*Reminder MCU Periodik* Anda\n\n${isiUtama}\n\n` +
-      'Terima kasih 🙏';
-
-    // Pakai device WA GA (default) dulu - device HC masih paket terbatas.
-    return this.whatsapp.kirim(karyawan.noTelepon, pesan, undefined, 'HC');
+    return { dikirim: 0, karyawan: daftar.length };
   }
 
   /**

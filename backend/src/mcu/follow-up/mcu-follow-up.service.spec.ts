@@ -62,6 +62,7 @@ function buatService(overrides: {
       findMany,
       count,
     },
+    logNotifikasiMcu: { findFirst: jest.fn().mockResolvedValue(null) },
     karyawan: {
       findUnique: jest.fn().mockResolvedValue(overrides.karyawanDariAkun ?? null),
     },
@@ -88,12 +89,40 @@ function buatService(overrides: {
 
   const service = new McuFollowUpService(prisma, akses, berkas, notifikasi);
 
-  return { service, prisma, update, hasilFollowUpCreate, followUpUpdateDalamTx, findMany, count };
+  return { service, prisma, update, hasilFollowUpCreate, followUpUpdateDalamTx, findMany, count, notifikasi };
 }
 
 function isoTanggal(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+describe('McuFollowUpService.kirimReminderH3', () => {
+  it('mengirim reminder H-3 ke nomor karyawan dan mencegah kirim ulang pada hari yang sama', async () => {
+    const jadwal = {
+      ...followUpFixture({
+        status: StatusFollowUp.TERJADWAL,
+        tanggalPilihanKaryawan: tambahHari(hariIni(), 3),
+      }),
+      karyawan: {
+        ...followUpFixture().karyawan,
+        noTelepon: '0812345678',
+      },
+    };
+    const findMany = jest.fn().mockResolvedValue([jadwal]);
+    const { service, notifikasi } = buatService({ findMany });
+
+    const hasil = await service.kirimReminderH3();
+
+    expect(hasil).toEqual({ followUp: 1, terkirim: 1 });
+    expect(notifikasi.duaKanal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refTabel: 'reminder_fu_h3',
+        waAktif: true,
+        waNomor: '0812345678',
+      }),
+    );
+  });
+});
 
 describe('McuFollowUpService.tetapkanBatas', () => {
   it('menolak role selain HC', async () => {

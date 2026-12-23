@@ -328,6 +328,7 @@ export class McuHasilService {
           `Hasil MCU atas nama ${jadwal.karyawan.nama} (NIK ${jadwal.karyawan.nik}) ` +
           `telah diupload ${pengunggah}dan menunggu review Dokter di menu Rekomendasi.`,
         waKeAkun: true,
+        waAktif: true,
       }),
     );
 

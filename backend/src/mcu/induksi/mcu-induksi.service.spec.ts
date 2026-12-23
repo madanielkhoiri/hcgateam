@@ -102,6 +102,7 @@ function buatService(overrides: {
     untukPeran: jest.fn().mockResolvedValue([]),
     penerimaPeran: jest.fn().mockResolvedValue([]),
     penerimaAdminDept: jest.fn().mockResolvedValue([]),
+    penerimaPetugasSertifikat: jest.fn().mockResolvedValue([]),
     kirimBanyak: jest.fn().mockResolvedValue(undefined),
     duaKanal: jest.fn().mockReturnValue([]),
   } as unknown as McuNotifikasiService;

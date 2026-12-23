@@ -465,6 +465,8 @@ export class McuSuratService {
           refId: diperbarui.id,
           judul: `Surat pengantar MCU ${diperbarui.nomorSurat}`,
           pesan,
+          waAktif: item.penerimaId === diperbarui.klinik?.akunId,
+          waKeAkun: item.penerimaId === diperbarui.klinik?.akunId,
           ...item,
         }),
       ),

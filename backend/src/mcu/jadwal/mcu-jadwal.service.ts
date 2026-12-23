@@ -558,6 +558,7 @@ export class McuJadwalService {
       select: {
         id: true,
         tanggalMcu: true,
+        tanggalLock: true,
         karyawan: { select: { nama: true, gender: true, noTelepon: true } },
       },
     });
@@ -571,7 +572,10 @@ export class McuJadwalService {
       data: { statusPendaftaran: StatusPendaftaran.TERKUNCI },
     });
 
-    await this.kirimWaReminderLock(jadwalAkanTerkunci);
+    const tepatH3 = hariIni().getTime();
+    await this.kirimWaReminderLock(
+      jadwalAkanTerkunci.filter((jadwal) => jadwal.tanggalLock.getTime() === tepatH3),
+    );
 
     return { terkunci: jadwalAkanTerkunci.length };
   }
@@ -580,6 +584,7 @@ export class McuJadwalService {
   private async kirimWaReminderLock(
     daftar: Array<{
       tanggalMcu: Date;
+      tanggalLock: Date;
       karyawan: { nama: string; gender: GenderKaryawan | null; noTelepon: string | null };
     }>,
   ): Promise<void> {
@@ -832,7 +837,25 @@ export class McuJadwalService {
     ].filter((item) => item.penerimaId);
 
     await this.notifikasi.kirimBanyak(
-      target.flatMap((item) => this.notifikasi.duaKanal({ ...isi, ...item })),
+      target.flatMap((item) => {
+        const penerimaKaryawan = item.penerimaId === jadwal.karyawan.akunId;
+        const isiPenerima = penerimaKaryawan
+          ? isi
+          : {
+              ...isi,
+              judul: `Surat pengantar MCU perlu disiapkan: ${jadwal.karyawan.nama}`,
+              pesan:
+                `Jadwal MCU ${jadwal.karyawan.nama} (NIK ${jadwal.karyawan.nik}) ` +
+                `pada ${formatTanggalIndonesia(jadwal.tanggalMcu)} telah didaftarkan. ` +
+                'HC mohon menyiapkan surat pengantar untuk klinik tujuan.',
+            };
+        return this.notifikasi.duaKanal({
+          ...isiPenerima,
+          ...item,
+          waAktif: true,
+          waKeAkun: !penerimaKaryawan,
+        });
+      }),
     );
   }
 }

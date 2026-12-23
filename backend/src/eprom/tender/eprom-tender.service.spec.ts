@@ -507,3 +507,27 @@ describe('EpromTenderService.tetapkanPemenang', () => {
     expect(tenderUpdate).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: StatusTender.SELESAI } });
   });
 });
+
+describe('EpromTenderService.bukaKembaliNegosiasi', () => {
+  it('melepas pemenang, membuka SPH terakhir, menghapus keputusan final dan mengaktifkan kembali tender', async () => {
+    const { service, prisma, sphUpdateMany, sphUpdate, tenderUpdate } = buatService({
+      tender: { id: 1, jenisTender: JenisTender.VENDOR, evaluasiConfig: { decision: { vendorId: '1' }, finalDecision: { vendorName: 'PT A' } } },
+      undanganList: [{ vendorId: 1 }],
+      roundTerakhir: { id: 10, isFinal: true, statusPemenang: true },
+    });
+
+    await service.bukaKembaliNegosiasi(1);
+
+    expect(sphUpdateMany).toHaveBeenCalledWith({ where: { tenderId: 1, statusPemenang: true }, data: { statusPemenang: false } });
+    expect(sphUpdate).toHaveBeenCalledWith({ where: { id: 10 }, data: { isFinal: false } });
+    expect(tenderUpdate).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: StatusTender.EVALUASI_SPH, evaluasiConfig: { decision: { vendorId: '1' } } } });
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('menolak membuka kembali tender yang belum memiliki pemenang final', async () => {
+    const { service, prisma } = buatService({ tender: { id: 1, jenisTender: JenisTender.VENDOR }, roundTerakhir: { id: 10, isFinal: true, statusPemenang: false } });
+    (prisma.tenderSPH.findFirst as jest.Mock).mockResolvedValueOnce(null);
+
+    await expect(service.bukaKembaliNegosiasi(1)).rejects.toThrow('belum memiliki pemenang final');
+  });
+});

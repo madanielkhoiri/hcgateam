@@ -17,7 +17,7 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
-import { ArahPesanTenderChat, JenisTender, StatusTender } from '@prisma/client';
+import { ArahPesanTenderChat, JenisTender, Prisma, StatusTender } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EpromFileService } from '../common/eprom-file.service';
 import { AktorEprom } from '../common/eprom-aktor';
@@ -584,6 +584,37 @@ export class EpromTenderService {
         where: { id: tenderId },
         data: { status: StatusTender.SELESAI },
       });
+    });
+
+    return this.detail(tenderId);
+  }
+
+  /** Owner dapat membuka tender yang sempat ditutup untuk melanjutkan negosiasi.
+   * Round sebelumnya tetap tersimpan; SPH terbaru tiap vendor dibuka kembali
+   * agar dapat dikoreksi atau dilanjutkan dengan round penawaran baru.
+   */
+  async bukaKembaliNegosiasi(tenderId: number) {
+    await this.wajibTenderVendor(tenderId);
+    const pemenang = await this.prisma.tenderSPH.findFirst({
+      where: { tenderId, statusPemenang: true },
+      orderBy: { roundKe: 'desc' },
+    });
+    if (!pemenang) throw new BadRequestException('Tender belum memiliki pemenang final');
+
+    const undangan = await this.prisma.tenderUndangan.findMany({ where: { tenderId } });
+    const roundTerakhir = await Promise.all(undangan.map(({ vendorId }) =>
+      this.prisma.tenderSPH.findFirst({ where: { tenderId, vendorId }, orderBy: { roundKe: 'desc' } }),
+    ));
+    const config = (await this.prisma.tenderProcess.findUnique({ where: { id: tenderId }, select: { evaluasiConfig: true } }))?.evaluasiConfig as Record<string, unknown> | null;
+    const nextConfig = { ...(config ?? {}) };
+    delete nextConfig.finalDecision;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.tenderSPH.updateMany({ where: { tenderId, statusPemenang: true }, data: { statusPemenang: false } });
+      for (const round of roundTerakhir.filter((item): item is NonNullable<typeof item> => Boolean(item?.isFinal))) {
+        await tx.tenderSPH.update({ where: { id: round.id }, data: { isFinal: false } });
+      }
+      await tx.tenderProcess.update({ where: { id: tenderId }, data: { status: StatusTender.EVALUASI_SPH, evaluasiConfig: nextConfig as Prisma.InputJsonValue } });
     });
 
     return this.detail(tenderId);

@@ -186,6 +186,12 @@ export class EpromTenderController {
     this.akses.wajibOwner(aktor);
     return this.service.tetapkanPemenang(id, vendorId);
   }
+
+  @Post(':id/buka-kembali-negosiasi')
+  bukaKembaliNegosiasi(@Aktor() aktor: AktorEprom, @Param('id', ParseIntPipe) id: number) {
+    this.akses.wajibOwner(aktor);
+    return this.service.bukaKembaliNegosiasi(id);
+  }
 }
 
 function parseHarga(raw: string | undefined): number | undefined {

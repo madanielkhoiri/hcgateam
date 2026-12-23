@@ -68,7 +68,6 @@ export class McuSchedulerService {
    * tinggal ± 1 bulan lagi expired dan masih belum terjadwal —
    * tiap hari jam 06:15.
    */
-  @Cron('15 6 * * *')
   async reminderSisaSatuBulan() {
     try {
       const hasil = await this.karyawan.jalankanReminderSisaSatuBulan();
@@ -85,7 +84,6 @@ export class McuSchedulerService {
    * hari jam 16:00 (sebelum mulai puasa malam), diulang 19:00 untuk yang
    * gagal terkirim.
    */
-  @Cron('0 16,19 * * *')
   async reminderPuasaH1() {
     try {
       const hasil = await this.jadwal.kirimReminderPuasaH1();
@@ -114,6 +112,17 @@ export class McuSchedulerService {
       this.logger.log(`Reminder Follow Up terlambat: ${hasil.diproses} Follow Up diproses`);
     } catch (error) {
       this.logger.error('Gagal menjalankan reminder Follow Up terlambat', error as Error);
+    }
+  }
+
+  /** Pengingat H-3 jadwal Follow Up kepada karyawan. */
+  @Cron('20 6 * * *')
+  async reminderFollowUpH3() {
+    try {
+      const hasil = await this.followUp.kirimReminderH3();
+      this.logger.log(`Reminder Follow Up H-3: ${hasil.terkirim} notifikasi diproses`);
+    } catch (error) {
+      this.logger.error('Gagal menjalankan reminder Follow Up H-3', error as Error);
     }
   }
 }

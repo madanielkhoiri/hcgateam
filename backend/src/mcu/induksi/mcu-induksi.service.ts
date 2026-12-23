@@ -438,17 +438,39 @@ export class McuInduksiService {
     };
   }
 
-  /** SHE: in-app + WA (nomor karyawan atau nomor HP akun). */
-  private async kabariShe(induksi: { id: number }, judul: string, pesan: string) {
+  /** SHE menerima in-app; WA diaktifkan khusus saat jadwal re-induksi diajukan. */
+  private async kabariShe(induksi: { id: number }, judul: string, pesan: string, waAktif = false) {
     await this.notifikasi.kirimBanyak(
       await this.notifikasi.untukPeran(UserRole.SHE, {
         ...this.isi(induksi, judul, pesan),
         waKeAkun: true,
+        waAktif,
       }),
     );
   }
 
-  /** Admin Dept departemen terkait: in-app + WA ke nomor HP akunnya. */
+  /** Beri tahu Admin OPD/Plant untuk melengkapi berkas sertifikat operator. */
+  private async kabariPetugasSertifikat(induksi: InduksiLengkap) {
+    if (!/\bOPERATOR\b/i.test(induksi.karyawan.jabatan ?? '')) return;
+    const targets = await this.notifikasi.penerimaPetugasSertifikat(induksi.departemen.namaDepartemen);
+    await this.notifikasi.kirimBanyak(
+      targets.flatMap((target) =>
+        this.notifikasi.duaKanal({
+          ...this.isi(
+            induksi,
+            `Berkas sertifikat re-induksi: ${induksi.karyawan.nama}`,
+            `Jadwal re-induksi K3 ${this.identitas(induksi)} sudah diajukan. ` +
+              'Mohon lengkapi berkas sertifikat pada data induksi ulang.',
+          ),
+          ...target,
+          waKeAkun: true,
+          waAktif: true,
+        }),
+      ),
+    );
+  }
+
+  /** Admin Dept departemen terkait menerima notifikasi in-app. */
   private async kabariAdminDept(
     induksi: InduksiLengkap,
     judul: string,
@@ -590,7 +612,9 @@ export class McuInduksiService {
       `${this.identitas(induksi)} telah dinyatakan FIT. Admin Dept mengajukan ` +
         `induksi ulang K3 pada ${formatTanggalIndonesia(tanggalPelaksanaan)} pukul 13.30 WITA. ` +
         'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+      true,
     );
+    await this.kabariPetugasSertifikat(induksi);
 
     return induksi;
   }
@@ -652,7 +676,9 @@ export class McuInduksiService {
       `${this.identitas(induksi)} diajukan induksi ulang K3 tambahan pada ` +
         `${formatTanggalIndonesia(tanggalPelaksanaan)}. Alasan: ${alasan}. ` +
         'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+      true,
     );
+    await this.kabariPetugasSertifikat(induksi);
 
     return induksi;
   }
@@ -701,7 +727,9 @@ export class McuInduksiService {
       `${this.identitas(diperbarui)} diajukan ulang induksi ulang K3 pada ` +
         `${formatTanggalIndonesia(tanggalPelaksanaan)} pukul 13.30 WITA. ` +
         'Mohon setujui atau tolak jadwalnya di menu Induksi Ulang.',
+      true,
     );
+    await this.kabariPetugasSertifikat(diperbarui);
 
     return diperbarui;
   }
@@ -748,6 +776,7 @@ export class McuInduksiService {
           ...this.isi(diperbarui, 'Jadwal induksi ulang K3', `Induksi ulang K3 dijadwalkan pada ${tanggalTeks} pukul 13.30 WITA.`),
           penerimaId: diperbarui.karyawan.akunId,
           penerimaEmail: diperbarui.karyawan.email,
+          waAktif: true,
         }),
       );
     }

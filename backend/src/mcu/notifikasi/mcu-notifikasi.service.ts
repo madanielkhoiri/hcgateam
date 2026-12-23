@@ -34,6 +34,11 @@ export type IsiNotifikasi = TargetNotifikasi & {
    * bukan karyawan bernomor WA - untuk Dokter, Klinik, dan Admin Dept.
    */
   waKeAkun?: boolean;
+  /** WhatsApp hanya dikirim untuk pemicu yang tercantum di kebutuhan MCU. */
+  waAktif?: boolean;
+  /** Nomor langsung dipakai untuk pengingat H-3 meski akun karyawan belum tertaut. */
+  waNomor?: string | null;
+  waNama?: string | null;
 };
 
 type KlienPrisma = Prisma.TransactionClient | PrismaService;
@@ -75,7 +80,7 @@ export class McuNotifikasiService {
     });
   }
 
-  /** Kirim satu pesan ke banyak penerima sekaligus (in-app + WhatsApp). */
+  /** Kirim in-app/web push; WhatsApp hanya dikirim jika pemicu mengaktifkannya. */
   async kirimBanyak(
     daftar: IsiNotifikasi[],
     tx?: Prisma.TransactionClient,
@@ -90,14 +95,17 @@ export class McuNotifikasiService {
             url: '/mcu/notifikasi',
           });
         }
-        // Notifikasi tindak lanjut MCU juga dikirim ke WA karyawan. Reminder
-        // H-3 bulan dikecualikan karena scheduler sudah mengirimkannya langsung.
-        if (isi.penerimaId && this.whatsapp?.aktif && isi.tipe !== TipeNotifikasiMcu.REMINDER_H3_BULAN) {
-          const karyawan = await this.prisma.karyawan.findFirst({ where: { akunId: isi.penerimaId }, select: { nama: true, noTelepon: true } });
-          let tujuan: { nama: string; nomor: string } | null = karyawan?.noTelepon
+        // WhatsApp dibatasi pada peristiwa yang secara eksplisit mengaktifkannya.
+        if (isi.waAktif && this.whatsapp?.aktif) {
+          const karyawan = isi.penerimaId
+            ? await this.prisma.karyawan.findFirst({ where: { akunId: isi.penerimaId }, select: { nama: true, noTelepon: true } })
+            : null;
+          let tujuan: { nama: string; nomor: string } | null = isi.waNomor
+            ? { nama: isi.waNama ?? 'Karyawan', nomor: isi.waNomor }
+            : karyawan?.noTelepon
             ? { nama: karyawan.nama, nomor: karyawan.noTelepon }
             : null;
-          if (!tujuan && isi.waKeAkun) {
+          if (!tujuan && isi.penerimaId && isi.waKeAkun) {
             const akun = await this.prisma.user.findUnique({
               where: { id: isi.penerimaId },
               select: { name: true, phoneNumber: true, isActive: true },
@@ -151,6 +159,34 @@ export class McuNotifikasiService {
     });
 
     return akun.map((item) => ({ penerimaId: item.id, penerimaEmail: item.email }));
+  }
+
+  /** Admin OPD Produksi atau Admin Plant yang bertugas melengkapi sertifikat operator. */
+  async penerimaPetugasSertifikat(namaDepartemen: string | null | undefined): Promise<TargetNotifikasi[]> {
+    const nama = namaDepartemen?.trim();
+    if (!nama) return [];
+    const dept = nama.toLocaleUpperCase('id-ID').replace(/[._-]+/g, ' ').trim();
+    const produksi = ['PRODUKSI', 'PRO', 'OPD'].includes(dept);
+    const plant = ['PLANT', 'PLT'].includes(dept);
+    if (!produksi && !plant) return [];
+
+    const akun = await this.prisma.user.findMany({
+      where: {
+        role: UserRole.ADMIN_DEPT,
+        isActive: true,
+        departemen: { equals: nama, mode: 'insensitive' },
+      },
+      select: {
+        id: true,
+        email: true,
+        jabatan: true,
+        profilKaryawan: { select: { jabatan: true } },
+      },
+    });
+    const pola = produksi ? /\bADMIN\s+OPD\b|\bOPD\s+ADMIN\b/i : /\bADMIN\s+PLANT\b|\bPLANT\s+ADMIN\b/i;
+    return akun
+      .filter((item) => pola.test(item.jabatan?.trim() || item.profilKaryawan?.jabatan || ''))
+      .map((item) => ({ penerimaId: item.id, penerimaEmail: item.email }));
   }
 
   /** Bangun payload notifikasi untuk semua pemegang satu role. */
