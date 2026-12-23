@@ -100,7 +100,7 @@ function menuUntukPeran(
   const adminDashboard = rolePortal === 'ADMIN' || rolePortal === 'SUPER_ADMIN';
   const mcuPribadi =
     adaDataKaryawan && peran.some((p) => PERAN_PUNYA_MCU_PRIBADI.includes(p));
-  return MENU_MCU.flatMap((item) => {
+  const menu = MENU_MCU.flatMap((item) => {
     if (item.khususAdmin && !adminDashboard) return [];
     if (item.khususKlinik && rolePortal !== 'KLINIK') return [];
     if (item.href === '/hc/mcu/induksi-ulang' && (hakInduksi?.bisaJadwalkan || hakInduksi?.bisaUnggahBerkas)) return [item];
@@ -108,6 +108,11 @@ function menuUntukPeran(
     if (item.pribadi && mcuPribadi) return [{ ...item, label: `${item.label} Saya` }];
     return [];
   });
+  const perluMenuPribadiAdminDept =
+    adaDataKaryawan && peran.includes('ADMIN_DEPT') && !adminDashboard && rolePortal !== 'HC';
+  return perluMenuPribadiAdminDept
+    ? [...menu, { label: 'MCU Saya', href: '/hc/mcu/saya', initial: 'MS', icon: <Users size={18} />, exact: true, group: 'Akun Saya' }]
+    : menu;
 }
 
 const API_URL =

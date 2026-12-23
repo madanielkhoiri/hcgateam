@@ -58,6 +58,11 @@ export class McuInduksiController {
     );
   }
 
+  @Get('saya')
+  daftarSaya(@Aktor() aktor: AktorMcu) {
+    return this.service.daftarSaya(aktor);
+  }
+
   @Get('menunggu-pendaftaran')
   menungguPendaftaran(@Aktor() aktor: AktorMcu) {
     return this.service.menungguPendaftaran(aktor);

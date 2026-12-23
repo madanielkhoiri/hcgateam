@@ -69,6 +69,11 @@ export class McuJadwalController {
     );
   }
 
+  @Get('saya')
+  jadwalSaya(@Aktor() aktor: AktorMcu) {
+    return this.service.jadwalSaya(aktor);
+  }
+
   @Get(':id')
   detail(@Aktor() aktor: AktorMcu, @Param('id', ParseIntPipe) id: number) {
     return this.service.detail(id, aktor);

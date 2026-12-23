@@ -114,6 +114,16 @@ export class McuFollowUpController {
     return this.service.unggahHasil(id, file, aktor);
   }
 
+  @Post(':id/unggah-hasil-saya')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  unggahHasilSaya(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.service.unggahHasilSaya(id, file, aktor);
+  }
+
   @Post(':id/reminder')
   reminder(
     @Aktor() aktor: AktorMcu,
