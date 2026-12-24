@@ -18,6 +18,17 @@ import {
 import { useMcu } from '../layout';
 import styles from '../mcu.module.css';
 
+function tanggalHariIniWita() {
+  const bagian = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const nilai = Object.fromEntries(bagian.map((item) => [item.type, item.value]));
+  return `${nilai.year}-${nilai.month}-${nilai.day}`;
+}
+
 export default function McuSayaPage() {
   const { profil } = useMcu();
   const [jadwal, setJadwal] = useState<JadwalMcu[]>([]);
@@ -145,17 +156,22 @@ export default function McuSayaPage() {
           <h2><RefreshCw size={17} /> Follow Up</h2>
           {followUp.length ? followUp.map((item) => <article className={styles.mcuSayaRow} key={item.id}>
             <div><strong>FU siklus {item.siklusKe} · {labelStatus(item.status)}</strong><small>{item.tanggalPilihanKaryawan ? `Jadwal ${formatTanggal(item.tanggalPilihanKaryawan)}` : `Batas ${formatTanggal(item.batasWaktuFu)}`}</small></div>
-            {item.status === 'TERJADWAL' ? <label className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}>
-              <Upload size={14} /> {prosesFu === item.id ? 'Mengunggah...' : 'Upload hasil FU'}
-              <input hidden type="file" accept=".pdf,image/*" disabled={prosesFu === item.id} onChange={(event) => { void unggahHasilFu(item.id, event.target.files?.[0]); event.currentTarget.value = ''; }} />
-            </label> : null}
+            {item.status === 'TERJADWAL' && item.tanggalPilihanKaryawan ? (() => {
+              const bisaUpload = item.tanggalPilihanKaryawan.slice(0, 10) <= tanggalHariIniWita();
+              return bisaUpload ? <label className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}>
+                <Upload size={14} /> {prosesFu === item.id ? 'Mengunggah...' : 'Upload hasil FU'}
+                <input hidden type="file" accept=".pdf,image/*" disabled={prosesFu === item.id} onChange={(event) => { void unggahHasilFu(item.id, event.target.files?.[0]); event.currentTarget.value = ''; }} />
+              </label> : <span className={styles.redup}>Upload tersedia mulai {formatTanggal(item.tanggalPilihanKaryawan)}</span>;
+            })() : null}
           </article>) : <Kosong judul="Tidak ada Follow Up" keterangan="Kasus Follow Up pribadi akan tampil di sini jika ada." />}
         </section>
         <section className={styles.mcuSayaSection}>
           <h2><FileImage size={17} /> Re-induksi &amp; Berkas</h2>
           {induksi.length ? induksi.map((item) => <article className={styles.mcuSayaRow} key={item.id}>
             <div><strong>Pengajuan {formatTanggal(item.tanggalDaftar)}</strong><small>{labelStatus(item.status)}</small></div>
-            <Link href="/hc/mcu/dokumen-saya" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}>Lengkapi SIM/JMO</Link>
+            {(/\bOPERATOR\b/i.test(item.karyawan.jabatan ?? '') && item.status !== 'SELESAI') || item.fileLampiran || (item.fileLampiranTambahan?.length ?? 0) > 0 ? <Link href="/hc/mcu/dokumen-saya" className={`${styles.tombol} ${styles.tombolNetral} ${styles.tombolKecil}`}>
+              {/\bOPERATOR\b/i.test(item.karyawan.jabatan ?? '') && item.status !== 'SELESAI' ? 'Lengkapi SIM/JMO' : 'Lihat berkas'}
+            </Link> : null}
           </article>) : <Kosong judul="Belum ada pengajuan re-induksi" keterangan="Admin Departemen akan mendaftarkan re-induksi jika diperlukan." />}
         </section>
       </div>}
