@@ -22,6 +22,21 @@ export function jumlahKejadian(items: BarangRkb[], kondisiDicari: KeteranganRkb)
     0,
   );
 }
+function tanggalWita(value: string | Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const p = Object.fromEntries(parts.map((item) => [item.type, item.value]));
+  return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
+}
+export function umurBarangHari(item: BarangRkb, sekarang = new Date()) {
+  const mulai = item.createdAt ? tanggalWita(item.createdAt) : Date.now();
+  const akhir = tanggalWita(item.closedAt ?? sekarang);
+  return Math.max(0, Math.floor((akhir - mulai) / 86_400_000));
+}
 export function Riwayat({ item }: { item: BarangRkb }) {
   if (!item.riwayat?.length) return null;
   return (
@@ -150,7 +165,6 @@ export function BarangFields({
                 <option value="WAITING_SUPPLY">Waiting Supply</option>
                 <option value="CLOSE">Close</option>
               </select>
-              {b.status === "CLOSE" && !b.fotoFile && !b.fotoUrl ? <small style={{ color: "#a34700", fontWeight: 700 }}>Foto barang wajib dipilih sebelum Close.</small> : null}
             </label>
           </>
         )}

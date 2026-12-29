@@ -15,6 +15,7 @@ import {
 } from "@/lib/monitoring-rkb-api";
 import styles from "../monitoring-rkb.module.css";
 import { ImporRkbGambar } from "@/components/monitoring-rkb/impor-rkb-gambar";
+import { umurBarangHari } from "../shared";
 
 import { formatTanggal } from "@/lib/format-tanggal";
 const labels: Record<StatusRkb, string> = {
@@ -134,11 +135,6 @@ export default function DaftarRkbProject() {
   }
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
-    const tutupTanpaFoto = barang.find((item) => item.status === "CLOSE" && !item.fotoFile && !item.fotoUrl);
-    if (!editId && tutupTanpaFoto) {
-      setError(`Foto wajib diunggah sebelum ${tutupTanpaFoto.namaBarang || "barang"} disimpan dengan status Close.`);
-      return;
-    }
     const barangPayload: BarangRkb[] = barang.map(({ fotoFile: _fotoFile, cek: _cek, ...item }) => ({
       ...item,
       // Status Close diterapkan setelah foto berhasil tersimpan.
@@ -210,7 +206,16 @@ export default function DaftarRkbProject() {
       {error && <div className={styles.error}>{error}</div>}
       <section className={styles.rkbGrid}>
         {project?.rkb.map((r) => (
-          <article className={styles.rkbCard} key={r.id}>
+          (() => {
+            const terbuka = r.barang.filter((item) => item.status !== "CLOSE");
+            const durasiTerbuka = terbuka.length ? Math.max(...terbuka.map((item) => umurBarangHari(item))) : null;
+            const durasiTerlama = r.barang.length ? Math.max(...r.barang.map((item) => umurBarangHari(item))) : 0;
+            const warnaUmur = durasiTerbuka !== null && durasiTerbuka >= 14
+              ? styles.ageCardRed
+              : durasiTerbuka !== null && durasiTerbuka >= 7
+                ? styles.ageCardYellow
+                : "";
+            return <article className={`${styles.rkbCard} ${warnaUmur}`} key={r.id}>
             <Link className={styles.cardLink} href={`/ga/monitoring-rkb/${projectId}/rkb/${r.id}`}>
               <div className={styles.cardTop}>
                 <span className={`${styles.pill} ${styles[classes[r.status]]}`}>{labels[r.status]}</span>
@@ -224,6 +229,10 @@ export default function DaftarRkbProject() {
                 <span>Barang terdaftar</span>
                 <ChevronRight size={20} />
               </div>
+              <div className={styles.rkbAgeSummary}>
+                <span>{terbuka.length ? `${terbuka.length} barang masih berjalan` : "Semua barang Close"}</span>
+                <strong>{terbuka.length ? `Terbuka ${durasiTerbuka} hari` : `Durasi tersimpan sampai ${durasiTerlama} hari`}</strong>
+              </div>
             </Link>
             <div className={styles.cardActions}>
               <button className={styles.iconButton} onClick={() => edit(r)}>
@@ -233,7 +242,8 @@ export default function DaftarRkbProject() {
                 <Trash2 size={15} />
               </button>
             </div>
-          </article>
+            </article>;
+          })()
         ))}
       </section>
       {project?.rkb.length === 0 && <div className={styles.empty}>Belum ada nomor RKB pada project ini.</div>}

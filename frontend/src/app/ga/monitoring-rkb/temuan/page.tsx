@@ -19,7 +19,7 @@ export default function TemuanRkbPage() {
   }, []);
 
   const [kategori, setKategori] = useState("");
-  const [arsip, setArsip] = useState(true);
+  const [arsip, setArsip] = useState(false);
   const temuan = useMemo(
     () =>
       projects.flatMap((project) =>

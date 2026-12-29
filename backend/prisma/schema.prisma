@@ -3835,6 +3835,8 @@ model MonitoringRkbBarang {
   fotoUrl    String?        @map("foto_url")
   status     StatusRkb      @default(WAITING_APPROVAL)
   urutan     Int            @default(0)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  closedAt   DateTime?      @map("closed_at")
   rkb        MonitoringRkb  @relation(fields: [rkbId], references: [id], onDelete: Cascade)
 
   @@index([rkbId, urutan])

@@ -45,7 +45,10 @@ export class MonitoringRkbService {
           kategori: project.kategori,
           status: this.ringkasStatus((dto.barang ?? []).map((item) => item.status ?? dto.status)),
           createdById,
-          barang: { create: (dto.barang ?? []).map((item, urutan) => ({ namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null, qty: item.qty, satuan: item.satuan, keterangan: item.keterangan, alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi), status: item.status ?? dto.status, urutan })) },
+          barang: { create: (dto.barang ?? []).map((item, urutan) => {
+            const status = item.status ?? dto.status;
+            return { namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null, qty: item.qty, satuan: item.satuan, keterangan: item.keterangan, alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi), status, closedAt: status === StatusRkb.CLOSE ? new Date() : null, urutan };
+          }) },
         },
         include: includeBarang,
       });
@@ -71,7 +74,9 @@ export class MonitoringRkbService {
               namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null,
               qty: item.qty, satuan: item.satuan, keterangan: item.keterangan,
               alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi),
-              status: item.status ?? dto.status, urutan,
+              status: item.status ?? dto.status,
+              closedAt: (item.status ?? dto.status) === StatusRkb.CLOSE ? new Date() : null,
+              urutan,
             })) } } : {}),
           },
           include: includeBarang,
@@ -139,6 +144,7 @@ export class MonitoringRkbService {
         keterangan: item.keterangan,
         alasanKondisi: this.alasanUntuk(item.keterangan, item.alasanKondisi),
         status: item.status ?? StatusRkb.WAITING_APPROVAL,
+        closedAt: (item.status ?? StatusRkb.WAITING_APPROVAL) === StatusRkb.CLOSE ? new Date() : null,
         urutan: rkb.barang.length + index,
       })),
     });
@@ -153,7 +159,8 @@ export class MonitoringRkbService {
     await this.prisma.monitoringRkbBarang.update({
       where: { id: barangId },
       data: { namaBarang: barang.namaBarang.trim(), qty: barang.qty, satuan: barang.satuan, spesifikasi: barang.spesifikasi?.trim(),
-        ...(barang.keterangan !== undefined ? { keterangan: barang.keterangan, alasanKondisi: this.alasanUntuk(barang.keterangan, barang.alasanKondisi) } : {}), ...(barang.status ? { status: barang.status } : {}) },
+        ...(barang.keterangan !== undefined ? { keterangan: barang.keterangan, alasanKondisi: this.alasanUntuk(barang.keterangan, barang.alasanKondisi) } : {}),
+        ...(barang.status ? { status: barang.status, closedAt: barang.status === StatusRkb.CLOSE ? lama.closedAt ?? new Date() : null } : {}) },
     });
     return this.detail(rkbId);
   }
@@ -188,10 +195,13 @@ export class MonitoringRkbService {
     await this.detail(rkbId);
     const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!barang) throw new NotFoundException('Barang RKB tidak ditemukan');
-    if (status === StatusRkb.CLOSE && !barang.fotoUrl) {
-      throw new BadRequestException('Unggah foto barang terlebih dahulu sebelum mengubah status menjadi Close');
-    }
-    await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { status } });
+    await this.prisma.monitoringRkbBarang.update({
+      where: { id: barangId },
+      data: {
+        status,
+        closedAt: status === StatusRkb.CLOSE ? barang.closedAt ?? new Date() : null,
+      },
+    });
     await this.sinkronStatusRkb(rkbId);
     return this.detail(rkbId);
   }
