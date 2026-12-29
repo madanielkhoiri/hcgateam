@@ -202,7 +202,16 @@ export class McuJadwalService {
 
     const where = {
       ...(klinikId !== null ? { klinikId } : {}),
-      ...(filter.status ? { statusPendaftaran: filter.status } : {}),
+      ...(klinikId !== null
+        ? {
+            statusPendaftaran: {
+              notIn: [StatusPendaftaran.SELESAI, StatusPendaftaran.DIBATALKAN],
+              ...(filter.status ? { equals: filter.status } : {}),
+            },
+          }
+        : filter.status
+          ? { statusPendaftaran: filter.status }
+          : {}),
       ...(filter.jenisMcu ? { jenisMcu: filter.jenisMcu } : {}),
       ...(departemenId !== undefined ? { departemenId } : {}),
       ...(karyawanIdEfektif ? { karyawanId: karyawanIdEfektif } : {}),
