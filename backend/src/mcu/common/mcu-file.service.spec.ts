@@ -46,9 +46,10 @@ describe('McuFileService', () => {
       expect(() => service.simpan(file, 'hasil-mcu')).toThrow(BadRequestException);
     });
 
-    it('menolak file lebih dari 15 MB', () => {
+    it('menerima file yang lebih dari batas lama 15 MB', () => {
       const file = buatFilePalsu(16 * 1024 * 1024);
-      expect(() => service.simpan(file, 'hasil-mcu')).toThrow('Ukuran file maksimal 15 MB');
+      const path = service.simpan(file, 'hasil-mcu');
+      expect(existsSync(join(direktoriUji, 'uploads', path))).toBe(true);
     });
 
     it('menolak ekstensi selain PDF/JPG/PNG/WEBP', () => {

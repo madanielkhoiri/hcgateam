@@ -36,7 +36,6 @@ const EKSTENSI_DIIZINKAN = [
   '.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.avif',
   '.gif', '.bmp', '.tif', '.tiff',
 ];
-const UKURAN_MAKS_BYTE = 15 * 1024 * 1024;
 
 @Injectable()
 export class McuFileService {
@@ -63,10 +62,6 @@ export class McuFileService {
   simpan(file: Express.Multer.File, kategori: KategoriFileMcu): string {
     if (!file?.buffer?.length) {
       throw new BadRequestException('File dokumen wajib diunggah');
-    }
-
-    if (file.size > UKURAN_MAKS_BYTE) {
-      throw new BadRequestException('Ukuran file maksimal 15 MB');
     }
 
     const ekstensi = extname(file.originalname || '').toLowerCase();

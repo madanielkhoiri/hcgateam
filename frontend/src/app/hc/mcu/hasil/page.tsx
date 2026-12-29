@@ -730,9 +730,9 @@ function HasilAdminPage() {
             </>
           }
         >
-          <Field label="Berkas Hasil MCU (PDF/JPG/PNG, maks 15 MB)" lebar>
+          <Field label="Berkas Hasil MCU (PDF/JPG/PNG)" lebar>
             <PilihBerkas
-              petunjuk="PDF, JPG, atau PNG - maks 15 MB"
+              petunjuk="PDF, JPG, atau PNG. Ukuran file tidak dibatasi oleh aplikasi."
               onPilih={async ([file]) => {
                 if (file.type.startsWith('image/')) {
                   setBerkas(await compressImage(file).catch(() => file));
