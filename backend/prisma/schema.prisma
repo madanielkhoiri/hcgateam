@@ -1599,6 +1599,8 @@ model JadwalMcu {
   jenisMcu          JenisMcu          @default(BERKALA) @map("jenis_mcu")
   jenisPemeriksaan  String?           @map("jenis_pemeriksaan")
   klinikId          Int?              @map("klinik_id")
+  nomorAntrian      String?           @map("nomor_antrian")
+  ikutAntreanUmum   Boolean           @default(false) @map("ikut_antrean_umum")
   suratPengantarId  Int?              @map("surat_pengantar_id")
   statusPendaftaran StatusPendaftaran @default(DRAFT) @map("status_pendaftaran")
   tanggalLock       DateTime          @map("tanggal_lock") @db.Date

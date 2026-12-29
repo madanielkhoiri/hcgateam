@@ -123,7 +123,9 @@ export default function McuSayaPage() {
         <section className={styles.mcuSayaSection}>
           <h2><CalendarDays size={17} /> Jadwal MCU</h2>
           {jadwal.length ? jadwal.map((item) => <article className={styles.mcuSayaRow} key={item.id}>
-            <div><strong>{formatTanggal(item.tanggalMcu)}</strong><small>{item.jenisMcu} · {item.klinik?.namaKlinik ?? 'Klinik belum ditentukan'}</small></div>
+            <div><strong>{formatTanggal(item.tanggalMcu)}</strong><small>{item.jenisMcu} · {item.klinik?.namaKlinik ?? 'Klinik belum ditentukan'}</small>
+              {item.ikutAntreanUmum ? <small>Antrean: ikut antrean umum</small> : item.nomorAntrian ? <small>Nomor antrean: {item.nomorAntrian}</small> : null}
+            </div>
             <BadgeStatus nilai={labelStatus(item.statusPendaftaran)} />
           </article>) : <Kosong judul="Belum ada jadwal MCU" keterangan="Jadwal pribadi akan terlihat di sini setelah didaftarkan." />}
         </section>

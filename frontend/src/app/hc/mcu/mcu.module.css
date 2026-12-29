@@ -1950,6 +1950,21 @@
 .mcuSayaRow strong { color: #23344a; font-size: 12.5px; }
 .mcuSayaRow small { color: #71819a; font-size: 11.5px; line-height: 1.45; }
 .mcuSayaRow > small { max-width: 48%; text-align: right; }
+.antreanSearch { position: relative; display: flex; align-items: center; flex: 1 1 280px; max-width: 560px; }
+.antreanSearch > svg { position: absolute; left: 12px; color: #71819a; pointer-events: none; }
+.antreanSearch .input { width: 100%; padding-left: 36px; }
+.antreanList { display: grid; gap: 12px; }
+.antreanCard { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(340px, 1.35fr); gap: 18px; align-items: center; padding: 16px; border: 1px solid #e1e8f0; border-radius: 14px; background: #fff; }
+.antreanIdentitas { display: grid; gap: 5px; min-width: 0; }
+.antreanIdentitas strong { color: #21344d; font-size: 14px; }
+.antreanIdentitas span, .antreanIdentitas small { color: #71819a; font-size: 12px; line-height: 1.45; }
+.antreanControls { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.antreanField { display: grid; gap: 5px; flex: 1 1 155px; color: #566780; font-size: 11px; font-weight: 650; }
+.antreanField .input, .antreanField .select { width: 100%; min-width: 0; }
+.antreanKosong { display: grid; justify-items: center; gap: 8px; padding: 38px 16px; color: #71819a; text-align: center; }
+.antreanKosong strong { color: #283a52; font-size: 14px; }
+.antreanKosong span { font-size: 12px; }
+.antreanPagination { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 14px; color: #71819a; font-size: 12px; }
 .mcuSayaRecommendation { padding: 0 0 10px; border-top: 1px solid #edf1f6; }
 .mcuSayaRecommendation .mcuSayaRow { border-top: 0; }
 .mcuSayaNote { margin: 0 0 9px; color: #52647a; font-size: 12px; line-height: 1.5; white-space: pre-line; }
@@ -1958,4 +1973,8 @@
   .mcuSayaGrid { grid-template-columns: 1fr; }
   .mcuSayaRow { align-items: flex-start; flex-wrap: wrap; }
   .mcuSayaRow > small { max-width: 100%; text-align: left; }
+  .antreanCard { grid-template-columns: 1fr; gap: 12px; }
+  .antreanControls { align-items: stretch; }
+  .antreanControls > button { align-self: end; }
+  .antreanPagination { justify-content: center; flex-wrap: wrap; }
 }

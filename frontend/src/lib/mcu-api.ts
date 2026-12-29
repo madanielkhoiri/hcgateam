@@ -134,6 +134,8 @@ export type JadwalMcu = {
   jenisMcu: JenisMcu;
   jenisPemeriksaan: string | null;
   klinikId: number | null;
+  nomorAntrian: string | null;
+  ikutAntreanUmum: boolean;
   statusPendaftaran: StatusPendaftaran;
   tanggalLock: string;
   catatan: string | null;

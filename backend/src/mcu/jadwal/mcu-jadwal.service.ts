@@ -17,6 +17,8 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsIn,
+  MaxLength,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -92,6 +94,16 @@ export class BatalkanJadwalDto {
   @IsString()
   @IsNotEmpty()
   alasanPerubahanHc: string;
+}
+
+export class AturAntreanKlinikDto {
+  @IsIn(['NOMOR', 'UMUM', 'BELUM_DIATUR'])
+  tipeAntrean: 'NOMOR' | 'UMUM' | 'BELUM_DIATUR';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  nomorAntrian?: string;
 }
 
 const JADWAL_INCLUDE = {
@@ -272,6 +284,49 @@ export class McuJadwalService {
     }
 
     return this.lengkapiStatusLock(jadwal);
+  }
+
+  /** Klinik hanya dapat mengatur antrean untuk jadwal di klinik yang tertaut ke akunnya. */
+  async aturAntreanKlinik(id: number, dto: AturAntreanKlinikDto, aktor: AktorMcu) {
+    this.akses.wajibPeran(aktor, UserRole.KLINIK);
+    const jadwal = await this.prisma.jadwalMcu.findUnique({ where: { id } });
+    if (!jadwal) throw new NotFoundException('Jadwal MCU tidak ditemukan');
+
+    const klinikId = await this.akses.klinikLingkup(aktor);
+    if (klinikId === null || klinikId < 0 || jadwal.klinikId !== klinikId) {
+      throw new NotFoundException('Jadwal MCU tidak ditemukan');
+    }
+    if (jadwal.statusPendaftaran === StatusPendaftaran.DIBATALKAN) {
+      throw new BadRequestException('Antrean tidak dapat diatur untuk jadwal yang dibatalkan');
+    }
+
+    const nomorAntrian = dto.tipeAntrean === 'NOMOR' ? dto.nomorAntrian?.trim() : null;
+    if (dto.tipeAntrean === 'NOMOR' && !nomorAntrian) {
+      throw new BadRequestException('Nomor antrean wajib diisi');
+    }
+    if (nomorAntrian) {
+      const duplikat = await this.prisma.jadwalMcu.findFirst({
+        where: {
+          id: { not: id },
+          klinikId,
+          tanggalMcu: jadwal.tanggalMcu,
+          nomorAntrian: { equals: nomorAntrian, mode: 'insensitive' },
+          ikutAntreanUmum: false,
+          statusPendaftaran: { not: StatusPendaftaran.DIBATALKAN },
+        },
+        select: { id: true },
+      });
+      if (duplikat) throw new BadRequestException('Nomor antrean tersebut sudah dipakai pada tanggal MCU ini');
+    }
+
+    return this.prisma.jadwalMcu.update({
+      where: { id },
+      data: {
+        nomorAntrian,
+        ikutAntreanUmum: dto.tipeAntrean === 'UMUM',
+      },
+      include: JADWAL_INCLUDE,
+    });
   }
 
   // ==================================================

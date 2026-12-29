@@ -7,6 +7,7 @@
 
 import {
   Activity,
+  ListOrdered,
   Bell,
   CalendarDays,
   ClipboardCheck,
@@ -76,6 +77,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-pengantar', initial: 'SP', icon: <FileText size={18} />, peran: ['HC'] },
   // Akun Klinik: hanya lihat & unduh surat yang ditujukan ke kliniknya.
   { label: 'Surat Pengantar', href: '/hc/mcu/surat-klinik', initial: 'SP', icon: <FileText size={18} />, peran: ['KLINIK'], khususKlinik: true },
+  { label: 'Antrean MCU', href: '/hc/mcu/antrean-klinik', initial: 'AN', icon: <ListOrdered size={18} />, peran: ['KLINIK'], khususKlinik: true },
   { label: 'Hasil MCU', href: '/hc/mcu/hasil', initial: 'HM', icon: <FileCheck2 size={18} />, peran: ['HC', 'DOKTER', 'KLINIK', 'KARYAWAN'], pribadi: true },
   { label: 'Rekomendasi', href: '/hc/mcu/rekomendasi', initial: 'RK', icon: <ClipboardCheck size={18} />, peran: ['HC', 'DOKTER', 'KARYAWAN'], pribadi: true },
   // Admin Dept mengajukan tanggal & klinik FU dalam rentang dari Dokter.

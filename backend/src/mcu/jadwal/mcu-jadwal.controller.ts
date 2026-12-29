@@ -24,6 +24,7 @@ import { Aktor } from '../common/mcu-aktor';
 import type { AktorMcu } from '../common/mcu-aktor';
 import {
   BatalkanJadwalDto,
+  AturAntreanKlinikDto,
   BuatJadwalBatchDto,
   BuatJadwalMcuDto,
   McuJadwalService,
@@ -102,6 +103,15 @@ export class McuJadwalController {
     @Body() dto: UbahJadwalMcuDto,
   ) {
     return this.service.ubah(id, dto, aktor);
+  }
+
+  @Patch(':id/antrean')
+  aturAntreanKlinik(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AturAntreanKlinikDto,
+  ) {
+    return this.service.aturAntreanKlinik(id, dto, aktor);
   }
 
   /**
