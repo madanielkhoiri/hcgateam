@@ -1,6 +1,6 @@
 "use client";
 
-import { Stats } from "./shared";
+import { Stats, jumlahKejadian } from "./shared";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Edit3, Trash2, X } from "lucide-react";
@@ -115,8 +115,8 @@ export default function DaftarProjectRkb() {
         items={[
           ["Total RKB", requests.length, "blue"],
           ["Total barang", goods.length],
-          ["Barang tidak sesuai", goods.filter((b) => b.keterangan === "TIDAK_SESUAI").length, "amber"],
-          ["Barang tidak ada", goods.filter((b) => b.keterangan === "BARANG_TIDAK_ADA").length, "red"],
+          ["Barang tidak sesuai", jumlahKejadian(goods, "TIDAK_SESUAI"), "amber"],
+          ["Barang tidak ada", jumlahKejadian(goods, "BARANG_TIDAK_ADA"), "red"],
         ]}
       />
       <div className="filterbar">
@@ -161,11 +161,11 @@ export default function DaftarProjectRkb() {
                     const closeCount = project.rkb.filter((rkb) => rkb.status === "CLOSE").length;
                     const openCount = project.rkb.length - closeCount;
                     const notSuitableCount = project.rkb.reduce(
-                      (total, rkb) => total + rkb.barang.filter((item) => item.keterangan === "TIDAK_SESUAI").length,
+                      (total, rkb) => total + jumlahKejadian(rkb.barang, "TIDAK_SESUAI"),
                       0,
                     );
                     const missingCount = project.rkb.reduce(
-                      (total, rkb) => total + rkb.barang.filter((item) => item.keterangan === "BARANG_TIDAK_ADA").length,
+                      (total, rkb) => total + jumlahKejadian(rkb.barang, "BARANG_TIDAK_ADA"),
                       0,
                     );
                     return (

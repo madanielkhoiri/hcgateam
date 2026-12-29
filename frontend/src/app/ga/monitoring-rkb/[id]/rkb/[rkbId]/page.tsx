@@ -1,8 +1,8 @@
 "use client";
 import { useParams } from "next/navigation";
-import { Stats, BarangFields, Riwayat } from "../../../shared";
+import { Stats, BarangFields, Riwayat, jumlahKejadian } from "../../../shared";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Camera, Edit3, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   monitoringRkbApi,
@@ -47,6 +47,7 @@ export default function DetailRkb() {
     [menyimpan, setMenyimpan] = useState(false),
     [statusDiproses, setStatusDiproses] = useState<number | null>(null),
     [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null),
+    [fotoClose, setFotoClose] = useState<{ id: number; nama: string; file: File | null } | null>(null),
     [alasanDialog, setAlasanDialog] = useState<{
       id: number;
       keterangan: KeteranganRkb;
@@ -123,12 +124,33 @@ export default function DetailRkb() {
     await load();
   }
   async function setStatusBarang(barangId: number, status: StatusRkb) {
+    const barang = rkb?.barang.find((item) => item.id === barangId);
+    if (status === "CLOSE" && barang && !barang.fotoUrl) {
+      setFotoClose({ id: barangId, nama: barang.namaBarang, file: null });
+      return;
+    }
     setStatusDiproses(barangId);
     setError("");
     try {
       setRkb(await monitoringRkbApi.ubahStatusBarang(rkbId, barangId, status));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Status barang gagal diubah");
+    } finally {
+      setStatusDiproses(null);
+    }
+  }
+  async function tutupDenganFoto() {
+    if (!fotoClose || !fotoClose.file) return;
+    const target = fotoClose;
+    const file = fotoClose.file;
+    setStatusDiproses(target.id);
+    setError("");
+    try {
+      await monitoringRkbApi.unggahFotoBarang(rkbId, target.id, file);
+      setRkb(await monitoringRkbApi.ubahStatusBarang(rkbId, target.id, "CLOSE"));
+      setFotoClose(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Foto penutupan gagal disimpan");
     } finally {
       setStatusDiproses(null);
     }
@@ -188,12 +210,8 @@ export default function DetailRkb() {
             items={[
               ["Total barang", rkb.barang.length, "blue"],
               ["Sesuai", rkb.barang.filter((b) => b.keterangan === "SESUAI").length],
-              ["Tidak sesuai", rkb.barang.filter((b) => b.keterangan === "TIDAK_SESUAI").length, "amber"],
-              [
-                "Barang tidak ada",
-                rkb.barang.filter((b) => b.keterangan === "BARANG_TIDAK_ADA").length,
-                "red",
-              ],
+              ["Tidak sesuai", jumlahKejadian(rkb.barang, "TIDAK_SESUAI"), "amber"],
+              ["Barang tidak ada", jumlahKejadian(rkb.barang, "BARANG_TIDAK_ADA"), "red"],
             ]}
           />
           <section className="detail-card">
@@ -426,6 +444,31 @@ export default function DetailRkb() {
                 </button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+      {fotoClose && (
+        <div className={styles.overlay}>
+          <section className={styles.modalSmall}>
+            <header className={styles.modalHeader}>
+              <h2>Foto penutupan barang</h2>
+              <button type="button" className={styles.closeButton} onClick={() => setFotoClose(null)} aria-label="Tutup"><X size={18} /></button>
+            </header>
+            <div className={styles.form}>
+              <p style={{ marginTop: 0, color: "#52647b", fontSize: 13 }}>Unggah foto kondisi akhir <strong>{fotoClose.nama}</strong> sebelum menutup barang.</p>
+              <label className={styles.photoClosePicker}>
+                <Camera size={18} />
+                <span>{fotoClose.file?.name ?? "Pilih foto barang"}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setFotoClose({ ...fotoClose, file: event.target.files?.[0] ?? null })} />
+              </label>
+              {error ? <div className={styles.error}>{error}</div> : null}
+              <footer className={styles.footer}>
+                <button type="button" className={styles.secondary} onClick={() => setFotoClose(null)}>Batal</button>
+                <button type="button" className={styles.primary} disabled={!fotoClose.file || statusDiproses === fotoClose.id} onClick={() => void tutupDenganFoto()}>
+                  {statusDiproses === fotoClose.id ? "Menyimpan..." : "Simpan foto & Close"}
+                </button>
+              </footer>
+            </div>
           </section>
         </div>
       )}

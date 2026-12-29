@@ -45,6 +45,11 @@ export class SimpanMonitoringRkbDto {
   @IsNotEmpty()
   nomorRkb: string;
 
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  requestBy?: string;
+
   @IsEnum(StatusRkb)
   status: StatusRkb;
 

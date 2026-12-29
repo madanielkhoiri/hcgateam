@@ -16,6 +16,12 @@ export function Stats({ items }: { items: [string, number, string?][] }) {
     </div>
   );
 }
+export function jumlahKejadian(items: BarangRkb[], kondisiDicari: KeteranganRkb) {
+  return items.reduce(
+    (total, item) => total + (item.keterangan === kondisiDicari ? 1 : 0) + (item.riwayat ?? []).filter((entry) => entry.kondisi === kondisiDicari).length,
+    0,
+  );
+}
 export function Riwayat({ item }: { item: BarangRkb }) {
   if (!item.riwayat?.length) return null;
   return (
@@ -144,6 +150,7 @@ export function BarangFields({
                 <option value="WAITING_SUPPLY">Waiting Supply</option>
                 <option value="CLOSE">Close</option>
               </select>
+              {b.status === "CLOSE" && !b.fotoFile && !b.fotoUrl ? <small style={{ color: "#a34700", fontWeight: 700 }}>Foto barang wajib dipilih sebelum Close.</small> : null}
             </label>
           </>
         )}

@@ -41,6 +41,7 @@ export class MonitoringRkbService {
           tanggal: new Date(dto.tanggal),
           projectId: dto.projectId,
           nomorRkb: dto.nomorRkb.trim(),
+          requestBy: dto.requestBy?.trim() || null,
           kategori: project.kategori,
           status: this.ringkasStatus((dto.barang ?? []).map((item) => item.status ?? dto.status)),
           createdById,
@@ -65,7 +66,7 @@ export class MonitoringRkbService {
         return tx.monitoringRkb.update({
           where: { id },
           data: {
-            tanggal: new Date(dto.tanggal), projectId: dto.projectId, nomorRkb: dto.nomorRkb.trim(), kategori: project.kategori, status: dto.status,
+            tanggal: new Date(dto.tanggal), projectId: dto.projectId, nomorRkb: dto.nomorRkb.trim(), requestBy: dto.requestBy?.trim() || null, kategori: project.kategori, status: dto.status,
             ...(dto.barang !== undefined ? { barang: { create: dto.barang.map((item, urutan) => ({
               namaBarang: item.namaBarang.trim(), spesifikasi: item.spesifikasi?.trim() || null,
               qty: item.qty, satuan: item.satuan, keterangan: item.keterangan,
@@ -187,6 +188,9 @@ export class MonitoringRkbService {
     await this.detail(rkbId);
     const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!barang) throw new NotFoundException('Barang RKB tidak ditemukan');
+    if (status === StatusRkb.CLOSE && !barang.fotoUrl) {
+      throw new BadRequestException('Unggah foto barang terlebih dahulu sebelum mengubah status menjadi Close');
+    }
     await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { status } });
     await this.sinkronStatusRkb(rkbId);
     return this.detail(rkbId);
@@ -196,7 +200,24 @@ export class MonitoringRkbService {
     await this.detail(rkbId);
     const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!barang) throw new NotFoundException('Barang RKB tidak ditemukan');
-    await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { keterangan, alasanKondisi: this.alasanUntuk(keterangan, alasanKondisi) } });
+    const alasanBaru = this.alasanUntuk(keterangan, alasanKondisi);
+    const kondisiBerubah = barang.keterangan !== keterangan || (barang.alasanKondisi ?? null) !== alasanBaru;
+    const riwayatLama = Array.isArray(barang.riwayat) ? barang.riwayat : [];
+    const riwayat = kondisiBerubah && barang.keterangan
+      ? [...riwayatLama, {
+          tanggal: new Date().toISOString(),
+          kondisi: barang.keterangan,
+          catatan: barang.alasanKondisi ?? null,
+        }]
+      : riwayatLama;
+    await this.prisma.monitoringRkbBarang.update({
+      where: { id: barangId },
+      data: {
+        keterangan,
+        alasanKondisi: alasanBaru,
+        ...(kondisiBerubah ? { riwayat: riwayat as Prisma.InputJsonArray } : {}),
+      },
+    });
     return this.detail(rkbId);
   }
 

@@ -303,13 +303,16 @@ export function bacaTabelRkbLengkap(kata: KataOcr[]): { barang: BarangImpor[]; l
     const merk = gabung(b.merk).replace(/^[-–—\s]+$/, '');
     const qty = angkaQty(gabung(b.jumlah));
     const satuanAsli = gabung(b.satuan);
-    const satuan = tebakSatuan(satuanAsli.split(' ')[0] ?? '');
+    const [tokenSatuan = '', ...sisaKolomSatuan] = satuanAsli.split(/\s+/).filter(Boolean);
+    const satuan = tebakSatuan(tokenSatuan);
+    // OCR kadang menggabungkan kolom SATUAN dan KETERANGAN yang bersebelahan.
+    const keteranganSatuan = satuan ? sisaKolomSatuan.join(' ') : '';
     hasil.push({
       namaBarang: merk ? `${nama} (${merk})` : nama,
       qty: qty ?? 1,
       satuan: satuan?.satuan ?? 'UNIT',
       satuanAsli,
-      keteranganDokumen: gabung(b.keterangan).replace(/\s*-\s*$/, ''),
+      keteranganDokumen: [gabung(b.keterangan), keteranganSatuan].filter(Boolean).join(' ').replace(/\s*-\s*$/, ''),
       qtyTerbaca: qty !== null,
       satuanDikenali: satuan?.pasti ?? false,
     });

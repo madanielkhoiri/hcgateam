@@ -46,6 +46,7 @@ export default function DaftarRkbProject() {
     [editId, setEditId] = useState<number | null>(null),
     [tanggal, setTanggal] = useState(new Date().toISOString().slice(0, 10)),
     [nomor, setNomor] = useState(""),
+    [requestBy, setRequestBy] = useState(""),
     [status, setStatus] = useState<StatusRkb>("WAITING_APPROVAL"),
     [barang, setBarang] = useState<BarangForm[]>([barangKosong()]),
     [infoImpor, setInfoImpor] = useState(""),
@@ -67,6 +68,7 @@ export default function DaftarRkbProject() {
     setEditId(null);
     setTanggal(new Date().toISOString().slice(0, 10));
     setNomor("");
+    setRequestBy("");
     setStatus("WAITING_APPROVAL");
     setBarang([barangKosong()]);
     setModal(true);
@@ -111,6 +113,7 @@ export default function DaftarRkbProject() {
     setEditId(r.id);
     setTanggal(r.tanggal.slice(0, 10));
     setNomor(r.nomorRkb);
+    setRequestBy(r.requestBy ?? "");
     setStatus(r.status);
     setBarang([]);
     setModal(true);
@@ -131,18 +134,30 @@ export default function DaftarRkbProject() {
   }
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
-    const barangPayload: BarangRkb[] = barang.map(({ fotoFile: _fotoFile, cek: _cek, ...item }) => item);
+    const tutupTanpaFoto = barang.find((item) => item.status === "CLOSE" && !item.fotoFile && !item.fotoUrl);
+    if (!editId && tutupTanpaFoto) {
+      setError(`Foto wajib diunggah sebelum ${tutupTanpaFoto.namaBarang || "barang"} disimpan dengan status Close.`);
+      return;
+    }
+    const barangPayload: BarangRkb[] = barang.map(({ fotoFile: _fotoFile, cek: _cek, ...item }) => ({
+      ...item,
+      // Status Close diterapkan setelah foto berhasil tersimpan.
+      ...(item.status === "CLOSE" ? { status: "WAITING_SUPPLY" as const } : {}),
+    }));
     const d: MonitoringRkbInput = {
       projectId,
       tanggal,
       nomorRkb: nomor,
+      requestBy: requestBy.trim(),
       status,
       ...(!editId ? { barang: barangPayload } : {}),
     };
+    let rkbBaruId: number | null = null;
     try {
       if (editId) await monitoringRkbApi.ubah(editId, d);
       else {
         const hasil = await monitoringRkbApi.buat(d);
+        rkbBaruId = hasil.id;
         await Promise.all(
           barang.map((item, index) =>
             item.fotoFile && hasil.barang[index]?.id
@@ -150,11 +165,20 @@ export default function DaftarRkbProject() {
               : Promise.resolve(),
           ),
         );
+        for (const [index, item] of barang.entries()) {
+          if (item.status === "CLOSE" && hasil.barang[index]?.id) {
+            await monitoringRkbApi.ubahStatusBarang(hasil.id, hasil.barang[index].id!, "CLOSE");
+          }
+        }
       }
       setModal(false);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "RKB gagal disimpan");
+      if (rkbBaruId) {
+        setModal(false);
+        await load();
+      }
     }
   }
   async function hapus(r: MonitoringRkb) {
@@ -193,6 +217,7 @@ export default function DaftarRkbProject() {
               </div>
               <span className={styles.eyebrow}>{project.namaProject}</span>
               <h2>{r.nomorRkb}</h2>
+              {r.requestBy ? <p>Request By: {r.requestBy}</p> : null}
               <p>{formatTanggal(new Date(r.tanggal))}</p>
               <div className={styles.cardMetric}>
                 <strong>{r.barang.length}</strong>
@@ -226,6 +251,10 @@ export default function DaftarRkbProject() {
                 <label className={styles.field}>
                   <span>Nomor RKB</span>
                   <input required value={nomor} onChange={(e) => setNomor(e.target.value)} />
+                </label>
+                <label className={styles.field}>
+                  <span>Request By</span>
+                  <input required value={requestBy} onChange={(e) => setRequestBy(e.target.value)} placeholder="Nama pemohon" />
                 </label>
                 <label className={styles.field}>
                   <span>Tanggal</span>

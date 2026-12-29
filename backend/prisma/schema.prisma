@@ -3808,6 +3808,7 @@ model MonitoringRkb {
   projectId   Int                   @map("project_id")
   tanggal     DateTime              @db.Date
   nomorRkb    String                @unique @map("nomor_rkb")
+  requestBy   String?               @map("request_by")
   kategori    KategoriRkb
   status      StatusRkb             @default(WAITING_APPROVAL)
   createdById Int                   @map("created_by_id")

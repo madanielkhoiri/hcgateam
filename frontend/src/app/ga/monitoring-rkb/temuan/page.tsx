@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { monitoringRkbApi, type ProjectRkb } from "@/lib/monitoring-rkb-api";
+import { monitoringRkbApi, type BarangRkb, type MonitoringRkb, type ProjectRkb } from "@/lib/monitoring-rkb-api";
 import { Stats, Riwayat, kondisi } from "../shared";
 
 export default function TemuanRkbPage() {
@@ -19,22 +19,25 @@ export default function TemuanRkbPage() {
   }, []);
 
   const [kategori, setKategori] = useState("");
-  const [arsip, setArsip] = useState(false);
+  const [arsip, setArsip] = useState(true);
   const temuan = useMemo(
     () =>
       projects.flatMap((project) =>
         project.rkb.flatMap((rkb) =>
-          rkb.barang
-            .filter(
-              (barang) =>
-                (arsip &&
-                  barang.riwayat?.some(
-                    (e) => e.kondisi === "TIDAK_SESUAI" || e.kondisi === "BARANG_TIDAK_ADA",
-                  )) ||
-                barang.keterangan === "TIDAK_SESUAI" ||
-                barang.keterangan === "BARANG_TIDAK_ADA",
-            )
-            .map((barang) => ({ ...barang, project, rkb })),
+          rkb.barang.flatMap((barang) => {
+            const hasil: Array<BarangRkb & { project: ProjectRkb; rkb: MonitoringRkb; recordKey: string; tanggalTemuan: string | null; temuanAktif: boolean }> = [];
+            if (arsip) {
+              (barang.riwayat ?? []).forEach((entry, index) => {
+                if (entry.kondisi === "TIDAK_SESUAI" || entry.kondisi === "BARANG_TIDAK_ADA") {
+                  hasil.push({ ...barang, keterangan: entry.kondisi, alasanKondisi: entry.catatan, project, rkb, recordKey: `riwayat-${barang.id}-${index}`, tanggalTemuan: entry.tanggal, temuanAktif: false });
+                }
+              });
+            }
+            if (barang.keterangan === "TIDAK_SESUAI" || barang.keterangan === "BARANG_TIDAK_ADA") {
+              hasil.push({ ...barang, project, rkb, recordKey: `aktif-${barang.id}`, tanggalTemuan: null, temuanAktif: true });
+            }
+            return hasil;
+          }),
         ),
       ),
     [projects, arsip],
@@ -181,7 +184,7 @@ export default function TemuanRkbPage() {
         </label>
       </div>
       <section className="detail-card">
-        <div className="table-title">Daftar Temuan · {tampil.length} barang</div>
+        <div className="table-title">Daftar Kejadian Temuan · {tampil.length} kejadian</div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -193,12 +196,12 @@ export default function TemuanRkbPage() {
             </thead>
             <tbody>
               {tampil.map((b, i) => (
-                <tr key={b.id}>
+                <tr key={b.recordKey}>
                   <td>{i + 1}</td>
                   <td>
                     <strong>{b.namaBarang}</strong>
                     <small>{b.spesifikasi}</small>
-                    <Riwayat item={b} />
+                    {!b.temuanAktif ? <small>Catatan riwayat</small> : <Riwayat item={b} />}
                   </td>
                   <td>
                     {b.project.namaProject}
@@ -221,6 +224,7 @@ export default function TemuanRkbPage() {
                       {b.keterangan ? kondisi[b.keterangan] : "Belum diperiksa"}
                     </span>
                     <small>{b.alasanKondisi}</small>
+                    {b.tanggalTemuan ? <small>{new Date(b.tanggalTemuan).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" })} WITA</small> : <small>Temuan aktif</small>}
                   </td>
                   <td>{b.status?.replaceAll("_", " ")}</td>
                   <td>

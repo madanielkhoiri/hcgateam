@@ -8,7 +8,7 @@ export const SATUAN_INVENTORY = ['BATANG','BOTOL','BUAH','CM','DERIJEN','DUS','K
 export type PerubahanKondisi = { tanggal: string | null; kondisi: KeteranganRkb | null; catatan: string | null };
 export type BarangRkb = { spesifikasi?: string | null; riwayat?: PerubahanKondisi[]; id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; fotoUrl?: string | null; status?: StatusRkb };
 export type ProjectRkb = { id:number; namaProject:string; kategori:KategoriRkb; rkb:MonitoringRkb[]; createdAt:string; updatedAt:string };
-export type MonitoringRkb = { id: number; projectId:number; tanggal: string; nomorRkb: string; kategori: KategoriRkb; status: StatusRkb; barang: BarangRkb[]; project?:ProjectRkb; createdAt: string; updatedAt: string };
+export type MonitoringRkb = { id: number; projectId:number; tanggal: string; nomorRkb: string; requestBy?: string | null; kategori: KategoriRkb; status: StatusRkb; barang: BarangRkb[]; project?:ProjectRkb; createdAt: string; updatedAt: string };
 /** Hasil baca gambar/PDF RKB (belum disimpan). */
 export type HasilImporRkb = {
   nomorRkb: string | null;
@@ -16,7 +16,7 @@ export type HasilImporRkb = {
   catatan: string | null;
   barang: Array<{ namaBarang: string; qty: number; satuan: string; satuanAsli: string; keteranganDokumen: string; qtyTerbaca: boolean; satuanDikenali: boolean }>;
 };
-export type MonitoringRkbInput = { projectId:number; tanggal:string; nomorRkb:string; status:StatusRkb; barang?:BarangRkb[] };
+export type MonitoringRkbInput = { projectId:number; tanggal:string; nomorRkb:string; requestBy?:string; status:StatusRkb; barang?:BarangRkb[] };
 
 async function request<T>(path = '', init: RequestInit = {}): Promise<T> {
   const token = getAccessToken();
