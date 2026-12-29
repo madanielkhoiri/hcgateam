@@ -32,8 +32,8 @@ function tanggalWita(value: string | Date) {
   const p = Object.fromEntries(parts.map((item) => [item.type, item.value]));
   return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
 }
-export function umurBarangHari(item: BarangRkb, sekarang = new Date()) {
-  const mulai = item.createdAt ? tanggalWita(item.createdAt) : Date.now();
+export function umurBarangHari(item: BarangRkb, tanggalRkb?: string | Date, sekarang = new Date()) {
+  const mulai = tanggalWita(tanggalRkb ?? item.createdAt ?? sekarang);
   const akhir = tanggalWita(item.closedAt ?? sekarang);
   return Math.max(0, Math.floor((akhir - mulai) / 86_400_000));
 }

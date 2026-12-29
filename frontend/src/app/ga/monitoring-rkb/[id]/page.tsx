@@ -208,8 +208,8 @@ export default function DaftarRkbProject() {
         {project?.rkb.map((r) => (
           (() => {
             const terbuka = r.barang.filter((item) => item.status !== "CLOSE");
-            const durasiTerbuka = terbuka.length ? Math.max(...terbuka.map((item) => umurBarangHari(item))) : null;
-            const durasiTerlama = r.barang.length ? Math.max(...r.barang.map((item) => umurBarangHari(item))) : 0;
+            const durasiTerbuka = terbuka.length ? Math.max(...terbuka.map((item) => umurBarangHari(item, r.tanggal))) : null;
+            const durasiTerlama = r.barang.length ? Math.max(...r.barang.map((item) => umurBarangHari(item, r.tanggal))) : 0;
             const warnaUmur = durasiTerbuka !== null && durasiTerbuka >= 14
               ? styles.ageCardRed
               : durasiTerbuka !== null && durasiTerbuka >= 7

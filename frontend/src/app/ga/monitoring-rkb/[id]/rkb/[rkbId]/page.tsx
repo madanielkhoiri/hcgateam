@@ -316,7 +316,7 @@ export default function DetailRkb() {
                         </td>
                         <td>
                           {(() => {
-                            const hari = umurBarangHari(b);
+                            const hari = umurBarangHari(b, rkb.tanggal);
                             const warna = hari >= 14 ? styles.ageDanger : hari >= 7 ? styles.ageWarning : styles.ageNormal;
                             return <span className={`${styles.ageBadge} ${warna}`}>
                               {b.status === "CLOSE" ? `Close · ${hari} hari` : `${hari} hari berjalan`}

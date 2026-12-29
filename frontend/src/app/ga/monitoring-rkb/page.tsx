@@ -168,9 +168,9 @@ export default function DaftarProjectRkb() {
                       (total, rkb) => total + jumlahKejadian(rkb.barang, "BARANG_TIDAK_ADA"),
                       0,
                     );
-                    const aging = project.rkb.flatMap((rkb) => rkb.barang)
+                    const aging = project.rkb.flatMap((rkb) => rkb.barang
                       .filter((barang) => barang.status !== "CLOSE")
-                      .map((barang) => umurBarangHari(barang));
+                      .map((barang) => umurBarangHari(barang, rkb.tanggal)));
                     const lateCount = aging.filter((hari) => hari >= 7).length;
                     const criticalLateCount = aging.filter((hari) => hari >= 14).length;
                     return (
