@@ -214,7 +214,7 @@ export default function DetailRkb() {
               <input placeholder="Cari barang" value={filter} onChange={(e) => setFilter(e.target.value)} />
             </div>
             <div className="table-wrap">
-              <table>
+              <table className={styles.centeredTable}>
                 <thead>
                   <tr>
                     <th>No</th>
@@ -222,7 +222,8 @@ export default function DetailRkb() {
                     <th>QTY</th>
                     <th>Satuan</th>
                     <th>Kondisi</th>
-                    <th>Foto</th>
+                    <th>Foto Barang</th>
+                    <th>Foto Close</th>
                     <th>Status</th>
                     <th>Durasi</th>
                     <th>Aksi</th>
@@ -276,31 +277,27 @@ export default function DetailRkb() {
                           )}
                         </td>
                         <td>
-                          <div className={styles.photoPair}>
-                            <div className={styles.photoSlot}>
-                              <small>Foto awal</small>
-                              {b.fotoUrl ? (
-                                <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
-                                  <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto awal ${b.namaBarang}`} />
-                                </a>
-                              ) : <span className={styles.noPhoto}>Belum ada</span>}
-                            </div>
-                            <div className={styles.photoSlot}>
-                              <small>Foto Close · opsional</small>
-                              {b.fotoCloseUrl ? (
-                                <a href={urlUploads(b.fotoCloseUrl)} target="_blank" rel="noreferrer">
-                                  <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoCloseUrl)} alt={`Foto Close ${b.namaBarang}`} />
-                                </a>
-                              ) : <span className={styles.noPhoto}>Belum ada</span>}
-                              {b.status === "CLOSE" && <label className={styles.closePhotoButton}>
-                                {fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
-                                <input type="file" accept="image/*" disabled={fotoCloseDiproses === b.id} onChange={(event) => {
-                                  const file = event.target.files?.[0];
-                                  if (file && b.id) void unggahFotoClose(b.id, file);
-                                  event.currentTarget.value = "";
-                                }} />
-                              </label>}
-                            </div>
+                          {b.fotoUrl ? (
+                            <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
+                              <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto barang ${b.namaBarang}`} />
+                            </a>
+                          ) : <span className={styles.noPhoto}>Belum ada</span>}
+                        </td>
+                        <td>
+                          <div className={styles.photoSlot}>
+                            {b.fotoCloseUrl ? (
+                              <a href={urlUploads(b.fotoCloseUrl)} target="_blank" rel="noreferrer">
+                                <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoCloseUrl)} alt={`Foto Close ${b.namaBarang}`} />
+                              </a>
+                            ) : <span className={styles.noPhoto}>Belum ada</span>}
+                            {b.status === "CLOSE" && <label className={styles.closePhotoButton}>
+                              {fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
+                              <input type="file" accept="image/*" disabled={fotoCloseDiproses === b.id} onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file && b.id) void unggahFotoClose(b.id, file);
+                                event.currentTarget.value = "";
+                              }} />
+                            </label>}
                           </div>
                         </td>
                         <td>
