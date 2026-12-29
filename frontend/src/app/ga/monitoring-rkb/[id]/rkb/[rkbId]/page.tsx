@@ -46,6 +46,7 @@ export default function DetailRkb() {
     [errorForm, setErrorForm] = useState(""),
     [menyimpan, setMenyimpan] = useState(false),
     [statusDiproses, setStatusDiproses] = useState<number | null>(null),
+    [fotoCloseDiproses, setFotoCloseDiproses] = useState<number | null>(null),
     [keteranganDiproses, setKeteranganDiproses] = useState<number | null>(null),
     [alasanDialog, setAlasanDialog] = useState<{
       id: number;
@@ -131,6 +132,18 @@ export default function DetailRkb() {
       setError(e instanceof Error ? e.message : "Status barang gagal diubah");
     } finally {
       setStatusDiproses(null);
+    }
+  }
+  async function unggahFotoClose(barangId: number, foto: File) {
+    setFotoCloseDiproses(barangId);
+    setError("");
+    try {
+      await monitoringRkbApi.unggahFotoCloseBarang(rkbId, barangId, foto);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Foto Close gagal diunggah");
+    } finally {
+      setFotoCloseDiproses(null);
     }
   }
   async function setKeteranganBarang(
@@ -263,19 +276,32 @@ export default function DetailRkb() {
                           )}
                         </td>
                         <td>
-                          {b.fotoUrl ? (
-                            <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
-                              <img
-                                loading="lazy"
-                                decoding="async"
-                                className={styles.itemPhoto}
-                                src={urlUploads(b.fotoUrl)}
-                                alt={`Foto ${b.namaBarang}`}
-                              />
-                            </a>
-                          ) : (
-                            <span className={styles.noPhoto}>Belum ada</span>
-                          )}
+                          <div className={styles.photoPair}>
+                            <div className={styles.photoSlot}>
+                              <small>Foto awal</small>
+                              {b.fotoUrl ? (
+                                <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
+                                  <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto awal ${b.namaBarang}`} />
+                                </a>
+                              ) : <span className={styles.noPhoto}>Belum ada</span>}
+                            </div>
+                            <div className={styles.photoSlot}>
+                              <small>Foto Close · opsional</small>
+                              {b.fotoCloseUrl ? (
+                                <a href={urlUploads(b.fotoCloseUrl)} target="_blank" rel="noreferrer">
+                                  <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoCloseUrl)} alt={`Foto Close ${b.namaBarang}`} />
+                                </a>
+                              ) : <span className={styles.noPhoto}>Belum ada</span>}
+                              {b.status === "CLOSE" && <label className={styles.closePhotoButton}>
+                                {fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
+                                <input type="file" accept="image/*" disabled={fotoCloseDiproses === b.id} onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  if (file && b.id) void unggahFotoClose(b.id, file);
+                                  event.currentTarget.value = "";
+                                }} />
+                              </label>}
+                            </div>
+                          </div>
                         </td>
                         <td>
                           <select

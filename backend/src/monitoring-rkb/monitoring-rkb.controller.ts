@@ -30,6 +30,9 @@ export class MonitoringRkbController {
   @Post(':id/barang/:barangId/foto')
   @UseInterceptors(FileInterceptor('foto', { storage: memoryStorage() }))
   unggahFotoBarang(@Param('id', ParseIntPipe) id: number, @Param('barangId', ParseIntPipe) barangId: number, @UploadedFile() foto?: Express.Multer.File) { return this.service.unggahFotoBarang(id, barangId, foto); }
+  @Post(':id/barang/:barangId/foto-close')
+  @UseInterceptors(FileInterceptor('foto', { storage: memoryStorage() }))
+  unggahFotoCloseBarang(@Param('id', ParseIntPipe) id: number, @Param('barangId', ParseIntPipe) barangId: number, @UploadedFile() foto?: Express.Multer.File) { return this.service.unggahFotoCloseBarang(id, barangId, foto); }
   @Patch(':id/barang/:barangId/status') ubahStatusBarang(@Param('id', ParseIntPipe) id: number, @Param('barangId', ParseIntPipe) barangId: number, @Body() dto: UbahStatusRkbDto) { return this.service.ubahStatusBarang(id, barangId, dto.status); }
   @Patch(':id/barang/:barangId/keterangan') ubahKeteranganBarang(@Param('id', ParseIntPipe) id: number, @Param('barangId', ParseIntPipe) barangId: number, @Body() dto: UbahKeteranganRkbDto) { return this.service.ubahKeteranganBarang(id, barangId, dto.keterangan ?? null, dto.alasanKondisi); }
   @Delete(':id/barang/:barangId') hapusBarang(@Param('id', ParseIntPipe) id: number, @Param('barangId', ParseIntPipe) barangId: number) { return this.service.hapusBarang(id, barangId); }

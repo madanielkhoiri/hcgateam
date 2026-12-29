@@ -88,7 +88,7 @@ export class MonitoringRkbService {
   async hapus(id: number) {
     const data = await this.detail(id);
     await this.prisma.monitoringRkb.delete({ where: { id } });
-    (data.barang ?? []).forEach((item) => this.file.hapus(item.fotoUrl));
+    (data.barang ?? []).forEach((item) => { this.file.hapus(item.fotoUrl); this.file.hapus(item.fotoCloseUrl); });
     return { message: 'Data RKB berhasil dihapus' };
   }
 
@@ -128,7 +128,7 @@ export class MonitoringRkbService {
   async hapusProject(id: number) {
     const project = await this.detailProject(id);
     await this.prisma.monitoringRkbProject.delete({ where: { id } });
-    (project.rkb ?? []).flatMap((rkb) => rkb.barang ?? []).forEach((item) => this.file.hapus(item.fotoUrl));
+    (project.rkb ?? []).flatMap((rkb) => rkb.barang ?? []).forEach((item) => { this.file.hapus(item.fotoUrl); this.file.hapus(item.fotoCloseUrl); });
     return { message: 'Project RKB berhasil dihapus' };
   }
 
@@ -181,12 +181,29 @@ export class MonitoringRkbService {
     }
   }
 
+  async unggahFotoCloseBarang(rkbId: number, barangId: number, foto?: Express.Multer.File) {
+    await this.detail(rkbId);
+    const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
+    if (!barang) throw new NotFoundException('Barang RKB tidak ditemukan');
+    if (!foto) throw new BadRequestException('Foto Close belum dipilih');
+    const fotoCloseUrl = this.file.simpan(foto);
+    try {
+      const hasil = await this.prisma.monitoringRkbBarang.update({ where: { id: barangId }, data: { fotoCloseUrl } });
+      this.file.hapus(barang.fotoCloseUrl);
+      return hasil;
+    } catch (error) {
+      this.file.hapus(fotoCloseUrl);
+      throw error;
+    }
+  }
+
   async hapusBarang(rkbId: number, barangId: number) {
     await this.detail(rkbId);
     const barang = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     const hasil = await this.prisma.monitoringRkbBarang.deleteMany({ where: { id: barangId, rkbId } });
     if (hasil.count === 0) throw new NotFoundException('Barang RKB tidak ditemukan');
     this.file.hapus(barang?.fotoUrl);
+    this.file.hapus(barang?.fotoCloseUrl);
     await this.sinkronStatusRkb(rkbId);
     return { message: 'Barang RKB berhasil dihapus' };
   }

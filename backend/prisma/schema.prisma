@@ -3833,6 +3833,7 @@ model MonitoringRkbBarang {
   spesifikasi   String?
   riwayat       Json @default("[]")
   fotoUrl    String?        @map("foto_url")
+  fotoCloseUrl String?      @map("foto_close_url")
   status     StatusRkb      @default(WAITING_APPROVAL)
   urutan     Int            @default(0)
   createdAt  DateTime       @default(now()) @map("created_at")

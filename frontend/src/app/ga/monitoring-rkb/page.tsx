@@ -1,6 +1,6 @@
 "use client";
 
-import { Stats, jumlahKejadian } from "./shared";
+import { Stats, jumlahKejadian, umurBarangHari } from "./shared";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Edit3, Trash2, X } from "lucide-react";
@@ -168,10 +168,19 @@ export default function DaftarProjectRkb() {
                       (total, rkb) => total + jumlahKejadian(rkb.barang, "BARANG_TIDAK_ADA"),
                       0,
                     );
+                    const aging = project.rkb.flatMap((rkb) => rkb.barang)
+                      .filter((barang) => barang.status !== "CLOSE")
+                      .map((barang) => umurBarangHari(barang));
+                    const lateCount = aging.filter((hari) => hari >= 7).length;
+                    const criticalLateCount = aging.filter((hari) => hari >= 14).length;
                     return (
                       <div className={styles.projectMetrics} aria-label="Ringkasan status RKB proyek">
                         <span><strong>{closeCount}</strong> Close</span>
                         <span><strong>{openCount}</strong> Open</span>
+                        <span className={criticalLateCount ? styles.lateMetricDanger : lateCount ? styles.lateMetricWarning : styles.lateMetricOkay}>
+                          <strong>{lateCount}</strong> Barang telat
+                          {criticalLateCount > 0 && <small>{criticalLateCount} sudah 14+ hari</small>}
+                        </span>
                         <span><strong>{notSuitableCount}</strong> Tidak sesuai</span>
                         <span><strong>{missingCount}</strong> Barang tidak ada</span>
                       </div>
