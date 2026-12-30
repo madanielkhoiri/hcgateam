@@ -839,6 +839,52 @@
   margin-top: 17px;
 }
 
+.modalError {
+  flex: 0 0 auto;
+  margin: 10px 16px 0;
+  border: 1px solid #ffb6bd;
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: #fff1f2;
+  color: #c52536;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Keep long forms scrollable while the submit controls stay reachable. */
+.modalBackdrop {
+  overflow-y: auto;
+}
+
+.formModal {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.modalHeader,
+.modalFooter {
+  flex: 0 0 auto;
+}
+
+.formModal form {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.modalBody {
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+}
+
+.modalFooter {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  gap: 10px;
+}
+
 @media (max-width: 950px) {
   .formGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -850,13 +896,54 @@
 }
 
 @media (max-width: 650px) {
+  .modalBackdrop {
+    place-items: start center;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+
   .formModal {
-    width: 96vw !important;
-    max-height: 94vh !important;
+    width: 100% !important;
+    max-height: calc(100vh - 16px) !important;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom))) !important;
+    border-radius: 13px;
   }
 
   .formModal form {
-    max-height: calc(94vh - 73px) !important;
+    max-height: none !important;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .modalHeader {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .modalHeader > div {
+    min-width: 0;
+  }
+
+  .modalHeader p {
+    line-height: 1.4;
+  }
+
+  .modalBody {
+    min-height: 0;
+    padding: 12px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modalFooter {
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .modalFooter button {
+    min-height: 44px;
+    flex: 1 1 0;
+  }
+
+  .modalError {
+    margin: 8px 12px 0;
   }
 
   .formGrid {

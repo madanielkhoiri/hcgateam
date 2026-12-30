@@ -767,7 +767,9 @@ export default function P5mPage() {
       </section>
 
       {message && <div className={styles.success}>{message}</div>}
-      {error && <div className={styles.error}>{error}</div>}
+      {error && !openFormVisible && !formOpen && (
+        <div className={styles.error}>{error}</div>
+      )}
 
       <section className={styles.filterCard}>
         <label className={styles.searchBox}>
@@ -972,6 +974,7 @@ export default function P5mPage() {
               </button>
             </div>
             <form onSubmit={createAndOpenP5m}>
+              {error && <div className={styles.modalError} role="alert">{error}</div>}
               <div className={styles.modalBody}>
                 <div className={styles.formGrid}>
                   <label>
@@ -1044,6 +1047,7 @@ export default function P5mPage() {
             </div>
 
             <form onSubmit={submitForm}>
+              {error && <div className={styles.modalError} role="alert">{error}</div>}
               <div className={styles.modalBody}>
                 <div className={styles.formGrid}>
                   <label>
