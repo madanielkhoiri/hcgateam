@@ -167,6 +167,7 @@ model User {
   induksiUlangPic      InduksiUlang[]        @relation("PicSheInduksi")
   notifikasiMcu        LogNotifikasiMcu[]    @relation("PenerimaNotifikasiMcu")
   webPushSubscriptions WebPushSubscription[]
+  monitoringRkbReminderContacts MonitoringRkbReminderContact[] @relation("MonitoringRkbReminderOwner")
 
   tiketHelpdeskDibuat   TiketHelpdesk[] @relation("PembuatTiketHelpdesk")
   tiketHelpdeskDiproses TiketHelpdesk[] @relation("PicTiketHelpdesk")
@@ -3842,6 +3843,22 @@ model MonitoringRkbBarang {
 
   @@index([rkbId, urutan])
   @@map("ga_monitoring_rkb_barang")
+}
+
+model MonitoringRkbReminderContact {
+  id        Int      @id @default(autoincrement())
+  ownerId   Int      @map("owner_id")
+  accountId Int?     @map("account_id")
+  nama      String
+  nomorWa   String   @map("nomor_wa")
+  gender    GenderKaryawan?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  owner     User     @relation("MonitoringRkbReminderOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, nomorWa])
+  @@index([ownerId, nama])
+  @@map("ga_monitoring_rkb_reminder_contact")
 }
 
 // ==================================================

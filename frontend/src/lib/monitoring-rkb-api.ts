@@ -17,6 +17,9 @@ export type HasilImporRkb = {
   barang: Array<{ namaBarang: string; qty: number; satuan: string; satuanAsli: string; keteranganDokumen: string; qtyTerbaca: boolean; satuanDikenali: boolean }>;
 };
 export type MonitoringRkbInput = { projectId:number; tanggal:string; nomorRkb:string; requestBy?:string; status:StatusRkb; barang?:BarangRkb[] };
+export type GenderReminderRkb = 'LAKI_LAKI' | 'PEREMPUAN';
+export type AkunReminderRkb = { id:number; name:string; nrp:string|null; departemen:string|null; jabatan:string|null; phoneNumber:string|null; gender:GenderReminderRkb|null };
+export type KontakReminderRkb = { id:number; ownerId:number; accountId:number|null; nama:string; nomorWa:string; gender:GenderReminderRkb|null; createdAt:string; updatedAt:string };
 
 async function request<T>(path = '', init: RequestInit = {}): Promise<T> {
   const token = getAccessToken();
@@ -95,4 +98,10 @@ export const monitoringRkbApi = {
   buatProject: (data:{namaProject:string;kategori:KategoriRkb}) => request<ProjectRkb>('/projects',{method:'POST',body:JSON.stringify(data)}),
   ubahProject: (id:number,data:{namaProject:string;kategori:KategoriRkb}) => request<ProjectRkb>(`/projects/${id}`,{method:'PATCH',body:JSON.stringify(data)}),
   hapusProject: (id:number) => request<{message:string}>(`/projects/${id}`,{method:'DELETE'}),
+  daftarAkunReminder: () => request<AkunReminderRkb[]>('/reminder/accounts'),
+  daftarKontakReminder: () => request<KontakReminderRkb[]>('/reminder/contacts'),
+  favoritkanAkunReminder: (accountId:number) => request<KontakReminderRkb>(`/reminder/contacts/account/${accountId}`,{method:'POST'}),
+  tambahKontakReminder: (nama:string,nomorWa:string,gender:GenderReminderRkb) => request<KontakReminderRkb>('/reminder/contacts',{method:'POST',body:JSON.stringify({nama,nomorWa,gender})}),
+  hapusKontakReminder: (contactId:number) => request<{message:string}>(`/reminder/contacts/${contactId}`,{method:'DELETE'}),
+  kirimReminder: (rkbId:number,accountIds:number[],contactIds:number[]) => request<{total:number;terkirim:number;gagal:string[];barang:number}>(`/${rkbId}/reminder`,{method:'POST',body:JSON.stringify({accountIds,contactIds})}),
 };

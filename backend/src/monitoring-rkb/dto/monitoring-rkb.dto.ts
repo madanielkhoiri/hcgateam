@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsDateString, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
-import { ItemUnit, KategoriRkb, KeteranganRkb, StatusRkb } from '@prisma/client';
+import { ArrayUnique, IsArray, IsDateString, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateNested } from 'class-validator';
+import { GenderKaryawan, ItemUnit, KategoriRkb, KeteranganRkb, StatusRkb } from '@prisma/client';
 
 export class BarangRkbDto {
   @IsString()
@@ -89,4 +89,29 @@ export class UbahKeteranganRkbDto {
   @IsOptional()
   @IsString()
   alasanKondisi?: string;
+}
+
+export class TambahKontakReminderRkbDto {
+  @IsString()
+  @IsNotEmpty()
+  nama: string;
+
+  @IsString()
+  @Matches(/^\+?[\d\s().-]{9,22}$/)
+  nomorWa: string;
+
+  @IsEnum(GenderKaryawan)
+  gender: GenderKaryawan;
+}
+
+export class KirimReminderRkbDto {
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  accountIds: number[];
+
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  contactIds: number[];
 }

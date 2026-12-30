@@ -2,7 +2,7 @@
 import { useParams } from "next/navigation";
 import { Stats, BarangFields, Riwayat, jumlahKejadian, umurBarangHari } from "../../../shared";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { BellRing, Edit3, Plus, Search, Send, Star, Trash2, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   monitoringRkbApi,
@@ -10,6 +10,8 @@ import {
   type KeteranganRkb,
   type MonitoringRkb,
   type StatusRkb,
+  type AkunReminderRkb,
+  type KontakReminderRkb,
 } from "@/lib/monitoring-rkb-api";
 import styles from "../../../monitoring-rkb.module.css";
 import { urlUploads } from "@/lib/uploads-url";
@@ -53,6 +55,18 @@ export default function DetailRkb() {
       keterangan: KeteranganRkb;
       alasan: string;
     } | null>(null);
+  const [reminderOpen, setReminderOpen] = useState(false),
+    [reminderAccounts, setReminderAccounts] = useState<AkunReminderRkb[]>([]),
+    [reminderContacts, setReminderContacts] = useState<KontakReminderRkb[]>([]),
+    [selectedAccounts, setSelectedAccounts] = useState<number[]>([]),
+    [selectedContacts, setSelectedContacts] = useState<number[]>([]),
+    [searchAccounts, setSearchAccounts] = useState(""),
+    [manualName, setManualName] = useState(""),
+    [manualPhone, setManualPhone] = useState(""),
+    [manualGender, setManualGender] = useState<"" | "LAKI_LAKI" | "PEREMPUAN">(""),
+    [reminderLoading, setReminderLoading] = useState(false),
+    [reminderSending, setReminderSending] = useState(false),
+    [reminderMessage, setReminderMessage] = useState("");
   const load = useCallback(async () => {
     try {
       setRkb(await monitoringRkbApi.detail(rkbId));
@@ -176,6 +190,80 @@ export default function DetailRkb() {
       });
     } else void setKeteranganBarang(b.id, keterangan);
   }
+  async function bukaReminder() {
+    setReminderOpen(true);
+    setReminderLoading(true);
+    setReminderMessage("");
+    try {
+      const [accounts, contacts] = await Promise.all([
+        monitoringRkbApi.daftarAkunReminder(),
+        monitoringRkbApi.daftarKontakReminder(),
+      ]);
+      setReminderAccounts(accounts);
+      setReminderContacts(contacts);
+    } catch (e) {
+      setReminderMessage(e instanceof Error ? e.message : "Daftar penerima gagal dimuat");
+    } finally {
+      setReminderLoading(false);
+    }
+  }
+  function pilihAkun(accountId: number) {
+    setSelectedAccounts((current) => current.includes(accountId)
+      ? current.filter((id) => id !== accountId)
+      : [...current, accountId]);
+  }
+  function pilihKontak(contactId: number) {
+    setSelectedContacts((current) => current.includes(contactId)
+      ? current.filter((id) => id !== contactId)
+      : [...current, contactId]);
+  }
+  async function toggleFavorit(account: AkunReminderRkb) {
+    const favorite = reminderContacts.find((contact) => contact.accountId === account.id);
+    try {
+      if (favorite) {
+        await monitoringRkbApi.hapusKontakReminder(favorite.id);
+        setReminderContacts((current) => current.filter((contact) => contact.id !== favorite.id));
+        setSelectedContacts((current) => current.filter((id) => id !== favorite.id));
+      } else {
+        const saved = await monitoringRkbApi.favoritkanAkunReminder(account.id);
+        setReminderContacts((current) => [...current, saved]);
+      }
+    } catch (e) {
+      setReminderMessage(e instanceof Error ? e.message : "Favorit gagal diperbarui");
+    }
+  }
+  async function tambahKontakManual(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      if (!manualGender) {
+        setReminderMessage("Pilih gender penerima untuk menentukan sapaan WhatsApp.");
+        return;
+      }
+      const saved = await monitoringRkbApi.tambahKontakReminder(manualName, manualPhone, manualGender);
+      setReminderContacts((current) => [...current.filter((contact) => contact.id !== saved.id), saved]);
+      setSelectedContacts((current) => current.includes(saved.id) ? current : [...current, saved.id]);
+      setManualName("");
+      setManualPhone("");
+      setManualGender("");
+      setReminderMessage("Kontak tersimpan sebagai favorit dan dipilih untuk reminder ini.");
+    } catch (e) {
+      setReminderMessage(e instanceof Error ? e.message : "Kontak gagal ditambahkan");
+    }
+  }
+  async function kirimReminder() {
+    setReminderSending(true);
+    setReminderMessage("");
+    try {
+      const hasil = await monitoringRkbApi.kirimReminder(rkbId, selectedAccounts, selectedContacts);
+      setReminderMessage(hasil.gagal.length
+        ? `Terkirim ke ${hasil.terkirim} dari ${hasil.total} penerima. Gagal: ${hasil.gagal.join(", ")}.`
+        : `Reminder ${hasil.barang} barang Open berhasil dikirim ke ${hasil.terkirim} penerima.`);
+    } catch (e) {
+      setReminderMessage(e instanceof Error ? e.message : "Reminder gagal dikirim");
+    } finally {
+      setReminderSending(false);
+    }
+  }
   return (
     <main className={styles.page}>
       {error && <div className={styles.error}>{error}</div>}
@@ -211,7 +299,22 @@ export default function DetailRkb() {
                 <h2>Daftar Barang</h2>
                 <p>Pilih kondisi setiap barang langsung dari tabel.</p>
               </div>
-              <input placeholder="Cari barang" value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <div className={styles.reminderTools}>
+                <button
+                  type="button"
+                  className={styles.reminderButton}
+                  onClick={() => void bukaReminder()}
+                  disabled={!rkb.barang.some((barang) => barang.status !== "CLOSE")}
+                  title="Kirim reminder untuk semua barang yang belum Close"
+                >
+                  <BellRing size={15} /> Reminder WhatsApp
+                  <span>{rkb.barang.filter((barang) => barang.status !== "CLOSE").length}</span>
+                </button>
+                <label className={styles.reminderSearch}>
+                  <Search size={15} />
+                  <input placeholder="Cari barang" value={filter} onChange={(e) => setFilter(e.target.value)} />
+                </label>
+              </div>
             </div>
             <div className="table-wrap">
               <table className={styles.centeredTable}>
@@ -400,6 +503,77 @@ export default function DetailRkb() {
                 </button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+      {reminderOpen && (
+        <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) setReminderOpen(false); }}>
+          <section className={`${styles.modal} ${styles.reminderModal}`}>
+            <header className={styles.modalHeader}>
+              <div>
+                <h2><BellRing size={19} /> Reminder WhatsApp RKB</h2>
+                <p>{rkb?.nomorRkb} · semua barang yang belum Close akan dimasukkan ke pesan.</p>
+              </div>
+              <button type="button" className={styles.closeButton} onClick={() => setReminderOpen(false)} aria-label="Tutup"><X size={18} /></button>
+            </header>
+            <div className={styles.reminderBody}>
+              <section className={styles.reminderSection}>
+                <header><div><h3>Kontak favorit</h3><p>Pilih penerima tersimpan, atau hapus dari favorit.</p></div></header>
+                {reminderLoading ? <p className={styles.reminderEmpty}>Memuat penerima…</p> : reminderContacts.length ? (
+                  <div className={styles.reminderFavoriteList}>
+                    {reminderContacts.map((contact) => (
+                      <label className={styles.reminderContact} key={contact.id}>
+                        <input type="checkbox" checked={selectedContacts.includes(contact.id)} onChange={() => pilihKontak(contact.id)} />
+                        <span><strong>{contact.nama}</strong><small>{contact.nomorWa} · {contact.gender === "LAKI_LAKI" ? "Bapak" : contact.gender === "PEREMPUAN" ? "Ibu" : "Sapaan umum"} · {contact.accountId ? "Akun database" : "Kontak manual"}</small></span>
+                        <button type="button" title="Hapus favorit" onClick={(event) => {
+                          event.preventDefault();
+                          void monitoringRkbApi.hapusKontakReminder(contact.id).then(() => {
+                            setReminderContacts((current) => current.filter((item) => item.id !== contact.id));
+                            setSelectedContacts((current) => current.filter((id) => id !== contact.id));
+                          }).catch((e) => setReminderMessage(e instanceof Error ? e.message : "Favorit gagal dihapus"));
+                        }}><Trash2 size={14} /></button>
+                      </label>
+                    ))}
+                  </div>
+                ) : <p className={styles.reminderEmpty}>Belum ada kontak favorit.</p>}
+              </section>
+              <section className={styles.reminderSection}>
+                <header><div><h3>Pilih dari database</h3><p>Akun tanpa nomor WhatsApp tidak ditampilkan.</p></div></header>
+                <label className={styles.reminderDirectorySearch}><Search size={15} /><input value={searchAccounts} onChange={(event) => setSearchAccounts(event.target.value)} placeholder="Cari nama, NRP, departemen…" /></label>
+                <div className={styles.reminderDirectory}>
+                  {reminderAccounts.filter((account) => `${account.name} ${account.nrp ?? ""} ${account.departemen ?? ""} ${account.jabatan ?? ""}`.toLowerCase().includes(searchAccounts.toLowerCase())).map((account) => {
+                    const favorite = reminderContacts.some((contact) => contact.accountId === account.id);
+                    return <div className={styles.reminderContact} key={account.id}>
+                      <input aria-label={`Pilih ${account.name}`} type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => pilihAkun(account.id)} />
+                      <span><strong>{account.name}</strong><small>{[account.nrp, account.departemen, account.jabatan, account.phoneNumber].filter(Boolean).join(" · ")}</small></span>
+                      <button type="button" className={favorite ? styles.reminderStarActive : styles.reminderStar} title={favorite ? "Hapus dari favorit" : "Jadikan favorit"} onClick={() => void toggleFavorit(account)}><Star size={15} fill={favorite ? "currentColor" : "none"} /></button>
+                    </div>;
+                  })}
+                  {!reminderLoading && !reminderAccounts.some((account) => `${account.name} ${account.nrp ?? ""} ${account.departemen ?? ""} ${account.jabatan ?? ""}`.toLowerCase().includes(searchAccounts.toLowerCase())) && <p className={styles.reminderEmpty}>Akun tidak ditemukan.</p>}
+                </div>
+              </section>
+              <form className={styles.reminderManual} onSubmit={(event) => void tambahKontakManual(event)}>
+                <h3><UserPlus size={16} /> Tambah penerima manual</h3>
+                <div>
+                  <input required value={manualName} onChange={(event) => setManualName(event.target.value)} placeholder="Nama penerima" />
+                  <input required value={manualPhone} onChange={(event) => setManualPhone(event.target.value)} placeholder="Nomor WhatsApp, contoh 08…" inputMode="tel" />
+                  <select required value={manualGender} onChange={(event) => setManualGender(event.target.value as "" | "LAKI_LAKI" | "PEREMPUAN")} aria-label="Gender penerima">
+                    <option value="">Pilih gender untuk sapaan</option>
+                    <option value="LAKI_LAKI">Bapak</option>
+                    <option value="PEREMPUAN">Ibu</option>
+                  </select>
+                  <button type="submit" className={styles.reminderAdd}><Star size={14} /> Simpan favorit</button>
+                </div>
+              </form>
+              {reminderMessage && <p className={styles.reminderMessage} role="status">{reminderMessage}</p>}
+              <footer className={styles.reminderFooter}>
+                <span>{selectedAccounts.length + selectedContacts.length} penerima dipilih</span>
+                <button type="button" className={styles.secondary} onClick={() => setReminderOpen(false)}>Tutup</button>
+                <button type="button" className={styles.reminderButton} disabled={reminderSending || (!selectedAccounts.length && !selectedContacts.length)} onClick={() => void kirimReminder()}>
+                  <Send size={15} /> {reminderSending ? "Mengirim…" : "Kirim Reminder"}
+                </button>
+              </footer>
+            </div>
           </section>
         </div>
       )}
