@@ -18,6 +18,7 @@ import {
   formatRole,
   getAccessToken,
   getStoredUser,
+  hasAccess,
   type PortalUser,
 } from '@/lib/access-control';
 import { karyawanApi, type Karyawan, type Departemen } from '@/lib/karyawan-api';
@@ -303,6 +304,14 @@ export default function AccountManagementPage() {
       return true;
     });
   }, [users, roleFilter, statusFilter, month, year]);
+
+  function jumlahAksesEfektif(user: ManagedUser) {
+    return accessOptions.filter((option) => hasAccess(user, option.key)).length;
+  }
+
+  function aksesPenuh(user: ManagedUser) {
+    return ['ADMIN', 'SUPER_ADMIN', 'SECTION_HEAD', 'PJO'].includes(user.role);
+  }
 
   function resetFilters() {
     setRoleFilter('');
@@ -692,9 +701,9 @@ export default function AccountManagementPage() {
                     <td>
                       <span className={styles.accessBadge}>
                         <ShieldCheck size={13} />
-                        {user.role === 'ADMIN'
+                        {aksesPenuh(user)
                           ? 'Akses penuh'
-                          : `${user.accessKeys?.length ?? 0} akses aktif`}
+                          : `${jumlahAksesEfektif(user)} akses aktif`}
                       </span>
                     </td>
                     <td>
@@ -1120,7 +1129,7 @@ export default function AccountManagementPage() {
               <div><span>Departemen</span><strong>{detailUser.departemen || '-'}</strong></div>
               <div><span>Jabatan</span><strong>{detailUser.jabatan || '-'}</strong></div>
               <div><span>Status</span><strong>{detailUser.isActive ? 'Aktif' : 'Nonaktif'}</strong></div>
-              <div><span>Jumlah Akses</span><strong>{detailUser.role === 'ADMIN' ? 'Akses penuh' : `${detailUser.accessKeys.length} akses aktif`}</strong></div>
+              <div><span>Jumlah Akses</span><strong>{aksesPenuh(detailUser) ? 'Akses penuh' : `${jumlahAksesEfektif(detailUser)} akses aktif`}</strong></div>
               <div><span>Dibuat</span><strong>{formatTanggal(new Date(detailUser.createdAt), { waktu: true })}</strong></div>
             </div>
           </section>
