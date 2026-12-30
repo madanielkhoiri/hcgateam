@@ -239,15 +239,15 @@ export default function KaryawanMcuPage() {
   }
 
   async function importExcel(file: File) {
-    if (!confirm('Impor menggunakan data yang sama dengan Database Karyawan: NRP baru ditambahkan, NRP yang sudah ada diperbarui, dan Expired Permit memperbarui tanggal expired MCU. Jika karyawan sudah MCU, riwayat dan tanggal MCU terakhir tetap tersimpan. Tanggal expired kosong tidak menghapus data lama. Lanjutkan?')) return;
+    if (!confirm('Impor format lengkap menambahkan/memperbarui master karyawan. Jika hanya berisi NRP, NAMA, dan EXPIRED PERMIT, impor hanya memperbarui tanggal expired untuk NRP yang sudah ada; NRP yang tidak ditemukan akan dilewati dan baris lain tetap diproses. Tanggal expired kosong tidak menghapus data lama. Lanjutkan?')) return;
     setProses(true);
     setGalat(null);
     setSukses(null);
     try {
       const hasil = await karyawanApi.importExcel(file);
-      setSukses(
-        `Impor selesai: ${hasil.inserted} karyawan baru, ${hasil.updated} data diperbarui, ${hasil.expiredUpdated ?? 0} tanggal expired MCU diperbarui, ${hasil.unchanged} tidak berubah${hasil.skipped ? `, ${hasil.skipped} baris NRP duplikat dilewati` : ''}.`,
-      );
+      setSukses(hasil.mode === 'EXPIRED_PERMIT_ONLY'
+        ? `Impor Expired Permit selesai: ${hasil.expiredUpdated ?? 0} tanggal diperbarui, ${hasil.unchanged} tidak berubah${hasil.notFound ? `, ${hasil.notFound} NRP tidak ditemukan dan dilewati` : ''}${hasil.skipped ? `, ${hasil.skipped} baris NRP duplikat dilewati` : ''}.`
+        : `Impor selesai: ${hasil.inserted} karyawan baru, ${hasil.updated} data diperbarui, ${hasil.expiredUpdated ?? 0} tanggal expired MCU diperbarui, ${hasil.unchanged} tidak berubah${hasil.notFound ? `, ${hasil.notFound} NRP tidak ditemukan dan dilewati` : ''}${hasil.skipped ? `, ${hasil.skipped} baris NRP duplikat dilewati` : ''}.`);
       await muat();
     } catch (error) {
       setGalat((error as Error).message);

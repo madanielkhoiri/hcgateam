@@ -103,10 +103,19 @@ export class McuKaryawanService {
     if (!sheet) throw new BadRequestException('Sheet Excel tidak ditemukan');
     const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null });
     const normalisasiHeader = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '');
-    const header = rows.findIndex((r) => r.some((v) => ['NRP', 'NIK'].includes(normalisasiHeader(v))) && r.some((v) => ['NAMA', 'NAMAKARYAWAN'].includes(normalisasiHeader(v))));
+    const header = rows.findIndex((r) => r.some((v) => ['NRP', 'NIK'].includes(normalisasiHeader(v))) && r.some((v) => ['NAMA', 'NAMAKARYAWAN', 'FULLNAME'].includes(normalisasiHeader(v))));
     if (header < 0) throw new BadRequestException('Header NRP tidak ditemukan');
     const clean = (v: unknown) => String(v ?? '').trim();
     const headers = new Map(rows[header].map((v, i) => [normalisasiHeader(v), i]));
+    const punyaKolomDepartemen = ['DEPT', 'DEPARTEMEN', 'DEPT.']
+      .some((name) => headers.has(normalisasiHeader(name)));
+    const punyaKolomExpiredPermit = [
+      'EXPRD MINE PERMIT', 'EXPIED PERMIT', 'EXPIRED PERMIT',
+      'TANGGAL MCU EXPIRED', 'EXPIRED MCU',
+    ].some((name) => headers.has(normalisasiHeader(name)));
+    if (!punyaKolomDepartemen && !punyaKolomExpiredPermit) {
+      throw new BadRequestException('Format ringkas harus memiliki kolom NRP, NAMA, dan EXPIRED PERMIT');
+    }
     const at = (r: unknown[], ...names: string[]) => {
       const index = names.map(normalisasiHeader).map((name) => headers.get(name)).find((value) => value !== undefined);
       return index === undefined ? undefined : r[index];
@@ -159,16 +168,20 @@ export class McuKaryawanService {
       const s = norm(v);
       return s === 'L' || s === 'MALE' || s.includes('LAKI') ? GenderKaryawan.LAKI_LAKI : s === 'P' || s === 'FEMALE' || s.includes('PEREMPUAN') ? GenderKaryawan.PEREMPUAN : null;
     };
-    const data = rows.slice(header + 1).filter((r) => clean(at(r, 'NRP', 'NIK')) && clean(at(r, 'NAMA KARYAWAN', 'NAMA')));
+    const data = rows.slice(header + 1).filter((r) => clean(at(r, 'NRP', 'NIK')) && clean(at(r, 'NAMA KARYAWAN', 'NAMA', 'FULL NAME')));
     if (!data.length) throw new BadRequestException('Sheet tidak memiliki baris karyawan dengan NRP dan nama');
-    const unknown = [...new Set(data.map((r) => clean(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'))).filter((v) => v && !dept(v)))];
+    const unknown = punyaKolomDepartemen
+      ? [...new Set(data.map((r) => clean(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'))).filter((v) => v && !dept(v)))]
+      : [];
     if (unknown.length) throw new BadRequestException(`Departemen belum dimapping: ${unknown.join(', ')}`);
     const result = await this.prisma.$transaction(async (tx) => {
       const names = ['ICT MD', 'HCGA', 'MANAGEMENT', 'PRODUKSI', 'SHE', 'ENGINEERING', 'PLANT', 'SCM - FAW', 'FLEET OPERATIONS'];
       const map = new Map<string, number>();
-      for (const name of names) {
-        const row = await tx.departemen.upsert({ where: { namaDepartemen: name }, update: { aktif: true }, create: { namaDepartemen: name, aktif: true } });
-        map.set(name, row.id);
+      if (punyaKolomDepartemen) {
+        for (const name of names) {
+          const row = await tx.departemen.upsert({ where: { namaDepartemen: name }, update: { aktif: true }, create: { namaDepartemen: name, aktif: true } });
+          map.set(name, row.id);
+        }
       }
       // NRP yang sudah ada tidak dibuat ulang (tidak double), tetapi datanya diperbarui
       // mengikuti Excel terbaru. Sel kosong di Excel tidak menghapus data lama.
@@ -184,6 +197,7 @@ export class McuKaryawanService {
       let updated = 0;
       let unchanged = 0;
       let skipped = 0;
+      let notFound = 0;
       let expiredUpdated = 0;
       for (const r of data) {
         const nik = clean(at(r, 'NRP', 'NIK'));
@@ -193,12 +207,12 @@ export class McuKaryawanService {
           continue;
         }
         nikDiproses.add(nik);
-        const nama = clean(at(r, 'NAMA KARYAWAN', 'NAMA'));
-        const jabatan = clean(at(r, 'JABATAN')) || null;
+        const nama = clean(at(r, 'NAMA KARYAWAN', 'NAMA', 'FULL NAME'));
+        const jabatan = clean(at(r, 'JABATAN', 'POSITION')) || null;
         const email = clean(at(r, 'EMAIL')) || null;
         const noTelepon = clean(at(r, 'NO HP', 'NO TELEPON', 'TELEPON')) || null;
         const statusKerja = status(at(r, 'STATUS'));
-        const nilaiExpired = at(r, 'EXPRD MINE PERMIT', 'EXPIRED PERMIT', 'TANGGAL MCU EXPIRED', 'EXPIRED MCU');
+        const nilaiExpired = at(r, 'EXPRD MINE PERMIT', 'EXPIED PERMIT', 'EXPIRED PERMIT', 'TANGGAL MCU EXPIRED', 'EXPIRED MCU');
         const expired = tanggalExcel(nilaiExpired);
         if (clean(nilaiExpired) && norm(nilaiExpired) !== 'NULL' && !expired) {
           throw new BadRequestException(`Tanggal Exprd Mine Permit tidak valid untuk NRP ${nik}: ${clean(nilaiExpired)}`);
@@ -206,7 +220,7 @@ export class McuKaryawanService {
         const lama = terdaftar.get(nik);
         if (lama) {
           const ubah: Prisma.KaryawanUncheckedUpdateInput = {};
-          if (nama && nama !== lama.nama) ubah.nama = nama;
+          if (punyaKolomDepartemen && nama && nama !== lama.nama) ubah.nama = nama;
           if (jabatan && jabatan !== (lama.jabatan ?? '').trim()) ubah.jabatan = jabatan;
           if (email && email !== (lama.email ?? '').trim()) ubah.email = email;
           if (noTelepon && noTelepon !== (lama.noTelepon ?? '').trim()) {
@@ -217,7 +231,7 @@ export class McuKaryawanService {
           }
           const g = gender(at(r, 'GENDER'));
           if (g && g !== lama.gender) ubah.gender = g;
-          const d = dept(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.'));
+          const d = punyaKolomDepartemen ? dept(at(r, 'DEPT', 'DEPARTEMEN', 'DEPT.')) : null;
           const idDept = d ? map.get(d) : undefined;
           if (idDept && idDept !== lama.departemenId) ubah.departemenId = idDept;
           if (clean(at(r, 'STATUS')) && statusKerja !== lama.statusKerja) ubah.statusKerja = statusKerja;
@@ -250,6 +264,10 @@ export class McuKaryawanService {
           updated++;
           continue;
         }
+        if (!punyaKolomDepartemen) {
+          notFound++;
+          continue;
+        }
         const aksesDasar = sanitizeAccessKeys(['HC_MCU', 'HC_DEKLARASI']);
         const akunLama = await tx.user.findFirst({ where: { OR: [{ nrp: nik }, { username: nik }] }, select: { id: true, accessKeys: true } });
         const nomorDipakai = noTelepon ? await tx.user.findFirst({ where: { phoneNumber: noTelepon, ...(akunLama ? { NOT: { id: akunLama.id } } : {}) }, select: { id: true } }) : null;
@@ -263,7 +281,7 @@ export class McuKaryawanService {
         await tx.karyawan.create({ data: payload });
         inserted++;
       }
-      return { inserted, updated, unchanged, skipped, expiredUpdated, totalRows: data.length, departments: names };
+      return { inserted, updated, unchanged, skipped, notFound, expiredUpdated, totalRows: data.length, departments: punyaKolomDepartemen ? names : [], mode: punyaKolomDepartemen ? 'MASTER' : 'EXPIRED_PERMIT_ONLY' };
     }, { maxWait: 30000, timeout: 600000 });
     return result;
   }
