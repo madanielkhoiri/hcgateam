@@ -113,6 +113,13 @@ export const ACCESS_CATALOG: AccessCatalogItem[] = [
     level: 'department',
   },
   {
+    key: 'GA_MESS',
+    title: 'Operasional Houseman',
+    description: 'Akses operasional Houseman dan monitoring kamar.',
+    parentKey: 'GA',
+    level: 'card',
+  },
+  {
     key: 'GA_INVENTORY',
     title: 'Inventory',
     description: 'Master barang, barang masuk, barang keluar, dan stok.',
