@@ -79,6 +79,7 @@ export default function AccountManagementPage() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [accessOptions, setAccessOptions] = useState<AccessOption[]>([]);
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
@@ -281,8 +282,15 @@ export default function AccountManagementPage() {
     return Array.from({ length: 7 }, (_, index) => current - 5 + index);
   }, []);
 
+  const availableRoles = useMemo(() => {
+    return [...new Set(users.map((user) => user.role))].sort((a, b) =>
+      formatRole(a).localeCompare(formatRole(b), 'id'),
+    );
+  }, [users]);
+
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
+      if (roleFilter && user.role !== roleFilter) return false;
       if (statusFilter === 'AKTIF' && !user.isActive) return false;
       if (statusFilter === 'NONAKTIF' && user.isActive) return false;
 
@@ -294,9 +302,10 @@ export default function AccountManagementPage() {
 
       return true;
     });
-  }, [users, statusFilter, month, year]);
+  }, [users, roleFilter, statusFilter, month, year]);
 
   function resetFilters() {
+    setRoleFilter('');
     setStatusFilter('');
     setMonth('');
     setYear('');
@@ -575,6 +584,20 @@ export default function AccountManagementPage() {
           </form>
 
           <div className={styles.filters}>
+            <select
+              className={styles.filterSelect}
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              aria-label="Filter role akun"
+            >
+              <option value="">Semua Role</option>
+              {availableRoles.map((role) => (
+                <option key={role} value={role}>
+                  {formatRole(role)}
+                </option>
+              ))}
+            </select>
+
             <select
               className={styles.filterSelect}
               value={statusFilter}
