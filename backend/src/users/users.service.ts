@@ -5,6 +5,7 @@
 
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -540,17 +541,26 @@ export class UsersService {
 
       return { message: 'Akun berhasil dihapus' };
     } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
-        throw new BadRequestException(
-          'Akun sudah memiliki data transaksi dan tidak dapat dihapus. Nonaktifkan akun sebagai gantinya.',
+      if (this.isRelasiMenghalangiPenghapusan(error)) {
+        throw new ConflictException(
+          'Akun masih terhubung dengan riwayat atau data transaksi sehingga tidak dapat dihapus. Nonaktifkan akun sebagai gantinya.',
         );
       }
 
       this.handlePrismaError(error);
     }
+  }
+
+  private isRelasiMenghalangiPenghapusan(error: unknown): boolean {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === 'P2003' || error.code === 'P2014')
+    ) {
+      return true;
+    }
+
+    const pesan = error instanceof Error ? error.message : String(error ?? '');
+    return /foreign key|referential integrity|violates.*constraint|required relation/i.test(pesan);
   }
 
   async updateProfile(
