@@ -207,7 +207,7 @@ export default function KaryawanMcuPage() {
   }
 
   async function importExcel(file: File) {
-    if (!confirm('Impor file Manpower akan menambahkan NRP baru, memperbarui data karyawan yang sudah ada, dan mengisi Expired Permit sebagai tanggal expired MCU. Tanggal expired kosong tidak menghapus data yang sudah tersimpan. Lanjutkan?')) return;
+    if (!confirm('Impor menggunakan data yang sama dengan Database Karyawan: NRP baru ditambahkan, NRP yang sudah ada diperbarui, dan Expired Permit memperbarui tanggal expired MCU. Jika karyawan sudah MCU, riwayat dan tanggal MCU terakhir tetap tersimpan. Tanggal expired kosong tidak menghapus data lama. Lanjutkan?')) return;
     setProses(true);
     setGalat(null);
     setSukses(null);
