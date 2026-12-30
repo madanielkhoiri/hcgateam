@@ -88,7 +88,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
   { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
-  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
+  { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC', 'ADMIN_DEPT'], group: 'Master Data' },
   { label: 'Petugas Induksi', href: '/hc/mcu/petugas-induksi', initial: 'PI', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
   { label: 'Klinik', href: '/hc/mcu/klinik', initial: 'KL', icon: <Hospital size={18} />, peran: ['HC'], group: 'Master Data' },
 ];

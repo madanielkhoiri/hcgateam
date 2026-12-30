@@ -83,6 +83,8 @@ const formKosong: FormMcuKaryawan = {
 export default function KaryawanMcuPage() {
   const { punyaPeran } = useMcu();
   const bolehKelola = punyaPeran('HC');
+  const bolehUbahExpired = punyaPeran('HC', 'ADMIN_DEPT');
+  const adminDeptTerbatas = punyaPeran('ADMIN_DEPT') && !punyaPeran('HC');
 
   const [karyawan, setKaryawan] = useState<Karyawan[]>([]);
   const [departemen, setDepartemen] = useState<Departemen[]>([]);
@@ -98,6 +100,8 @@ export default function KaryawanMcuPage() {
 
   const [karyawanDiedit, setKaryawanDiedit] = useState<Karyawan | null>(null);
   const [form, setForm] = useState<FormMcuKaryawan>(formKosong);
+  const [expiredDiedit, setExpiredDiedit] = useState<Karyawan | null>(null);
+  const [tanggalExpiredEdit, setTanggalExpiredEdit] = useState('');
 
   const [tambahTerbuka, setTambahTerbuka] = useState(false);
   const [formTambah, setFormTambah] =
@@ -164,6 +168,34 @@ export default function KaryawanMcuPage() {
       statusKerja: item.statusKerja,
       statusKesehatanDirumahkan: item.statusKesehatanDirumahkan ?? '',
     });
+  }
+
+  function bukaEditExpired(item: Karyawan) {
+    setExpiredDiedit(item);
+    setTanggalExpiredEdit(nilaiInputTanggal(item.tanggalMcuExpired));
+  }
+
+  async function simpanExpired() {
+    if (!expiredDiedit || !tanggalExpiredEdit) {
+      setGalat('Pilih tanggal Expired Permit terlebih dahulu');
+      return;
+    }
+
+    setProses(true);
+    setGalat(null);
+    setSukses(null);
+    try {
+      await mcuApi.ubah(`/karyawan/${expiredDiedit.id}/expired-permit`, {
+        tanggalMcuExpired: tanggalExpiredEdit,
+      });
+      setSukses(`Expired Permit ${expiredDiedit.nama} berhasil diperbarui`);
+      setExpiredDiedit(null);
+      await muat();
+    } catch (error) {
+      setGalat((error as Error).message);
+    } finally {
+      setProses(false);
+    }
   }
 
   function bukaTambah() {
@@ -360,13 +392,15 @@ export default function KaryawanMcuPage() {
             Kembali
           </Link>
 
-          <Link
-            href="/hc/karyawan"
-            className={`${styles.tombol} ${styles.tombolNetral}`}
-          >
-            <Database size={15} />
-            Buka Database Karyawan
-          </Link>
+          {!adminDeptTerbatas ? (
+            <Link
+              href="/hc/karyawan"
+              className={`${styles.tombol} ${styles.tombolNetral}`}
+            >
+              <Database size={15} />
+              Buka Database Karyawan
+            </Link>
+          ) : null}
 
           {bolehKelola ? (
             <Link
@@ -415,19 +449,21 @@ export default function KaryawanMcuPage() {
             onChange={(event) => setCari(event.target.value)}
           />
 
-          <select
-            className={styles.select}
-            style={{ maxWidth: 200 }}
-            value={filterDept}
-            onChange={(event) => setFilterDept(event.target.value)}
-          >
-            <option value="">Semua Departemen</option>
-            {departemen.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.namaDepartemen}
-              </option>
-            ))}
-          </select>
+          {!adminDeptTerbatas ? (
+            <select
+              className={styles.select}
+              style={{ maxWidth: 200 }}
+              value={filterDept}
+              onChange={(event) => setFilterDept(event.target.value)}
+            >
+              <option value="">Semua Departemen</option>
+              {departemen.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.namaDepartemen}
+                </option>
+              ))}
+            </select>
+          ) : null}
 
           <select
             className={styles.select}
@@ -539,14 +575,14 @@ export default function KaryawanMcuPage() {
                           History
                         </Link>
 
-                        {bolehKelola ? (
+                        {bolehUbahExpired ? (
                           <button
                             type="button"
                             className={`${styles.tombol} ${styles.tombolLembut} ${styles.tombolKecil}`}
-                            onClick={() => bukaEdit(item)}
+                            onClick={() => bolehKelola ? bukaEdit(item) : bukaEditExpired(item)}
                           >
                             <Pencil size={12} />
-                            Data MCU
+                            {bolehKelola ? 'Data MCU' : 'Expired Permit'}
                           </button>
                         ) : null}
 
@@ -670,6 +706,43 @@ export default function KaryawanMcuPage() {
               </Field>
             ) : null}
           </div>
+        </Dialog>
+      ) : null}
+
+      {expiredDiedit ? (
+        <Dialog
+          judul={`Ubah Expired Permit - ${expiredDiedit.nama}`}
+          keterangan="Tanggal ini berasal dari kolom Expired Mine Permit saat impor. Tanggal reminder MCU H-3 bulan akan dihitung ulang otomatis."
+          onTutup={() => setExpiredDiedit(null)}
+          aksi={
+            <>
+              <button
+                type="button"
+                className={`${styles.tombol} ${styles.tombolNetral}`}
+                onClick={() => setExpiredDiedit(null)}
+                disabled={proses}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className={styles.tombol}
+                onClick={() => void simpanExpired()}
+                disabled={proses || !tanggalExpiredEdit}
+              >
+                {proses ? 'Menyimpan...' : 'Simpan Tanggal'}
+              </button>
+            </>
+          }
+        >
+          <Field label="Tanggal Expired Permit">
+            <input
+              className={styles.input}
+              type="date"
+              value={tanggalExpiredEdit}
+              onChange={(event) => setTanggalExpiredEdit(event.target.value)}
+            />
+          </Field>
         </Dialog>
       ) : null}
 

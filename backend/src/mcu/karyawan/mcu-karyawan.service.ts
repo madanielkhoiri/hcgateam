@@ -795,6 +795,26 @@ export class McuKaryawanService {
     return hasil;
   }
 
+  async ubahExpiredPermit(id: number, tanggalExpired: string) {
+    const karyawan = await this.prisma.karyawan.findUnique({ where: { id } });
+    if (!karyawan) {
+      throw new NotFoundException('Karyawan tidak ditemukan');
+    }
+
+    const tanggalMcuExpired = tanggalSaja(tanggalExpired);
+    return this.prisma.karyawan.update({
+      where: { id },
+      data: {
+        tanggalMcuExpired,
+        tanggalMcuBerikutnya: kurangBulan(
+          tanggalMcuExpired,
+          BULAN_REMINDER_SEBELUM_EXPIRED,
+        ),
+      },
+      include: KARYAWAN_INCLUDE,
+    });
+  }
+
   async hapusKaryawan(id: number) {
     const karyawan = await this.prisma.karyawan.findUnique({
       where: { id },

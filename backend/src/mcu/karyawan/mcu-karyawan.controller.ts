@@ -29,6 +29,7 @@ import {
   BuatDepartemenDto,
   BuatKaryawanDto,
   UbahDepartemenDto,
+  UbahExpiredPermitDto,
   UbahKaryawanDto,
   UbahNoTeleponDto,
   UbahStatusKerjaDto,
@@ -238,6 +239,22 @@ export class McuKaryawanController {
       throw new NotFoundException('Karyawan tidak ditemukan');
     }
     return this.service.ubahKaryawan(id, { noTelepon: dto.noTelepon });
+  }
+
+  /** Admin Utama, Admin HC, dan Admin Dept memperbarui Expired Permit saja. */
+  @Patch('karyawan/:id/expired-permit')
+  async ubahExpiredPermit(
+    @Aktor() aktor: AktorMcu,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UbahExpiredPermitDto,
+  ) {
+    this.akses.wajibPeran(aktor, UserRole.HC, UserRole.ADMIN_DEPT);
+    const karyawan = await this.service.detailKaryawan(id);
+    const lingkup = await this.akses.departemenLingkup(aktor);
+    if (this.akses.diLuarLingkup(lingkup, karyawan.departemenId)) {
+      throw new NotFoundException('Karyawan tidak ditemukan');
+    }
+    return this.service.ubahExpiredPermit(id, dto.tanggalMcuExpired);
   }
 
   @Patch('karyawan/:id/status-kerja')

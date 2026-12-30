@@ -99,6 +99,12 @@ export class UbahNoTeleponDto {
   noTelepon: string;
 }
 
+/** Pembaruan tanggal Expired Permit hasil impor tanpa mengubah data MCU lain. */
+export class UbahExpiredPermitDto {
+  @IsDateString()
+  tanggalMcuExpired: string;
+}
+
 export class UbahStatusKerjaDto {
   @IsEnum(StatusKerja)
   statusKerja: StatusKerja;
