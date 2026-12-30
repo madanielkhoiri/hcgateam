@@ -313,6 +313,13 @@ export default function AccountManagementPage() {
     return ['ADMIN', 'SUPER_ADMIN', 'SECTION_HEAD', 'PJO'].includes(user.role);
   }
 
+  function aksesOtomatisRole(user: ManagedUser) {
+    const selectedKeys = new Set(user.accessKeys ?? []);
+    return accessOptions.filter(
+      (option) => hasAccess(user, option.key) && !selectedKeys.has(option.key),
+    );
+  }
+
   function resetFilters() {
     setRoleFilter('');
     setStatusFilter('');
@@ -1156,8 +1163,23 @@ export default function AccountManagementPage() {
             <div className={styles.accessContent}>
               <p className={styles.accessIntro}>
                 Matikan judul utama untuk menyembunyikan seluruh card di bawahnya.
-                Card yang aktif otomatis mengaktifkan judul departemennya.
+                Card yang aktif otomatis mengaktifkan judul departemennya. Akses bawaan role tampil terpisah di bawah dan tidak dikendalikan sakelar.
               </p>
+
+              {aksesOtomatisRole(accessUser).length > 0 && (
+                <div className={styles.roleAccessSummary}>
+                  <strong>Akses otomatis dari role</strong>
+                  <div>
+                    {aksesPenuh(accessUser) ? (
+                      <span>Semua akses tersedia dari role {formatRole(accessUser.role)}.</span>
+                    ) : (
+                      aksesOtomatisRole(accessUser).map((option) => (
+                        <span key={option.key}>{option.title}</span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
 
               {departments.map((department) => (
                 <section className={styles.accessGroup} key={department.key}>
