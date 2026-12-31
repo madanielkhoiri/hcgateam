@@ -288,7 +288,7 @@ export default function KaryawanMcuPage() {
   async function hapus(item: Karyawan) {
     if (
       !confirm(
-        `Yakin ingin menghapus karyawan "${item.nama}"? Data juga terhapus dari Database Karyawan dan tidak bisa dikembalikan.`,
+        `Hapus "${item.nama}" dari daftar karyawan aktif? Akunnya akan dinonaktifkan, tetapi riwayat MCU tetap disimpan.`,
       )
     ) {
       return;
@@ -300,7 +300,7 @@ export default function KaryawanMcuPage() {
 
     try {
       await mcuApi.hapus(`/karyawan/${item.id}`);
-      setSukses(`Karyawan "${item.nama}" berhasil dihapus`);
+      setSukses(`Karyawan "${item.nama}" dihapus dari daftar aktif. Riwayat MCU tetap tersimpan.`);
       await muat();
     } catch (error) {
       setGalat((error as Error).message);
@@ -471,7 +471,7 @@ export default function KaryawanMcuPage() {
             value={filterStatus}
             onChange={(event) => setFilterStatus(event.target.value)}
           >
-            <option value="">Semua Status Kerja</option>
+            <option value="">Aktif &amp; Dirumahkan</option>
             <option value="AKTIF">Aktif</option>
             <option value="DIRUMAHKAN">Dirumahkan</option>
             <option value="RESIGN">Resign</option>

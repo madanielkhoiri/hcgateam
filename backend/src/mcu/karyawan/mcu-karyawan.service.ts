@@ -517,7 +517,9 @@ export class McuKaryawanService {
       ...saringMasa,
       ...(filter.departemenId !== undefined ? { departemenId: filter.departemenId } : {}),
       ...(filter.karyawanId !== undefined ? { id: filter.karyawanId } : {}),
-      ...(filter.statusKerja ? { statusKerja: filter.statusKerja } : {}),
+      ...(filter.statusKerja
+        ? { statusKerja: filter.statusKerja }
+        : { statusKerja: { not: StatusKerja.RESIGN } }),
       ...(filter.cari
         ? {
             OR: [
@@ -836,22 +838,23 @@ export class McuKaryawanService {
   async hapusKaryawan(id: number) {
     const karyawan = await this.prisma.karyawan.findUnique({
       where: { id },
-      include: { _count: { select: { jadwalMcu: true } } },
     });
 
     if (!karyawan) {
       throw new NotFoundException('Karyawan tidak ditemukan');
     }
 
-    if (karyawan._count.jadwalMcu > 0) {
-      throw new BadRequestException(
-        'Karyawan sudah memiliki riwayat MCU dan tidak dapat dihapus',
-      );
+    if (karyawan.statusKerja !== StatusKerja.RESIGN) {
+      await this.prisma.karyawan.update({
+        where: { id },
+        data: { statusKerja: StatusKerja.RESIGN, statusKesehatanDirumahkan: null },
+      });
+    }
+    if (karyawan.akunId) {
+      await this.sinkronkanStatusAkun(karyawan.akunId, StatusKerja.RESIGN);
     }
 
-    await this.prisma.karyawan.delete({ where: { id } });
-
-    return { message: 'Karyawan berhasil dihapus' };
+    return { message: 'Karyawan dihapus dari daftar aktif; riwayat MCU tetap tersimpan' };
   }
 
   /**
