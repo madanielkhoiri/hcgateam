@@ -117,6 +117,31 @@ export class McuAksesService {
     }
   }
 
+  /** SHE, Admin HC, dan Admin Dept/PIC yang ditugaskan ke departemen SHE
+   * dapat memutus jadwal serta bukti induksi ulang.
+   */
+  async bolehMemutusInduksi(aktor: AktorMcu): Promise<boolean> {
+    if (this.punyaPeran(aktor, UserRole.HC, UserRole.SHE)) return true;
+    if (!this.punyaPeran(aktor, UserRole.ADMIN_DEPT)) return false;
+
+    const departemen = await this.departemenDariAkun(aktor);
+    return departemen.some((item) => {
+      const nama = item.namaDepartemen
+        .trim()
+        .toLocaleUpperCase('id-ID')
+        .replace(/[^A-Z0-9]+/g, '');
+      return nama === 'SHE' || nama === 'SHEK3';
+    });
+  }
+
+  async wajibBolehMemutusInduksi(aktor: AktorMcu): Promise<void> {
+    if (!(await this.bolehMemutusInduksi(aktor))) {
+      throw new ForbiddenException(
+        'Persetujuan induksi ulang hanya untuk SHE, Admin Dept SHE, PIC MCU SHE, atau Admin HC',
+      );
+    }
+  }
+
   async wajibUnggahBuktiInduksi(aktor: AktorMcu): Promise<void> {
     await this.wajibJadwalkanInduksi(aktor);
   }

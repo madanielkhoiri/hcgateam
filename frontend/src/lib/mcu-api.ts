@@ -407,12 +407,12 @@ export type PeranSaya = {
   karyawan: Karyawan | null;
   klinik: Klinik | null;
   departemen: Array<{ id: number; namaDepartemen: string }>;
-  hakInduksi?: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean };
+  hakInduksi?: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean; bisaMemutus?: boolean };
 };
 
 export type AkunPetugasInduksi = {
   id: number; name: string; nrp: string | null; departemen: string | null; jabatan: string | null;
-  role: string; hakInduksi: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean };
+  role: string; hakInduksi: { bisaJadwalkan: boolean; bisaUnggahBerkas: boolean; bisaMemutus?: boolean };
 };
 
 export type LogNotifikasi = {

@@ -214,16 +214,19 @@ export class McuInduksiService {
    */
   private async lingkupLihat(aktor: AktorMcu) {
     const petugasBerkas = await this.akses.bolehUnggahBerkasInduksi(aktor);
+    const pemutusInduksi = await this.akses.bolehMemutusInduksi(aktor);
     const departemenId = petugasBerkas
       ? this.akses.saringDepartemen((await this.akses.departemenDariAkun(aktor)).map((item) => item.id))
-      : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
+      : pemutusInduksi
+        ? undefined
+        : this.akses.saringDepartemen(await this.akses.departemenLingkup(aktor));
     const petugas = petugasBerkas || this.akses.punyaPeran(
       aktor,
       UserRole.HC,
       UserRole.SHE,
       UserRole.DOKTER,
       UserRole.ADMIN_DEPT,
-    );
+    ) || pemutusInduksi;
     const karyawanSendiri = petugas
       ? undefined
       : ((await this.akses.karyawanDariAkun(aktor))?.id ?? -1);
@@ -542,7 +545,7 @@ export class McuInduksiService {
 
   /** SHE/HC pemutus: SHE tidak boleh memutus induksinya sendiri. */
   private async wajibPemutus(aktor: AktorMcu, induksi: { karyawanId: number }) {
-    this.akses.wajibPeran(aktor, UserRole.SHE, UserRole.HC);
+    await this.akses.wajibBolehMemutusInduksi(aktor);
     if (!this.akses.punyaPeran(aktor, UserRole.HC)) {
       await this.akses.wajibBukanMilikSendiri(aktor, induksi.karyawanId, 'petugas SHE lain');
     }

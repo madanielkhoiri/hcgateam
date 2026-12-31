@@ -9,6 +9,7 @@ import {
   Activity,
   ListOrdered,
   Bell,
+  UserCog,
   CalendarDays,
   ClipboardCheck,
   FileCheck2,
@@ -87,6 +88,7 @@ const MENU_MCU: ItemMenuMcu[] = [
   { label: 'Riwayat Karyawan', href: '/hc/mcu/riwayat', initial: 'RW', icon: <FolderOpen size={18} />, peran: ['HC', 'DOKTER', 'SHE', 'ADMIN_DEPT'] },
   { label: 'History', href: '/hc/mcu/history', initial: 'HS', icon: <History size={18} />, peran: ['HC'] },
   { label: 'Notifikasi', href: '/hc/mcu/notifikasi', initial: 'NT', icon: <Bell size={18} />, peran: ['HC'] },
+  { label: 'PIC MCU', href: '/hc/mcu/pic-mcu', initial: 'PIC', icon: <UserCog size={18} />, peran: ['HC'] },
   { label: 'Log Akses File', href: '/hc/mcu/log-akses', initial: 'LA', icon: <FileLock2 size={18} />, peran: ['HC', 'DOKTER'] },
   { label: 'Karyawan', href: '/hc/mcu/karyawan', initial: 'KR', icon: <Users size={18} />, peran: ['HC', 'ADMIN_DEPT'], group: 'Master Data' },
   { label: 'Petugas Induksi', href: '/hc/mcu/petugas-induksi', initial: 'PI', icon: <Users size={18} />, peran: ['HC'], group: 'Master Data' },
@@ -105,7 +107,7 @@ function menuUntukPeran(
   const menu = MENU_MCU.flatMap((item) => {
     if (item.khususAdmin && !adminDashboard) return [];
     if (item.khususKlinik && rolePortal !== 'KLINIK') return [];
-    if (item.href === '/hc/mcu/induksi-ulang' && (hakInduksi?.bisaJadwalkan || hakInduksi?.bisaUnggahBerkas)) return [item];
+    if (item.href === '/hc/mcu/induksi-ulang' && (hakInduksi?.bisaJadwalkan || hakInduksi?.bisaUnggahBerkas || hakInduksi?.bisaMemutus)) return [item];
     if (item.peran.some((p) => peran.includes(p))) return [item];
     if (item.pribadi && mcuPribadi) return [{ ...item, label: `${item.label} Saya` }];
     return [];

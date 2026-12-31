@@ -62,6 +62,7 @@ export class McuPeranController {
       hakInduksi: {
         bisaJadwalkan: await this.akses.bolehJadwalkanInduksi(aktor),
         bisaUnggahBerkas: await this.akses.bolehUnggahBerkasInduksi(aktor),
+        bisaMemutus: await this.akses.bolehMemutusInduksi(aktor),
       },
     };
   }

@@ -116,7 +116,7 @@ export default function InduksiUlangPage() {
   // Admin Dept mengajukan & mengupload bukti; SHE menyetujui/menolak.
   // HC menjadi cadangan untuk kedua sisi.
   const bolehAjukan = hakJadwal || punyaPeran('HC');
-  const bolehPutus = punyaPeran('SHE', 'HC');
+  const bolehPutus = Boolean(profil?.hakInduksi?.bisaMemutus) || punyaPeran('SHE', 'HC');
   const adalahShe = punyaPeran('SHE');
   // SHE juga karyawan: induksi ulang miliknya sendiri diproses SHE lain /
   // Admin HC (backend juga menolak). Admin portal tetap boleh sebagai cadangan.
