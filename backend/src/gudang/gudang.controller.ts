@@ -214,6 +214,22 @@ export class GudangController {
     return this.tools.history(req.user);
   }
 
+  @Patch('tool-borrowing/history/:id')
+  @UseGuards(JwtAuthGuard)
+  updateToolHistory(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { borrowedAt?: string; returnedAt?: string | null; returnCondition?: string | null; returnNote?: string | null },
+  ) {
+    return this.tools.updateHistory(req.user, id, body);
+  }
+
+  @Delete('tool-borrowing/history/:id')
+  @UseGuards(JwtAuthGuard)
+  deleteToolHistory(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.tools.deleteHistory(req.user, id);
+  }
+
   @Get('barang')
   @UseGuards(JwtAuthGuard)
   daftarBarang(@Query('scope') scope: string, @Req() req: any) {

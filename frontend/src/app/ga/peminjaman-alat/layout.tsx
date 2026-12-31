@@ -8,6 +8,7 @@
 // ==================================================
 
 import { usePathname, useRouter } from 'next/navigation';
+import { Activity, Bell, Database, Hand, History, LayoutDashboard, QrCode, Undo2, Wrench } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { clearSession, getAccessToken, getStoredUser, type PortalUser } from '@/lib/access-control';
 import { ModuleShell, type ModuleShellMenuItem } from '@/components/module-shell/module-shell';
@@ -57,21 +58,21 @@ export default function LayoutPeminjamanAlat({ children }: { children: ReactNode
   const menu = useMemo<ModuleShellMenuItem[]>(() => {
     if (helper) {
       return [
-        { label: 'Peminjaman', href: MENU_HELPER[0], initial: 'PJ' },
-        { label: jumlahPinjaman ? `Pengembalian (${jumlahPinjaman})` : 'Pengembalian', href: MENU_HELPER[1], initial: 'KB' },
+        { label: 'Peminjaman', href: MENU_HELPER[0], initial: 'PJ', icon: <Hand size={18} /> },
+        { label: jumlahPinjaman ? `Pengembalian (${jumlahPinjaman})` : 'Pengembalian', href: MENU_HELPER[1], initial: 'KB', icon: <Undo2 size={18} /> },
       ];
     }
     const dasar: ModuleShellMenuItem[] = [
-      { label: 'Dashboard', href: '/ga/peminjaman-alat/dashboard', initial: 'DB' },
-      { label: 'Monitoring Alat', href: '/ga/peminjaman-alat/monitoring', initial: 'MA' },
+      { label: 'Dashboard', href: '/ga/peminjaman-alat/dashboard', initial: 'DB', icon: <LayoutDashboard size={18} /> },
+      { label: 'Monitoring Alat', href: '/ga/peminjaman-alat/monitoring', initial: 'MA', icon: <Activity size={18} /> },
     ];
     if (!isAdminPeminjaman(user)) return dasar;
     return [
       ...dasar,
-      { label: 'Database Karyawan & QR', href: '/ga/peminjaman-alat/karyawan', initial: 'QR' },
-      { label: 'Master Alat', href: '/ga/peminjaman-alat/alat', initial: 'AL' },
-      { label: 'Riwayat & Inspeksi', href: '/ga/peminjaman-alat/riwayat', initial: 'RW' },
-      { label: 'Notifikasi WA', href: '/ga/peminjaman-alat/notifikasi', initial: 'WA' },
+      { label: 'Database Karyawan & QR', href: '/ga/peminjaman-alat/karyawan', initial: 'QR', icon: <Database size={18} /> },
+      { label: 'Master Alat', href: '/ga/peminjaman-alat/alat', initial: 'AL', icon: <Wrench size={18} /> },
+      { label: 'Riwayat & Inspeksi', href: '/ga/peminjaman-alat/riwayat', initial: 'RW', icon: <History size={18} /> },
+      { label: 'Notifikasi WA', href: '/ga/peminjaman-alat/notifikasi', initial: 'WA', icon: <Bell size={18} /> },
     ];
   }, [user, helper, jumlahPinjaman]);
 

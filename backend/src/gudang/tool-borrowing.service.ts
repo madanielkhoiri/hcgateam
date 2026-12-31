@@ -588,4 +588,94 @@ export class ToolBorrowingService {
       take: 500,
     });
   }
+
+  private async refreshToolStatus(tx: Prisma.TransactionClient, toolId: number) {
+    const activeLoan = await tx.toolLoan.findFirst({
+      where: { toolId, returnedAt: null },
+      select: { id: true },
+    });
+    const latest = await tx.toolLoan.findFirst({
+      where: { toolId },
+      orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }],
+      select: { returnedAt: true, returnCondition: true },
+    });
+    const status = activeLoan
+      ? ToolAssetStatus.BORROWED
+      : !latest || latest.returnedAt
+      ? latest?.returnCondition === ToolReturnCondition.DAMAGED
+        ? ToolAssetStatus.DAMAGED
+        : latest?.returnCondition === ToolReturnCondition.LOST
+          ? ToolAssetStatus.LOST
+          : ToolAssetStatus.AVAILABLE
+      : ToolAssetStatus.BORROWED;
+    await tx.toolAsset.update({ where: { id: toolId }, data: { status } });
+  }
+
+  async updateHistory(
+    actor: Actor,
+    id: number,
+    body: { borrowedAt?: string; returnedAt?: string | null; returnCondition?: string | null; returnNote?: string | null },
+  ) {
+    this.authorizeManager(actor);
+    const loan = await this.prisma.toolLoan.findUnique({ where: { id } });
+    if (!loan) throw new NotFoundException('Riwayat peminjaman tidak ditemukan');
+
+    const borrowedAt = body.borrowedAt === undefined ? loan.borrowedAt : new Date(body.borrowedAt);
+    const returnedAt = body.returnedAt === undefined
+      ? loan.returnedAt
+      : body.returnedAt === null || body.returnedAt === ''
+        ? null
+        : new Date(body.returnedAt);
+    if (Number.isNaN(borrowedAt.getTime()) || (returnedAt && Number.isNaN(returnedAt.getTime()))) {
+      throw new BadRequestException('Tanggal peminjaman atau pengembalian tidak valid');
+    }
+    if (returnedAt && returnedAt <= borrowedAt) {
+      throw new BadRequestException('Waktu kembali harus setelah waktu pinjam');
+    }
+
+    const conditionValue = body.returnCondition === undefined ? loan.returnCondition : body.returnCondition;
+    if (conditionValue !== null && conditionValue !== undefined && !Object.values(ToolReturnCondition).includes(conditionValue as ToolReturnCondition)) {
+      throw new BadRequestException('Kondisi pengembalian tidak valid');
+    }
+    const returnCondition = returnedAt ? conditionValue as ToolReturnCondition | null : null;
+    if (returnedAt && !returnCondition) {
+      throw new BadRequestException('Pilih kondisi alat saat dikembalikan');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      if (!returnedAt) {
+        const loanAktifLain = await tx.toolLoan.findFirst({
+          where: { toolId: loan.toolId, id: { not: id }, returnedAt: null },
+          select: { id: true },
+        });
+        if (loanAktifLain) {
+          throw new ConflictException('Alat sudah memiliki peminjaman aktif lain');
+        }
+      }
+      const updated = await tx.toolLoan.update({
+        where: { id },
+        data: {
+          borrowedAt,
+          returnedAt,
+          returnCondition,
+          returnNote: returnedAt ? (body.returnNote === undefined ? loan.returnNote : String(body.returnNote || '').trim() || null) : null,
+          ...(returnedAt ? {} : { returnerId: null, returnedByUserId: null, returnMethod: null }),
+        },
+        include: { tool: true, borrower: true, returner: true },
+      });
+      await this.refreshToolStatus(tx, loan.toolId);
+      return updated;
+    });
+  }
+
+  async deleteHistory(actor: Actor, id: number) {
+    this.authorizeManager(actor);
+    const loan = await this.prisma.toolLoan.findUnique({ where: { id }, select: { id: true, toolId: true } });
+    if (!loan) throw new NotFoundException('Riwayat peminjaman tidak ditemukan');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.toolLoan.delete({ where: { id } });
+      await this.refreshToolStatus(tx, loan.toolId);
+    });
+    return { message: 'Riwayat peminjaman berhasil dihapus' };
+  }
 }

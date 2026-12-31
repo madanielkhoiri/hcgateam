@@ -85,4 +85,6 @@ export const toolBorrowingApi = {
   borrow: (id: number, data: ToolIdentity & { inspection: ToolInspectionInput }) => request(`/gudang/tool-borrowing/tools/${id}/borrow`, { method: 'POST', body: JSON.stringify(data) }),
   returnTool: (id: number, data: ToolIdentity & { condition: string; note: string }) => request(`/gudang/tool-borrowing/tools/${id}/return`, { method: 'POST', body: JSON.stringify(data) }),
   history: () => request<ToolLoan[]>('/gudang/tool-borrowing/history'),
+  updateHistory: (id: number, data: { borrowedAt: string; returnedAt: string | null; returnCondition: 'GOOD' | 'DAMAGED' | 'LOST' | null; returnNote: string | null }) => request<ToolLoan>(`/gudang/tool-borrowing/history/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteHistory: (id: number) => request<{ message: string }>(`/gudang/tool-borrowing/history/${id}`, { method: 'DELETE' }),
 };
