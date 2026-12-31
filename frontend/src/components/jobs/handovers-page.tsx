@@ -256,37 +256,69 @@ export default function HandoversPage() {
   async function openHandoverPdf(row: Handover) {
     setError("");
 
-    const popup = window.open("", "_blank");
+    // Open the tab synchronously so the browser does not block it while the
+    // authenticated PDF request is still being generated.
+    const popup = window.open("about:blank", "_blank");
+
+    if (!popup) {
+      setError(
+        "Tab PDF diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.",
+      );
+      return;
+    }
+
+    popup.document.title = "Memuat PDF Serah Terima Pekerjaan...";
+    popup.document.body.innerHTML = `
+      <div style="display:flex;min-height:100vh;align-items:center;justify-content:center;font:16px Arial,sans-serif;color:#36536d">
+        Sedang memuat PDF Serah Terima Pekerjaan...
+      </div>
+    `;
 
     try {
-      const response = await fetch(`${API_URL}/handovers/${row.id}/pdf`, {
-        headers: {
-          Authorization: `Bearer ${getToken()}`,
+      const response = await fetch(
+        `${API_URL}/handovers/${row.id}/pdf?v=${Date.now()}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+          cache: "no-store",
         },
-      });
+      );
 
       if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
+        const result = await response.json().catch(() => null);
 
         throw new Error(
-          Array.isArray(result.message)
+          Array.isArray(result?.message)
             ? result.message[0]
-            : result.message || "PDF gagal dibuat",
+            : result?.message || `PDF gagal dibuat (${response.status})`,
         );
       }
 
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-
-      if (popup) {
-        popup.location.href = url;
-      } else {
-        window.location.href = url;
+      if (blob.size < 8) {
+        throw new Error(
+          "PDF yang diterima kosong. Coba muat ulang halaman lalu buka kembali.",
+        );
       }
 
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const signature = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+      const isPdf = String.fromCharCode(...signature) === "%PDF-";
+      if (!isPdf) {
+        throw new Error("Server tidak mengirim file PDF yang valid.");
+      }
+
+      const url = URL.createObjectURL(
+        new Blob([blob], { type: "application/pdf" }),
+      );
+
+      popup.location.replace(url);
+
+      // Keep the object URL alive while Chrome's PDF viewer reads the file.
+      window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
     } catch (pdfError) {
-      popup?.close();
+      if (!popup.closed) popup.close();
 
       setError(
         pdfError instanceof Error ? pdfError.message : "PDF gagal dibuat",
