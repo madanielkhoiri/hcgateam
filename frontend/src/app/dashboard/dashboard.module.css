@@ -710,6 +710,11 @@
   display: contents;
 }
 
+.homeAccessGrid .departmentTop > svg {
+  grid-column: 3;
+  grid-row: 1;
+}
+
 .homeAccessGrid .departmentIcon {
   width: 42px;
   height: 42px;
@@ -724,6 +729,8 @@
 }
 
 .homeAccessGrid .departmentText {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
   gap: 3px;
 }
@@ -815,6 +822,7 @@
 .mediaPanel .miniCarouselMedia {
   height: 150px;
   border-radius: 9px;
+  background: #eef3f8;
 }
 
 .homeBottomGrid {
