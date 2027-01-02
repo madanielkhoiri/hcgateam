@@ -958,12 +958,14 @@
   font-size: 18px;
 }
 
-.panelHeader > button {
+.panelHeader > button,
+.panelHeader > a {
   color: #0868f6;
   background: transparent;
   border: 0;
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .quickGrid {
@@ -1354,7 +1356,8 @@
     font-size: 17px;
   }
 
-  .panelHeader > button {
+  .panelHeader > button,
+  .panelHeader > a {
     font-size: 12px;
   }
 

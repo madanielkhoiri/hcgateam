@@ -12,13 +12,16 @@ export type JenisAktivitas =
   | 'POSTINGAN_POSTER'
   | 'POSTINGAN_VIDEO'
   | 'DOKUMEN_IR'
-  | 'IR_COURSE';
+  | 'IR_COURSE'
+  | 'AUDIT';
 
 export type AktivitasItem = {
   judul: string;
   jenis: JenisAktivitas;
   uploadedBy: { id: number; name: string; nrp: string | null };
   createdAt: string;
+  aksi?: string;
+  entitas?: string;
 };
 
 function headerAuth(): Record<string, string> {
@@ -46,4 +49,5 @@ export const LABEL_JENIS_AKTIVITAS: Record<JenisAktivitas, string> = {
   POSTINGAN_VIDEO: 'Video informasi baru diunggah',
   DOKUMEN_IR: 'Dokumen IR baru diunggah',
   IR_COURSE: 'Video IR Course baru diunggah',
+  AUDIT: 'Aktivitas modul',
 };

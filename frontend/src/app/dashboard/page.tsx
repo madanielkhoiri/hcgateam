@@ -48,6 +48,7 @@ import {
   type AktivitasItem,
   type JenisAktivitas,
 } from '@/lib/aktivitas-api';
+import { labelEntitas, terjemahkanAksi } from '@/lib/audit-log-labels';
 import styles from './dashboard.module.css';
 import SeasonalBanner from './seasonal-banner';
 
@@ -159,6 +160,7 @@ const IKON_AKTIVITAS: Record<
   POSTINGAN_VIDEO: { icon: Video, kelas: 'purple' },
   DOKUMEN_IR: { icon: FileText, kelas: 'orange' },
   IR_COURSE: { icon: PlayCircle, kelas: 'green' },
+  AUDIT: { icon: FileText, kelas: 'blue' },
 };
 
 // ==================================================
@@ -305,7 +307,6 @@ export default function DashboardPage() {
   const bisaLihatPanelAdmin =
     user?.role === 'ADMIN' ||
     user?.role === 'SUPER_ADMIN' ||
-    user?.role === 'ADMIN_COMBEN' ||
     user?.role === 'SECTION_HEAD';
 
   useEffect(() => {
@@ -314,8 +315,21 @@ export default function DashboardPage() {
       return;
     }
 
-    aktivitasApi.terbaru().then(setAktivitasList);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let mounted = true;
+    const refresh = () => {
+      void aktivitasApi.terbaru().then((items) => {
+        if (mounted) setAktivitasList(items);
+      }).catch(() => undefined);
+    };
+    refresh();
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+    };
   }, [bisaLihatPanelAdmin]);
 
   // ==================================================
@@ -1160,7 +1174,7 @@ export default function DashboardPage() {
                 <h3>Aktivitas Terbaru</h3>
               </div>
 
-              <button type="button">Lihat semua</button>
+              <Link href="/admin/audit-log">Lihat semua</Link>
             </div>
 
             <div className={styles.activityList}>
@@ -1188,8 +1202,9 @@ export default function DashboardPage() {
 
                       <span className={styles.activityText}>
                         <strong>
-                          {LABEL_JENIS_AKTIVITAS[activity.jenis]}: &quot;
-                          {activity.judul}&quot; oleh {activity.uploadedBy.name}
+                          {activity.jenis === 'AUDIT' && activity.aksi && activity.entitas
+                            ? `${terjemahkanAksi(activity.aksi)} · ${labelEntitas(activity.entitas)}`
+                            : `${LABEL_JENIS_AKTIVITAS[activity.jenis]}: “${activity.judul}”`} oleh {activity.uploadedBy.name}
                         </strong>
 
                         <small>

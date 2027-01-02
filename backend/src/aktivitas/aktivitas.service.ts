@@ -1,7 +1,6 @@
 // ==================================================
 // FILE: backend/src/aktivitas/aktivitas.service.ts
-// FUNGSI: Rekap aktivitas upload terbaru lintas modul (Postingan,
-// Dokumen IR, IR Course) untuk panel "Aktivitas Terbaru" di beranda.
+// FUNGSI: Rekap aktivitas terbaru lintas modul untuk panel beranda.
 // Khusus Admin/Admin HC/Admin Comben/Section Head.
 // ==================================================
 
@@ -12,7 +11,8 @@ export type JenisAktivitas =
   | 'POSTINGAN_POSTER'
   | 'POSTINGAN_VIDEO'
   | 'DOKUMEN_IR'
-  | 'IR_COURSE';
+  | 'IR_COURSE'
+  | 'AUDIT';
 
 @Injectable()
 export class AktivitasService {
@@ -23,7 +23,8 @@ export class AktivitasService {
       select: { id: true, name: true, nrp: true },
     } as const;
 
-    const [postingan, dokumen, video] = await Promise.all([
+    const auditModel = this.prisma.auditLog as PrismaService['auditLog'] | undefined;
+    const [postingan, dokumen, video, audit] = await Promise.all([
       this.prisma.postingan.findMany({
         take: limit,
         orderBy: { createdAt: 'desc' },
@@ -39,6 +40,25 @@ export class AktivitasService {
         orderBy: { createdAt: 'desc' },
         include: { uploadedBy: pilihUploader },
       }),
+      auditModel?.findMany
+        ? auditModel.findMany({
+            take: limit,
+            where: {
+              entitas: { notIn: ['auth', 'AUTH', 'postingan', 'ir/dokumen', 'ir/course'] },
+              NOT: { aksi: { contains: '_GAGAL' } },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              actorId: true,
+              actorName: true,
+              actorUsername: true,
+              actorNrp: true,
+              aksi: true,
+              entitas: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
     ]);
 
     const gabungan = [
@@ -60,6 +80,18 @@ export class AktivitasService {
         judul: item.judul,
         jenis: 'IR_COURSE' as JenisAktivitas,
         uploadedBy: item.uploadedBy,
+        createdAt: item.createdAt,
+      })),
+      ...audit.map((item) => ({
+        judul: '',
+        jenis: 'AUDIT' as JenisAktivitas,
+        uploadedBy: {
+          id: item.actorId ?? 0,
+          name: item.actorName || item.actorUsername || 'Sistem',
+          nrp: item.actorNrp,
+        },
+        aksi: item.aksi,
+        entitas: item.entitas,
         createdAt: item.createdAt,
       })),
     ];
