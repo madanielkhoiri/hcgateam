@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Edit3, History, Plus, Trash2, X } from 'lucide-react';
+import { Camera, Check, Edit3, History, Plus, Trash2, X } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ACCESS_KEYS, clearSession, getAccessToken, getStoredUser, hasAccess } from '@/lib/access-control';
@@ -13,6 +13,7 @@ import {
   type TahapanProjectTambang,
 } from '@/lib/civil-monitoring-project-api';
 import styles from './monitoring-project.module.css';
+import { urlUploads } from '@/lib/uploads-url';
 
 import { formatTanggal } from '@/lib/format-tanggal';
 const LABEL: Record<TahapanProjectTambang, string> = {
@@ -42,6 +43,8 @@ export default function MonitoringProjectInfrastrukturTambangPage() {
   const [nama, setNama] = useState('');
   const [menyimpan, setMenyimpan] = useState(false);
   const [mengubah, setMengubah] = useState<string | null>(null);
+  const [fotoDiproses, setFotoDiproses] = useState<string | null>(null);
+  const [fotoBesar, setFotoBesar] = useState<{ src: string; label: string } | null>(null);
   const [riwayat, setRiwayat] = useState<RiwayatMonitoringProject[] | null>(null);
 
   const muat = useCallback(async () => {
@@ -93,6 +96,29 @@ export default function MonitoringProjectInfrastrukturTambangPage() {
     finally { setMengubah(null); }
   }
 
+  async function unggahFoto(item: MonitoringProjectTambang, field: TahapanProjectTambang, file?: File) {
+    if (!file) return;
+    const key = `${item.id}-${field}`;
+    setFotoDiproses(key); setError('');
+    try {
+      const hasil = await civilMonitoringProjectApi.unggahFotoTahapan(item.id, field, file);
+      setData((current) => current.map((row) => row.id === item.id ? hasil : row));
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal mengunggah foto tahapan'); }
+    finally { setFotoDiproses(null); }
+  }
+
+  function lampiranTahapan(item: MonitoringProjectTambang, field: TahapanProjectTambang) {
+    const path = item.fotoTahapan?.[field];
+    const key = `${item.id}-${field}`;
+    return <div className={styles.stageAttachments}>
+      {path && <button type="button" className={styles.stagePhotoPreview} onClick={() => setFotoBesar({ src: urlUploads(path), label: `${LABEL[field]} — ${item.namaPekerjaan}` })} title={`Lihat foto ${LABEL[field]}`}><img src={urlUploads(path)} alt={`Foto ${LABEL[field]}`} /></button>}
+      <label className={styles.stagePhotoUpload} title={fotoDiproses === key ? 'Mengunggah foto…' : path ? `Ganti foto ${LABEL[field]}` : `Tambah foto ${LABEL[field]}`}>
+        <Camera size={13} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={fotoDiproses === key} onChange={(event) => { void unggahFoto(item, field, event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+      </label>
+    </div>;
+  }
+
   async function hapus(item: MonitoringProjectTambang) {
     if (!confirm(`Hapus pekerjaan “${item.namaPekerjaan}” beserta seluruh riwayatnya?`)) return;
     try { await civilMonitoringProjectApi.hapus(item.id); await muat(); }
@@ -133,7 +159,7 @@ export default function MonitoringProjectInfrastrukturTambangPage() {
                   const persen = Math.round((selesai / totalDinilai) * 100);
                   return <tr key={item.id}>
                     <td>{index + 1}</td><td className={styles.nama}><strong>{item.namaPekerjaan}</strong></td>
-                    {TAHAPAN_PROJECT_TAMBANG.map((field) => <td key={field} className={styles.checkCell}>{field === 'dokumenProject' ? <div className={styles.documentChoice}><button className={item.dokumenProject ? styles.choiceActive : ''} disabled={mengubah?.startsWith(`${item.id}-`)} onClick={() => toggle(item, 'dokumenProject')} title="Checklist"><Check size={15}/></button><button className={item.dokumenProjectTidakBerlaku ? styles.choiceRejected : ''} disabled={mengubah?.startsWith(`${item.id}-`)} onClick={() => toggle(item, 'dokumenProjectTidakBerlaku')} title="Tidak berlaku"><X size={15}/></button></div> : <input type="checkbox" checked={item[field]} disabled={mengubah === `${item.id}-${field}`} onChange={() => toggle(item, field)} aria-label={`${LABEL[field]} ${item.namaPekerjaan}`} />}</td>)}
+                    {TAHAPAN_PROJECT_TAMBANG.map((field) => <td key={field} className={styles.checkCell}><div className={styles.stageCell}>{field === 'dokumenProject' ? <div className={styles.documentChoice}><button type="button" className={item.dokumenProject ? styles.choiceActive : ''} disabled={mengubah?.startsWith(`${item.id}-`)} onClick={() => void toggle(item, 'dokumenProject')} title="Checklist"><Check size={15}/></button><button type="button" className={item.dokumenProjectTidakBerlaku ? styles.choiceRejected : ''} disabled={mengubah?.startsWith(`${item.id}-`)} onClick={() => void toggle(item, 'dokumenProjectTidakBerlaku')} title="Tidak berlaku"><X size={15}/></button></div> : <input type="checkbox" checked={item[field]} disabled={mengubah === `${item.id}-${field}`} onChange={() => void toggle(item, field)} aria-label={`${LABEL[field]} ${item.namaPekerjaan}`} />}{lampiranTahapan(item, field)}</div></td>)}
                     <td><div className={styles.progress}><span style={{ width: `${persen}%` }} /></div><small>{selesai}/{totalDinilai} ({persen}%)</small></td>
                     <td><span>{item.updatedByName}</span><small>{formatWaktu(item.updatedAt)} WITA</small></td>
                     <td><div className={styles.actions}><button onClick={() => bukaEdit(item)} title="Edit nama"><Edit3 size={15} /></button><button onClick={() => bukaRiwayat(item)} title="Riwayat"><History size={15} /></button><button className={styles.danger} onClick={() => hapus(item)} title="Hapus"><Trash2 size={15} /></button></div></td>
@@ -149,6 +175,7 @@ export default function MonitoringProjectInfrastrukturTambangPage() {
       {modal && <div className={styles.overlay}><form className={styles.modal} onSubmit={simpan}><div className={styles.modalHead}><h2>{modal === 'edit' ? 'Edit Nama Pekerjaan' : 'Tambah Pekerjaan'}</h2><button type="button" onClick={() => setModal(null)}><X size={19} /></button></div><label>Nama Pekerjaan<input autoFocus maxLength={250} value={nama} onChange={(event) => setNama(event.target.value)} required /></label><div className={styles.modalActions}><button type="button" onClick={() => setModal(null)}>Batal</button><button className={styles.primary} disabled={menyimpan}>{menyimpan ? 'Menyimpan...' : 'Simpan'}</button></div></form></div>}
 
       {riwayat && dipilih && <div className={styles.overlay}><div className={`${styles.modal} ${styles.historyModal}`}><div className={styles.modalHead}><div><h2>Riwayat Perubahan</h2><p>{dipilih.namaPekerjaan}</p></div><button type="button" onClick={() => setRiwayat(null)}><X size={19} /></button></div><div className={styles.historyList}>{riwayat.map((row) => <div key={row.id}><strong>{LABEL[row.field as TahapanProjectTambang] ?? 'Nama Pekerjaan'}</strong><span>{row.nilaiSebelum ?? '-'} → {row.nilaiSesudah ?? '-'}</span><small>{row.actorName} • {formatWaktu(row.createdAt)} WITA</small></div>)}{riwayat.length === 0 && <p>Belum ada riwayat.</p>}</div></div></div>}
+      {fotoBesar && <div className={styles.photoOverlay} role="dialog" aria-modal="true" aria-label={fotoBesar.label} onClick={() => setFotoBesar(null)}><div className={styles.photoModal} onClick={(event) => event.stopPropagation()}><header><strong>{fotoBesar.label}</strong><button type="button" onClick={() => setFotoBesar(null)} aria-label="Tutup"><X size={20} /></button></header><img src={fotoBesar.src} alt={fotoBesar.label} /></div></div>}
     </main>
   );
 }

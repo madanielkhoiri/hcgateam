@@ -67,6 +67,7 @@ export default function DetailRkb() {
     [reminderLoading, setReminderLoading] = useState(false),
     [reminderSending, setReminderSending] = useState(false),
     [reminderMessage, setReminderMessage] = useState("");
+  const [fotoBesar, setFotoBesar] = useState<{ src: string; alt: string } | null>(null);
   const load = useCallback(async () => {
     try {
       setRkb(await monitoringRkbApi.detail(rkbId));
@@ -381,17 +382,17 @@ export default function DetailRkb() {
                         </td>
                         <td>
                           {b.fotoUrl ? (
-                            <a href={urlUploads(b.fotoUrl)} target="_blank" rel="noreferrer">
+                            <button type="button" className={styles.photoPreviewButton} onClick={() => setFotoBesar({ src: urlUploads(b.fotoUrl!), alt: `Foto barang ${b.namaBarang}` })} aria-label={`Lihat foto barang ${b.namaBarang}`}>
                               <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto barang ${b.namaBarang}`} />
-                            </a>
+                            </button>
                           ) : <span className={styles.noPhoto}>Belum ada</span>}
                         </td>
                         <td>
                           <div className={styles.photoSlot}>
                             {b.fotoCloseUrl ? (
-                              <a href={urlUploads(b.fotoCloseUrl)} target="_blank" rel="noreferrer">
+                              <button type="button" className={styles.photoPreviewButton} onClick={() => setFotoBesar({ src: urlUploads(b.fotoCloseUrl!), alt: `Foto Close ${b.namaBarang}` })} aria-label={`Lihat foto Close ${b.namaBarang}`}>
                                 <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoCloseUrl)} alt={`Foto Close ${b.namaBarang}`} />
-                              </a>
+                              </button>
                             ) : <span className={styles.noPhoto}>Belum ada</span>}
                             {b.status === "CLOSE" && <label className={styles.closePhotoButton}>
                               {fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
@@ -632,6 +633,7 @@ export default function DetailRkb() {
           </section>
         </div>
       )}
+      {fotoBesar && <div className={styles.photoPreviewOverlay} role="dialog" aria-modal="true" aria-label={fotoBesar.alt} onClick={() => setFotoBesar(null)}><div className={styles.photoPreviewModal} onClick={(event) => event.stopPropagation()}><header><strong>{fotoBesar.alt}</strong><button type="button" onClick={() => setFotoBesar(null)} aria-label="Tutup"><X size={19} /></button></header><img src={fotoBesar.src} alt={fotoBesar.alt} /></div></div>}
     </main>
   );
 }

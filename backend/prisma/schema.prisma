@@ -3994,6 +3994,7 @@ model MonitoringProjectTambang {
   pelaksanaan                Boolean                           @default(false)
   komisioning                Boolean                           @default(false)
   selesai                    Boolean                           @default(false)
+  fotoTahapan                Json                              @default("{}") @map("foto_tahapan")
   createdById                Int                               @map("created_by_id")
   createdByName              String                            @map("created_by_name")
   updatedById                Int                               @map("updated_by_id")

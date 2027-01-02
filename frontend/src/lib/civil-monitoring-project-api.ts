@@ -21,6 +21,7 @@ export type MonitoringProjectTambang = {
   pelaksanaan: boolean;
   komisioning: boolean;
   selesai: boolean;
+  fotoTahapan: Partial<Record<TahapanProjectTambang, string>>;
   createdById: number;
   createdByName: string;
   updatedById: number;
@@ -54,6 +55,23 @@ export const civilMonitoringProjectApi = {
   buat: (namaPekerjaan: string) => request<MonitoringProjectTambang>('', { method: 'POST', body: JSON.stringify({ namaPekerjaan }) }),
   ubahNama: (id: number, namaPekerjaan: string) => request<MonitoringProjectTambang>(`/${id}/nama`, { method: 'PATCH', body: JSON.stringify({ namaPekerjaan }) }),
   ubahTahapan: (id: number, field: FieldProjectTambang, value: boolean) => request<MonitoringProjectTambang>(`/${id}/tahapan`, { method: 'PATCH', body: JSON.stringify({ field, value }) }),
+  async unggahFotoTahapan(id: number, field: TahapanProjectTambang, file: File) {
+    const token = getAccessToken();
+    const body = new FormData();
+    body.append('foto', file);
+    const response = await fetch(`${API_URL}/civil-monitoring-project/${id}/tahapan/${field}/foto`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body,
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+      throw new Error(message || `Unggah foto gagal (${response.status})`);
+    }
+    return response.json() as Promise<MonitoringProjectTambang>;
+  },
   hapus: (id: number) => request<{ message: string }>(`/${id}`, { method: 'DELETE' }),
   riwayat: (id: number) => request<RiwayatMonitoringProject[]>(`/${id}/riwayat`),
 };

@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { SimpanMonitoringProjectDto, TahapanProjectTambang, UbahTahapanProjectDto } from './dto/civil-monitoring-project.dto';
+import { SimpanMonitoringProjectDto, TAHAPAN_PROJECT_TAMBANG, TahapanProjectTambang, UbahTahapanProjectDto } from './dto/civil-monitoring-project.dto';
+import { CivilMonitoringProjectFileService } from './civil-monitoring-project-file.service';
 
 export type AktorMonitoringProject = { id: number; nama?: string; username?: string };
 
 @Injectable()
 export class CivilMonitoringProjectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly file: CivilMonitoringProjectFileService) {}
 
   daftar() {
     return this.prisma.monitoringProjectTambang.findMany({
@@ -92,6 +93,31 @@ export class CivilMonitoringProjectService {
       }
       return project;
     });
+  }
+
+  async unggahFotoTahapan(id: number, field: string, aktor: AktorMonitoringProject, foto?: Express.Multer.File) {
+    if (!TAHAPAN_PROJECT_TAMBANG.includes(field as TahapanProjectTambang) || field === 'dokumenProjectTidakBerlaku') {
+      throw new BadRequestException('Tahapan foto tidak valid');
+    }
+    const project = await this.detail(id);
+    const fileUrl = this.file.simpan(foto);
+    const fotoLama = (project.fotoTahapan as Record<string, string> | null)?.[field];
+    const fotoSebelumnya = (project.fotoTahapan as Record<string, string> | null) ?? {};
+    try {
+      const updated = await this.prisma.monitoringProjectTambang.update({
+        where: { id },
+        data: {
+          fotoTahapan: { ...fotoSebelumnya, [field]: fileUrl },
+          updatedById: aktor.id,
+          updatedByName: this.namaAktor(aktor),
+        },
+      });
+      if (fotoLama && fotoLama !== fileUrl) this.file.hapus(fotoLama);
+      return updated;
+    } catch (error) {
+      this.file.hapus(fileUrl);
+      throw error;
+    }
   }
 
   async hapus(id: number) {
