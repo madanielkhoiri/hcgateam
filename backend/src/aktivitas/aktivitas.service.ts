@@ -44,8 +44,11 @@ export class AktivitasService {
         ? auditModel.findMany({
             take: limit,
             where: {
-              entitas: { notIn: ['auth', 'AUTH', 'postingan', 'ir/dokumen', 'ir/course'] },
-              NOT: { aksi: { contains: '_GAGAL' } },
+              entitas: { notIn: ['auth', 'Auth', 'AUTH', 'postingan', 'ir/dokumen', 'ir/course'] },
+              NOT: [
+                { aksi: { contains: '_GAGAL' } },
+                { aksi: { startsWith: 'LOGIN' } },
+              ],
             },
             orderBy: { createdAt: 'desc' },
             select: {
