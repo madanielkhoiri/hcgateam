@@ -1,4 +1,27 @@
 import { SATUAN_INVENTORY, type BarangRkb, type KeteranganRkb } from "@/lib/monitoring-rkb-api";
+import { Camera, Image as ImageIcon } from "lucide-react";
+import { useRef, useState } from "react";
+
+export function PhotoSourcePicker({ onSelect, label = "Pilih foto", disabled = false }: { onSelect: (file: File) => void; label?: string; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const select = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) onSelect(file);
+    event.target.value = "";
+    setOpen(false);
+  };
+  return <span className="rkb-photo-picker">
+    <button type="button" className="rkb-photo-trigger" disabled={disabled} onClick={() => setOpen((value) => !value)}>{label}</button>
+    {open && <span className="rkb-photo-options" role="group" aria-label="Pilih sumber foto">
+      <button type="button" onClick={() => cameraRef.current?.click()}><Camera size={16} /> Ambil foto</button>
+      <button type="button" onClick={() => galleryRef.current?.click()}><ImageIcon size={16} /> Pilih dari galeri</button>
+    </span>}
+    <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={select} />
+    <input ref={galleryRef} type="file" accept="image/*" onChange={select} />
+  </span>;
+}
 export const kondisi: Record<KeteranganRkb, string> = {
   SESUAI: "Sesuai",
   TIDAK_SESUAI: "Tidak sesuai",
@@ -121,14 +144,7 @@ export function BarangFields({
           Foto barang
           <span className="upload">
             <span>{b.fotoFile?.name || (b.fotoUrl ? "Ganti foto" : "＋ Pilih foto")}</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => {
-                ubah(i, "fotoFile", e.target.files?.[0] ?? null);
-                e.target.value = "";
-              }}
-            />
+            <PhotoSourcePicker label={b.fotoUrl ? "Ganti foto" : "Pilih foto"} onSelect={(file) => ubah(i, "fotoFile", file)} />
           </span>
         </label>
         {b.fotoFile && (

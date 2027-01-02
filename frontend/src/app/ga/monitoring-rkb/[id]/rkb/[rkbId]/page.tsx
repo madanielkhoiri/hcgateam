@@ -1,6 +1,6 @@
 "use client";
 import { useParams } from "next/navigation";
-import { Stats, BarangFields, Riwayat, jumlahKejadian, umurBarangHari } from "../../../shared";
+import { Stats, BarangFields, PhotoSourcePicker, Riwayat, jumlahKejadian, umurBarangHari } from "../../../shared";
 import Link from "next/link";
 import { BellRing, Edit3, Plus, Search, Send, Star, Trash2, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -340,13 +340,13 @@ export default function DetailRkb() {
                     .filter((b) => b.namaBarang.toLowerCase().includes(filter.toLowerCase()))
                     .map((b, i) => (
                       <tr id={"barang-" + b.id} key={b.id}>
-                        <td>{i + 1}</td>
-                        <td>
+                        <td data-label="No">{i + 1}</td>
+                        <td data-label="Nama barang">
                           <strong>{b.namaBarang}</strong>
                           <small>{b.spesifikasi}</small>
                           <Riwayat item={b} />
                         </td>
-                        <td>
+                        <td data-label="Update barang">
                           {b.catatanUpdate ? (
                             <div className={styles.itemUpdateNote}>
                               <span>{b.catatanUpdate}</span>
@@ -354,9 +354,9 @@ export default function DetailRkb() {
                             </div>
                           ) : <span className={styles.noPhoto}>Belum ada update</span>}
                         </td>
-                        <td>{Number(b.qty).toLocaleString("id-ID")}</td>
-                        <td>{b.satuan}</td>
-                        <td>
+                        <td data-label="Jumlah">{Number(b.qty).toLocaleString("id-ID")}</td>
+                        <td data-label="Satuan">{b.satuan}</td>
+                        <td data-label="Kondisi">
                           <select
                             className={
                               "condition " +
@@ -390,31 +390,28 @@ export default function DetailRkb() {
                             </button>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Foto barang">
                           {b.fotoUrl ? (
                             <button type="button" className={styles.photoPreviewButton} onClick={() => setFotoBesar({ src: urlUploads(b.fotoUrl!), alt: `Foto barang ${b.namaBarang}` })} aria-label={`Lihat foto barang ${b.namaBarang}`}>
                               <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoUrl)} alt={`Foto barang ${b.namaBarang}`} />
                             </button>
                           ) : <span className={styles.noPhoto}>Belum ada</span>}
                         </td>
-                        <td>
+                        <td data-label="Foto Close">
                           <div className={styles.photoSlot}>
                             {b.fotoCloseUrl ? (
                               <button type="button" className={styles.photoPreviewButton} onClick={() => setFotoBesar({ src: urlUploads(b.fotoCloseUrl!), alt: `Foto Close ${b.namaBarang}` })} aria-label={`Lihat foto Close ${b.namaBarang}`}>
                                 <img loading="lazy" decoding="async" className={styles.itemPhoto} src={urlUploads(b.fotoCloseUrl)} alt={`Foto Close ${b.namaBarang}`} />
                               </button>
                             ) : <span className={styles.noPhoto}>Belum ada</span>}
-                            {b.status === "CLOSE" && <label className={styles.closePhotoButton}>
-                              {fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
-                              <input type="file" accept="image/*" disabled={fotoCloseDiproses === b.id} onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file && b.id) void unggahFotoClose(b.id, file);
-                                event.currentTarget.value = "";
-                              }} />
-                            </label>}
+                            {b.status === "CLOSE" && <PhotoSourcePicker
+                              label={fotoCloseDiproses === b.id ? "Mengunggah…" : b.fotoCloseUrl ? "Ganti foto" : "Tambah foto"}
+                              disabled={fotoCloseDiproses === b.id}
+                              onSelect={(file) => { if (b.id) void unggahFotoClose(b.id, file); }}
+                            />}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Status">
                           <select
                             className={`${styles.statusSelect} ${styles[statusClass[b.status ?? "WAITING_APPROVAL"]]}`}
                             value={b.status ?? "WAITING_APPROVAL"}
@@ -428,7 +425,7 @@ export default function DetailRkb() {
                             ))}
                           </select>
                         </td>
-                        <td>
+                        <td data-label="Durasi">
                           {(() => {
                             const hari = umurBarangHari(b, rkb.tanggal);
                             const warna = hari >= 14 ? styles.ageDanger : hari >= 7 ? styles.ageWarning : styles.ageNormal;
@@ -437,7 +434,7 @@ export default function DetailRkb() {
                             </span>;
                           })()}
                         </td>
-                        <td>
+                        <td data-label="Aksi">
                           <div className={styles.actions}>
                             <button className={styles.iconButton} onClick={() => edit(b)}>
                               <Edit3 size={15} />
