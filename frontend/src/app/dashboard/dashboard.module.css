@@ -675,6 +675,235 @@
   }
 }
 
+/* Beranda ringkas mengikuti referensi dashboard. Header, banner, profil,
+   dan carousel utama tetap menggunakan komponen yang sudah ada. */
+.homeAccessGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.homeAccessGrid .departmentCard {
+  min-width: 0;
+  min-height: 82px;
+  max-width: none;
+  flex: initial;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  animation: none;
+}
+
+.homeAccessGrid .departmentCard::before {
+  height: 2px;
+}
+
+.homeAccessGrid .departmentCard:hover {
+  transform: translateY(-2px);
+}
+
+.homeAccessGrid .departmentTop {
+  display: contents;
+}
+
+.homeAccessGrid .departmentIcon {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.homeAccessGrid .departmentIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.homeAccessGrid .departmentText {
+  min-width: 0;
+  gap: 3px;
+}
+
+.homeAccessGrid .departmentCard strong {
+  font-size: 14px;
+}
+
+.homeAccessGrid .departmentText span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.homeAccessGrid .serviceCard {
+  color: #087a55;
+  background: #f0fbf7;
+  border: 1px solid #c9eee0;
+}
+
+.mediaSection {
+  margin-top: 14px;
+  padding: 13px;
+  background: #fff;
+  border: 1px solid #dfe8f3;
+  border-radius: 15px;
+  box-shadow: 0 8px 22px rgba(46, 78, 121, 0.04);
+}
+
+.homeSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 11px;
+}
+
+.homeSectionHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0868f6;
+}
+
+.homeSectionHeader h2 {
+  margin: 0;
+  color: #17365f;
+  font-size: 15px;
+}
+
+.homeSectionHeader > span {
+  color: #8291a7;
+  font-size: 11px;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mediaPanel {
+  min-width: 0;
+  padding: 11px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.mediaPanel .panelHeader {
+  margin-bottom: 9px;
+}
+
+.mediaPanel .panelHeader h3 {
+  font-size: 13px;
+}
+
+.mediaPanel .panelHeader > div {
+  gap: 7px;
+}
+
+.mediaPanel .panelHeader svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mediaPanel .miniCarouselMedia {
+  height: 150px;
+  border-radius: 9px;
+}
+
+.homeBottomGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.homeBottomGrid .panel {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 13px;
+  box-shadow: 0 7px 18px rgba(46, 78, 121, 0.04);
+}
+
+@media (max-width: 1100px) {
+  .homeAccessGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .homeAccessGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 11px;
+  }
+
+  .homeAccessGrid .departmentCard {
+    min-height: 75px;
+    grid-template-columns: 34px minmax(0, 1fr) 12px;
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .homeAccessGrid .departmentIcon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .homeAccessGrid .departmentIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .homeAccessGrid .departmentCard strong {
+    font-size: 12px;
+  }
+
+  .homeAccessGrid .departmentText span {
+    font-size: 9px;
+  }
+
+  .mediaSection {
+    margin-top: 11px;
+    padding: 10px;
+  }
+
+  .homeSectionHeader h2 {
+    font-size: 13px;
+  }
+
+  .homeSectionHeader > span {
+    font-size: 9px;
+  }
+
+  .mediaGrid,
+  .homeBottomGrid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .mediaPanel .miniCarouselMedia {
+    height: 170px;
+  }
+
+  .homeBottomGrid {
+    margin-top: 11px;
+  }
+}
+
+@media (max-width: 420px) {
+  .homeAccessGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==================================================
    DASHBOARD CONTENT
 ================================================== */

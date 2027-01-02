@@ -11,6 +11,10 @@ export class BarangRkbDto {
   @IsString()
   spesifikasi?: string;
 
+  @IsOptional()
+  @IsString()
+  catatanUpdate?: string;
+
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)

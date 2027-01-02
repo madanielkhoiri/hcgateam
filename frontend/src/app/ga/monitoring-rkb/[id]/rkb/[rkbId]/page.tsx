@@ -104,6 +104,7 @@ export default function DetailRkb() {
       qty: Number(item.qty),
       satuan: item.satuan,
       spesifikasi: item.spesifikasi ?? "",
+      catatanUpdate: item.catatanUpdate ?? "",
       ...(editId
         ? {}
         : { keterangan: item.keterangan, alasanKondisi: item.alasanKondisi, status: item.status }),
@@ -323,6 +324,7 @@ export default function DetailRkb() {
                   <tr>
                     <th>No</th>
                     <th>Nama Barang</th>
+                    <th>Update Barang</th>
                     <th>QTY</th>
                     <th>Satuan</th>
                     <th>Kondisi</th>
@@ -343,6 +345,14 @@ export default function DetailRkb() {
                           <strong>{b.namaBarang}</strong>
                           <small>{b.spesifikasi}</small>
                           <Riwayat item={b} />
+                        </td>
+                        <td>
+                          {b.catatanUpdate ? (
+                            <div className={styles.itemUpdateNote}>
+                              <span>{b.catatanUpdate}</span>
+                              {b.catatanUpdateAt && <small>{formatTanggal(new Date(b.catatanUpdateAt))}</small>}
+                            </div>
+                          ) : <span className={styles.noPhoto}>Belum ada update</span>}
                         </td>
                         <td>{Number(b.qty).toLocaleString("id-ID")}</td>
                         <td>{b.satuan}</td>
@@ -477,6 +487,16 @@ export default function DetailRkb() {
                     edit={!!editId}
                     remove={rows.length > 1 ? () => setRows((v) => v.filter((_, n) => n !== i)) : undefined}
                   />
+                  {editId && (
+                    <label className={styles.reasonField}>
+                      <span>Keterangan / update barang (opsional)</span>
+                      <textarea
+                        value={b.catatanUpdate ?? ""}
+                        onChange={(e) => ubah(i, "catatanUpdate", e.target.value)}
+                        placeholder="Contoh: barang sudah dikirim, estimasi tiba 5 Januari, atau menunggu konfirmasi vendor"
+                      />
+                    </label>
+                  )}
                   {!editId && (b.keterangan === "TIDAK_SESUAI" || b.keterangan === "BARANG_TIDAK_ADA") && (
                     <label className={styles.reasonField}>
                       <span>Alasan / keterangan *</span>

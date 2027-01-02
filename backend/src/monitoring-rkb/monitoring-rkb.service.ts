@@ -152,13 +152,14 @@ export class MonitoringRkbService {
     return this.detail(rkbId);
   }
 
-  async ubahBarang(rkbId: number, barangId: number, barang: { namaBarang: string; spesifikasi?: string; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; status?: StatusRkb }) {
+  async ubahBarang(rkbId: number, barangId: number, barang: { namaBarang: string; spesifikasi?: string; catatanUpdate?: string | null; qty: number; satuan: ItemUnit; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; status?: StatusRkb }) {
     await this.detail(rkbId);
     const lama = await this.prisma.monitoringRkbBarang.findFirst({ where: { id: barangId, rkbId } });
     if (!lama) throw new NotFoundException('Barang RKB tidak ditemukan');
     await this.prisma.monitoringRkbBarang.update({
       where: { id: barangId },
       data: { namaBarang: barang.namaBarang.trim(), qty: barang.qty, satuan: barang.satuan, spesifikasi: barang.spesifikasi?.trim(),
+        ...(barang.catatanUpdate !== undefined ? { catatanUpdate: barang.catatanUpdate?.trim() || null, catatanUpdateAt: barang.catatanUpdate?.trim() ? new Date() : null } : {}),
         ...(barang.keterangan !== undefined ? { keterangan: barang.keterangan, alasanKondisi: this.alasanUntuk(barang.keterangan, barang.alasanKondisi) } : {}),
         ...(barang.status ? { status: barang.status, closedAt: barang.status === StatusRkb.CLOSE ? lama.closedAt ?? new Date() : null } : {}) },
     });

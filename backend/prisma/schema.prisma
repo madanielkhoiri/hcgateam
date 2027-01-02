@@ -3832,6 +3832,8 @@ model MonitoringRkbBarang {
   keterangan KeteranganRkb?
   alasanKondisi String? @map("alasan_kondisi")
   spesifikasi   String?
+  catatanUpdate String? @map("catatan_update")
+  catatanUpdateAt DateTime? @map("catatan_update_at")
   riwayat       Json @default("[]")
   fotoUrl    String?        @map("foto_url")
   fotoCloseUrl String?      @map("foto_close_url")

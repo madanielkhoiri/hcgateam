@@ -803,12 +803,7 @@ export default function DashboardPage() {
             DEPARTEMEN UTAMA
         ================================================== */}
 
-        <div className={styles.eyebrow} style={{ marginTop: 26 }}>
-          <span>Akses Departemen</span>
-          <span className={styles.eyebrowLine} />
-        </div>
-
-        <section className={styles.departmentGrid}>
+        <section className={styles.homeAccessGrid} aria-label="Akses departemen dan layanan">
           {departmentCards
             .filter((department) => hasAccess(user, department.accessKey))
             .map((department) => {
@@ -834,42 +829,31 @@ export default function DashboardPage() {
                 </Link>
               );
             })}
+          {user.role !== 'KLINIK' && (
+            <Link href="/pengaduan" className={`${styles.departmentCard} ${styles.serviceCard}`}>
+              <div className={styles.departmentTop}>
+                <div className={styles.departmentIcon}><MessageSquareText size={25} /></div>
+                <ChevronRight size={18} />
+              </div>
+              <div className={styles.departmentText}>
+                <strong>Layanan Karyawan</strong>
+                <span>Pengaduan layanan HC, GA, dan Civil</span>
+              </div>
+            </Link>
+          )}
         </section>
-
-        {/* Akun klinik provider MCU bukan karyawan: tidak mengisi aduan layanan. */}
-        {user.role !== 'KLINIK' ? (
-          <>
-            <div className={styles.eyebrow} style={{ marginTop: 26 }}>
-              <span>Layanan Karyawan</span>
-              <span className={styles.eyebrowLine} />
-            </div>
-
-            <section className={styles.departmentGrid}>
-              <Link href="/pengaduan" className={`${styles.departmentCard} ${styles.gaCard}`}>
-                <div className={styles.departmentTop}>
-                  <div className={styles.departmentIcon}><MessageSquareText size={27} /></div>
-                  <ChevronRight size={18} />
-                </div>
-                <div className={styles.departmentText}>
-                  <strong>Pengaduan Layanan</strong>
-                  <span>Sampaikan aduan pelayanan HC, fasilitas GA, atau pekerjaan Civil.</span>
-                </div>
-              </Link>
-            </section>
-          </>
-        ) : null}
 
         {/* ==================================================
             PAPAN POSTER & VIDEO INFORMASI
         ================================================== */}
 
-        <div className={styles.eyebrow} style={{ marginTop: 30 }}>
-          <span>Informasi &amp; Media</span>
-          <span className={styles.eyebrowLine} />
-        </div>
-
-        <section className={styles.dashboardContent}>
-          <article className={styles.panel}>
+        <section className={styles.mediaSection}>
+          <div className={styles.homeSectionHeader}>
+            <div><Megaphone size={19} /><h2>Informasi &amp; Media</h2></div>
+            <span>Poster dan video terbaru</span>
+          </div>
+          <div className={styles.mediaGrid}>
+          <article className={`${styles.panel} ${styles.mediaPanel}`}>
             <div className={styles.panelHeader}>
               <div>
                 <ImageIcon size={19} />
@@ -945,7 +929,7 @@ export default function DashboardPage() {
             )}
           </article>
 
-          <article className={styles.panel}>
+          <article className={`${styles.panel} ${styles.mediaPanel}`}>
             <div className={styles.panelHeader}>
               <div>
                 <Video size={19} />
@@ -1026,6 +1010,7 @@ export default function DashboardPage() {
               </div>
             )}
           </article>
+          </div>
         </section>
 
         {/* ==================================================
@@ -1035,12 +1020,7 @@ export default function DashboardPage() {
 
         {bisaLihatPanelAdmin && (
         <>
-        <div className={styles.eyebrow} style={{ marginTop: 30 }}>
-          <span>Ringkasan Admin</span>
-          <span className={styles.eyebrowLine} />
-        </div>
-
-        <section className={styles.dashboardContent}>
+        <section className={styles.homeBottomGrid}>
           {/* ==================================================
               AKSES CEPAT
           ================================================== */}

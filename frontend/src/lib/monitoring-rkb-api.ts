@@ -6,7 +6,7 @@ export type StatusRkb = 'WAITING_APPROVAL' | 'WAITING_SUPPLY' | 'CLOSE';
 export type KeteranganRkb = 'SESUAI' | 'TIDAK_SESUAI' | 'BARANG_TIDAK_ADA';
 export const SATUAN_INVENTORY = ['BATANG','BOTOL','BUAH','CM','DERIJEN','DUS','KARUNG','KG','KOLI','KOTAK','LEMBAR','LITER','LUSI','M2','M3','METER','MM','PAC','PC','RET','RIM','ROLL','SAK','SET','TABUNG','TUBE','UNIT'] as const;
 export type PerubahanKondisi = { tanggal: string | null; kondisi: KeteranganRkb | null; catatan: string | null };
-export type BarangRkb = { spesifikasi?: string | null; riwayat?: PerubahanKondisi[]; id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; fotoUrl?: string | null; fotoCloseUrl?: string | null; status?: StatusRkb; createdAt?: string; closedAt?: string | null };
+export type BarangRkb = { spesifikasi?: string | null; catatanUpdate?: string | null; catatanUpdateAt?: string | null; riwayat?: PerubahanKondisi[]; id?: number; namaBarang: string; qty: number; satuan: string; keterangan?: KeteranganRkb | null; alasanKondisi?: string | null; fotoUrl?: string | null; fotoCloseUrl?: string | null; status?: StatusRkb; createdAt?: string; closedAt?: string | null };
 export type ProjectRkb = { id:number; namaProject:string; kategori:KategoriRkb; rkb:MonitoringRkb[]; createdAt:string; updatedAt:string };
 export type MonitoringRkb = { id: number; projectId:number; tanggal: string; nomorRkb: string; requestBy?: string | null; kategori: KategoriRkb; status: StatusRkb; barang: BarangRkb[]; project?:ProjectRkb; createdAt: string; updatedAt: string };
 /** Hasil baca gambar/PDF RKB (belum disimpan). */
