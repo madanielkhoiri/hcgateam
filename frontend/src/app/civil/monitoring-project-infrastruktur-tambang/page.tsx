@@ -108,14 +108,27 @@ export default function MonitoringProjectInfrastrukturTambangPage() {
     finally { setFotoDiproses(null); }
   }
 
+  async function hapusFoto(item: MonitoringProjectTambang, field: TahapanProjectTambang, path: string) {
+    if (!confirm(`Hapus foto ${LABEL[field]} ini?`)) return;
+    const key = `${item.id}-${field}`;
+    setFotoDiproses(key); setError('');
+    try {
+      const hasil = await civilMonitoringProjectApi.hapusFotoTahapan(item.id, field, path);
+      setData((current) => current.map((row) => row.id === item.id ? hasil : row));
+      setDipilih((current) => current?.id === item.id ? hasil : current);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menghapus foto tahapan'); }
+    finally { setFotoDiproses(null); }
+  }
+
   function lampiranTahapan(item: MonitoringProjectTambang, field: TahapanProjectTambang) {
-    const path = item.fotoTahapan?.[field];
+    const nilaiFoto = item.fotoTahapan?.[field];
+    const fotoList = Array.isArray(nilaiFoto) ? nilaiFoto : nilaiFoto ? [nilaiFoto] : [];
     const key = `${item.id}-${field}`;
     return <div className={styles.stageAttachments}>
-      {path && <button type="button" className={styles.stagePhotoPreview} onClick={() => setFotoBesar({ src: urlUploads(path), label: `${LABEL[field]} — ${item.namaPekerjaan}` })} title={`Lihat foto ${LABEL[field]}`}><img src={urlUploads(path)} alt={`Foto ${LABEL[field]}`} /></button>}
-      <label className={styles.stagePhotoUpload} title={fotoDiproses === key ? 'Mengunggah foto…' : path ? `Ganti foto ${LABEL[field]}` : `Tambah foto ${LABEL[field]}`}>
+      {fotoList.map((path, index) => <span className={styles.stagePhotoItem} key={`${path}-${index}`}><button type="button" className={styles.stagePhotoPreview} onClick={() => setFotoBesar({ src: urlUploads(path), label: `${LABEL[field]} — ${item.namaPekerjaan}` })} title={`Lihat foto ${LABEL[field]} ${index + 1}`}><img src={urlUploads(path)} alt={`Foto ${LABEL[field]} ${index + 1}`} /></button><button type="button" className={styles.stagePhotoDelete} disabled={fotoDiproses === key} onClick={() => void hapusFoto(item, field, path)} title={`Hapus foto ${index + 1}`} aria-label={`Hapus foto ${LABEL[field]} ${index + 1}`}><Trash2 size={12} /></button></span>)}
+      <label className={styles.stagePhotoUpload} title={fotoDiproses === key ? 'Memproses foto…' : `Tambah foto ${LABEL[field]}`}>
         <Camera size={13} />
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={fotoDiproses === key} onChange={(event) => { void unggahFoto(item, field, event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={fotoDiproses === key} onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void files.reduce(async (previous, file) => { await previous; await unggahFoto(item, field, file); }, Promise.resolve()); }} />
       </label>
     </div>;
   }

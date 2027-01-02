@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SimpanMonitoringProjectDto, TAHAPAN_PROJECT_TAMBANG, TahapanProjectTambang, UbahTahapanProjectDto } from './dto/civil-monitoring-project.dto';
 import { CivilMonitoringProjectFileService } from './civil-monitoring-project-file.service';
@@ -101,23 +102,49 @@ export class CivilMonitoringProjectService {
     }
     const project = await this.detail(id);
     const fileUrl = this.file.simpan(foto);
-    const fotoLama = (project.fotoTahapan as Record<string, string> | null)?.[field];
-    const fotoSebelumnya = (project.fotoTahapan as Record<string, string> | null) ?? {};
+    const fotoSebelumnya = (project.fotoTahapan as Record<string, Prisma.InputJsonValue> | null) ?? {};
+    const daftarFoto = this.daftarFoto(fotoSebelumnya[field]);
     try {
       const updated = await this.prisma.monitoringProjectTambang.update({
         where: { id },
         data: {
-          fotoTahapan: { ...fotoSebelumnya, [field]: fileUrl },
+          fotoTahapan: { ...fotoSebelumnya, [field]: [...daftarFoto, fileUrl] },
           updatedById: aktor.id,
           updatedByName: this.namaAktor(aktor),
         },
       });
-      if (fotoLama && fotoLama !== fileUrl) this.file.hapus(fotoLama);
       return updated;
     } catch (error) {
       this.file.hapus(fileUrl);
       throw error;
     }
+  }
+
+  async hapusFotoTahapan(id: number, field: string, foto: string, aktor: AktorMonitoringProject) {
+    if (!TAHAPAN_PROJECT_TAMBANG.includes(field as TahapanProjectTambang) || field === 'dokumenProjectTidakBerlaku') {
+      throw new BadRequestException('Tahapan foto tidak valid');
+    }
+    const project = await this.detail(id);
+    const fotoSebelumnya = (project.fotoTahapan as Record<string, Prisma.InputJsonValue> | null) ?? {};
+    const daftarFoto = this.daftarFoto(fotoSebelumnya[field]);
+    if (!foto || !daftarFoto.includes(foto)) throw new NotFoundException('Foto tahapan tidak ditemukan');
+    const fotoBaru = daftarFoto.filter((path) => path !== foto);
+    const updated = await this.prisma.monitoringProjectTambang.update({
+      where: { id },
+      data: {
+        fotoTahapan: { ...fotoSebelumnya, [field]: fotoBaru },
+        updatedById: aktor.id,
+        updatedByName: this.namaAktor(aktor),
+      },
+    });
+    this.file.hapus(foto);
+    return updated;
+  }
+
+  private daftarFoto(value: unknown): string[] {
+    if (typeof value === 'string' && value) return [value];
+    if (!Array.isArray(value)) return [];
+    return value.filter((path): path is string => typeof path === 'string' && Boolean(path));
   }
 
   async hapus(id: number) {

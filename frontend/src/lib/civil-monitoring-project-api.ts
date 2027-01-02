@@ -21,7 +21,7 @@ export type MonitoringProjectTambang = {
   pelaksanaan: boolean;
   komisioning: boolean;
   selesai: boolean;
-  fotoTahapan: Partial<Record<TahapanProjectTambang, string>>;
+  fotoTahapan: Partial<Record<TahapanProjectTambang, string | string[]>>;
   createdById: number;
   createdByName: string;
   updatedById: number;
@@ -72,6 +72,7 @@ export const civilMonitoringProjectApi = {
     }
     return response.json() as Promise<MonitoringProjectTambang>;
   },
+  hapusFotoTahapan: (id: number, field: TahapanProjectTambang, foto: string) => request<MonitoringProjectTambang>(`/${id}/tahapan/${field}/foto`, { method: 'DELETE', body: JSON.stringify({ foto }) }),
   hapus: (id: number) => request<{ message: string }>(`/${id}`, { method: 'DELETE' }),
   riwayat: (id: number) => request<RiwayatMonitoringProject[]>(`/${id}/riwayat`),
 };

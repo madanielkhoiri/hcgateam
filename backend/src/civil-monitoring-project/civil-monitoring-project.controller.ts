@@ -20,5 +20,7 @@ export class CivilMonitoringProjectController {
   @Post(':id/tahapan/:field/foto')
   @UseInterceptors(FileInterceptor('foto', { storage: memoryStorage() }))
   unggahFotoTahapan(@Param('id', ParseIntPipe) id: number, @Param('field') field: string, @Req() req: any, @UploadedFile() foto?: Express.Multer.File) { return this.service.unggahFotoTahapan(id, field, req.user, foto); }
+  @Delete(':id/tahapan/:field/foto')
+  hapusFotoTahapan(@Param('id', ParseIntPipe) id: number, @Param('field') field: string, @Req() req: any, @Body('foto') foto: string) { return this.service.hapusFotoTahapan(id, field, foto, req.user); }
   @Delete(':id') hapus(@Param('id', ParseIntPipe) id: number) { return this.service.hapus(id); }
 }
